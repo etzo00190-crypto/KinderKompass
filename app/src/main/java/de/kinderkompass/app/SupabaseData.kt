@@ -1,0 +1,118 @@
+package de.kinderkompass.app
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+
+internal data class FamilySnapshot(
+    val tasks: List<TaskItem>,
+    val events: List<CalendarEntry>,
+    val documents: List<DocumentItem>
+)
+
+internal object SupabaseData {
+    suspend fun findFamily(token: String, userId: String): String? {
+        val rows = JSONArray(request(
+            "family_members?select=family_id&user_id=eq.$userId",
+            token, "GET"
+        ))
+        return rows.optJSONObject(0)?.optString("family_id")?.takeIf { it.isNotBlank() }
+    }
+
+    suspend fun loadAll(token: String, familyId: String): FamilySnapshot {
+        val taskRows = JSONArray(request("tasks?select=*&family_id=eq.$familyId&order=created_at.asc", token, "GET"))
+        val eventRows = JSONArray(request("events?select=*&family_id=eq.$familyId&order=created_at.asc", token, "GET"))
+        val documentRows = JSONArray(request("documents?select=*&family_id=eq.$familyId&order=created_at.asc", token, "GET"))
+
+        val tasks = (0 until taskRows.length()).mapNotNull { i ->
+            taskRows.optJSONObject(i)?.let { row ->
+                TaskItem(row.optString("id"), row.optString("title"), row.optString("due_date"),
+                    "Noch nicht zugeteilt", row.optBoolean("is_done"))
+            }
+        }
+        val events = (0 until eventRows.length()).mapNotNull { i ->
+            eventRows.optJSONObject(i)?.let { row ->
+                CalendarEntry(row.optString("id"), row.optString("title"), row.optString("event_date"), row.optString("note"))
+            }
+        }
+        val documents = (0 until documentRows.length()).mapNotNull { i ->
+            documentRows.optJSONObject(i)?.let { row ->
+                DocumentItem(row.optString("id"), row.optString("title"), row.optString("extracted_text"))
+            }
+        }
+        return FamilySnapshot(tasks, events, documents)
+    }
+
+    suspend fun pushAll(
+        token: String,
+        familyId: String,
+        tasks: List<TaskItem>,
+        events: List<CalendarEntry>,
+        documents: List<DocumentItem>
+    ) {
+        if (tasks.isNotEmpty()) {
+            val rows = JSONArray()
+            tasks.forEach { item ->
+                val row = JSONObject()
+                    .put("id", item.id).put("family_id", familyId)
+                    .put("title", item.title).put("is_done", item.done)
+                if (item.due.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) row.put("due_date", item.due)
+                rows.put(row)
+            }
+            request("tasks?on_conflict=id", token, "POST", rows.toString(), "resolution=merge-duplicates,return=minimal")
+        }
+        if (events.isNotEmpty()) {
+            val rows = JSONArray()
+            events.forEach { item ->
+                val row = JSONObject().put("id", item.id).put("family_id", familyId)
+                    .put("title", item.title).put("note", item.note)
+                if (item.date.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) row.put("event_date", item.date)
+                rows.put(row)
+            }
+            request("events?on_conflict=id", token, "POST", rows.toString(), "resolution=merge-duplicates,return=minimal")
+        }
+        if (documents.isNotEmpty()) {
+            val rows = JSONArray()
+            documents.forEach { item ->
+                rows.put(JSONObject().put("id", item.id).put("family_id", familyId)
+                    .put("title", item.title).put("extracted_text", item.note))
+            }
+            request("documents?on_conflict=id", token, "POST", rows.toString(), "resolution=merge-duplicates,return=minimal")
+        }
+    }
+
+    private suspend fun request(
+        path: String, token: String, method: String,
+        body: String? = null, prefer: String? = null
+    ): String = withContext(Dispatchers.IO) {
+        val connection = URL(BuildConfig.SUPABASE_URL.trimEnd('/') + "/rest/v1/" + path)
+            .openConnection() as HttpURLConnection
+        try {
+            connection.requestMethod = method
+            connection.connectTimeout = 15000
+            connection.readTimeout = 15000
+            connection.setRequestProperty("apikey", BuildConfig.SUPABASE_PUBLISHABLE_KEY)
+            connection.setRequestProperty("Authorization", "Bearer $token")
+            connection.setRequestProperty("Accept", "application/json")
+            connection.setRequestProperty("Content-Type", "application/json")
+            if (prefer != null) connection.setRequestProperty("Prefer", prefer)
+            if (body != null) {
+                connection.doOutput = true
+                connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+            }
+            val code = connection.responseCode
+            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+            val raw = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            if (code !in 200..299) {
+                val error = runCatching { JSONObject(raw).optString("message") }.getOrNull()
+                throw IllegalStateException(error?.takeIf { it.isNotBlank() } ?: "Supabase-Datensync fehlgeschlagen (HTTP $code).")
+            }
+            raw
+        } finally {
+            connection.disconnect()
+        }
+    }
+}
