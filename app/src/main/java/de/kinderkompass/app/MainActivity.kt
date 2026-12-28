@@ -27,7 +27,7 @@ private val SoftBackground = Color(0xFFF3F7F8)
 private val Muted = Color(0xFF627384)
 
 private data class TabItem(val title: String, val icon: androidx.compose.ui.graphics.vector.ImageVector)
-internal data class TaskItem(val id: String, val title: String, val due: String, val assignedTo: String, val done: Boolean = false)
+internal data class TaskItem(val id: String, val title: String, val due: String, val assignedTo: String, val done: Boolean = false, val assignedToId: String? = null)
 internal data class CalendarEntry(val id: String, val title: String, val date: String, val note: String)
 internal data class DocumentItem(val id: String, val title: String, val note: String)
 
@@ -38,7 +38,7 @@ private object LocalStore {
     private const val DOCUMENTS = "documents"
 
     fun loadTasks(context: Context): List<TaskItem> = read(context, TASKS) { o ->
-        TaskItem(o.optString("id"), o.optString("title"), o.optString("due"), o.optString("assignedTo"), o.optBoolean("done"))
+        TaskItem(o.optString("id"), o.optString("title"), o.optString("due"), o.optString("assignedTo"), o.optBoolean("done"), o.optString("assignedToId").takeIf { it.isNotBlank() })
     }
 
     fun loadEvents(context: Context): List<CalendarEntry> = read(context, EVENTS) { o ->
@@ -52,7 +52,7 @@ private object LocalStore {
     fun save(context: Context, tasks: List<TaskItem>, events: List<CalendarEntry>, documents: List<DocumentItem>) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         prefs.edit()
-            .putString(TASKS, JSONArray().apply { tasks.forEach { put(JSONObject().put("id", it.id).put("title", it.title).put("due", it.due).put("assignedTo", it.assignedTo).put("done", it.done)) } }.toString())
+            .putString(TASKS, JSONArray().apply { tasks.forEach { put(JSONObject().put("id", it.id).put("title", it.title).put("due", it.due).put("assignedTo", it.assignedTo).put("done", it.done).put("assignedToId", it.assignedToId)) } }.toString())
             .putString(EVENTS, JSONArray().apply { events.forEach { put(JSONObject().put("id", it.id).put("title", it.title).put("date", it.date).put("note", it.note)) } }.toString())
             .putString(DOCUMENTS, JSONArray().apply { documents.forEach { put(JSONObject().put("id", it.id).put("title", it.title).put("note", it.note)) } }.toString())
             .apply()
@@ -96,6 +96,7 @@ private fun KinderkompassApp() {
     var syncReady by remember { mutableStateOf(false) }
     var syncError by remember { mutableStateOf<String?>(null) }
     var familyRefresh by remember { mutableIntStateOf(0) }
+    var familyMembers by remember { mutableStateOf<List<ParentMember>>(emptyList()) }
     val context = LocalContext.current
     val tasks = remember { mutableStateListOf<TaskItem>().apply { addAll(LocalStore.loadTasks(context)) } }
     val events = remember { mutableStateListOf<CalendarEntry>().apply { addAll(LocalStore.loadEvents(context)) } }
@@ -123,8 +124,9 @@ private fun KinderkompassApp() {
                 val uid = userId!!
                 val fid = SupabaseData.findFamily(token, uid)
                 if (fid != null) {
-                    val snapshot = SupabaseData.loadAll(token, fid)
+                    val snapshot = SupabaseData.loadAll(token, fid, uid)
                     // Erst nach erfolgreichem Laden wird die Cloud-Synchronisierung freigegeben.
+                    familyMembers = snapshot.members
                     tasks.clear(); tasks.addAll(snapshot.tasks)
                     events.clear(); events.addAll(snapshot.events)
                     documents.clear(); documents.addAll(snapshot.documents)
@@ -165,8 +167,8 @@ private fun KinderkompassApp() {
                     0 -> HomeScreen(tasks, events, documents)
                     1 -> DocumentsScreen(documents) { title, note -> documents.add(DocumentItem(java.util.UUID.randomUUID().toString(), title, note)) }
                     2 -> CalendarScreen(events) { title, date, note -> events.add(CalendarEntry(java.util.UUID.randomUUID().toString(), title, date, note)) }
-                    3 -> TasksScreen(tasks,
-                        onAdd = { title, due, who -> tasks.add(TaskItem(java.util.UUID.randomUUID().toString(), title, due, who)) },
+                    3 -> TasksScreen(tasks, familyMembers,
+                        onAdd = { title, due, who, whoId -> tasks.add(TaskItem(java.util.UUID.randomUUID().toString(), title, due, who, assignedToId = whoId)) },
                         onToggle = { id -> val i = tasks.indexOfFirst { it.id == id }; if (i >= 0) tasks[i] = tasks[i].copy(done = !tasks[i].done) })
                     else -> FamilyScreen(
                         signedInEmail = signedInEmail,
@@ -226,7 +228,7 @@ private fun SummaryCard(title: String, count: String, subtitle: String, icon: an
 }
 
 @Composable
-private fun TasksScreen(tasks: List<TaskItem>, onAdd: (String, String, String) -> Unit, onToggle: (String) -> Unit) {
+private fun TasksScreen(tasks: List<TaskItem>, members: List<ParentMember>, onAdd: (String, String, String, String?) -> Unit, onToggle: (String) -> Unit) {
     var showDialog by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.End) {
