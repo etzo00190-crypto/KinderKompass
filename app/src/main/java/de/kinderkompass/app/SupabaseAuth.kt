@@ -24,7 +24,7 @@ private val Navy = Color(0xFF142B45)
 private val Turquoise = Color(0xFF20B8AD)
 private val Muted = Color(0xFF627384)
 
-private data class AuthResult(val email: String, val accessToken: String?, val message: String)
+private data class AuthResult(val email: String, val accessToken: String?, val userId: String?, val message: String)
 
 private object SupabaseAuth {
     suspend fun signUp(email: String, password: String): AuthResult = request("auth/v1/signup", email, password)
@@ -90,7 +90,7 @@ private object SupabaseAuth {
             val token = json.optString("access_token").takeIf { it.isNotBlank() }
             val returnedEmail = json.optJSONObject("user")?.optString("email")?.takeIf { it.isNotBlank() } ?: email
             val confirmationNeeded = token == null
-            AuthResult(returnedEmail, token, if (confirmationNeeded) "Registrierung erfolgreich. Bitte bestätige zuerst deine E-Mail-Adresse und melde dich danach an." else "Du bist angemeldet.")
+            AuthResult(returnedEmail, token, json.optJSONObject("user")?.optString("id")?.takeIf { it.isNotBlank() }, if (confirmationNeeded) "Registrierung erfolgreich. Bitte bestätige zuerst deine E-Mail-Adresse und melde dich danach an." else "Du bist angemeldet.")
         } finally { connection.disconnect() }
     }
 }
@@ -99,7 +99,7 @@ private object SupabaseAuth {
 internal fun FamilyScreen(
     signedInEmail: String?,
     accessToken: String?,
-    onSignedIn: (String, String?) -> Unit,
+    onSignedIn: (String, String?, String) -> Unit,
     onSignOut: () -> Unit
 ) {
     var isRegistration by remember { mutableStateOf(false) }
@@ -193,7 +193,7 @@ internal fun FamilyScreen(
                                 try {
                                     val result = if (isRegistration) SupabaseAuth.signUp(email.trim(), password) else SupabaseAuth.signIn(email.trim(), password)
                                     message = result.message
-                                    if (result.accessToken != null) onSignedIn(result.email, result.accessToken)
+                                    if (result.accessToken != null && result.userId != null) onSignedIn(result.email, result.accessToken, result.userId)
                                 } catch (e: Exception) { error = true; message = e.message ?: "Verbindung fehlgeschlagen." }
                                 finally { busy = false }
                             }
