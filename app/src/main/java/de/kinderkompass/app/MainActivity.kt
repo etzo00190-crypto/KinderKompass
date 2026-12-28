@@ -94,6 +94,7 @@ private fun KinderkompassApp() {
     var userId by remember { mutableStateOf<String?>(null) }
     var familyId by remember { mutableStateOf<String?>(null) }
     var syncReady by remember { mutableStateOf(false) }
+    var syncError by remember { mutableStateOf<String?>(null) }
     var familyRefresh by remember { mutableIntStateOf(0) }
     val context = LocalContext.current
     val tasks = remember { mutableStateListOf<TaskItem>().apply { addAll(LocalStore.loadTasks(context)) } }
@@ -102,26 +103,39 @@ private fun KinderkompassApp() {
 
     LaunchedEffect(tasks.toList(), events.toList(), documents.toList()) {
         LocalStore.save(context, tasks, events, documents)
-        if (syncReady && accessToken != null && familyId != null) {
-            runCatching { SupabaseData.pushAll(accessToken!!, familyId!!, userId!!, tasks, events, documents) }
+        if (syncReady && accessToken != null && familyId != null && userId != null) {
+            try {
+                SupabaseData.pushAll(accessToken!!, familyId!!, userId!!, tasks, events, documents)
+                syncError = null
+            } catch (error: Exception) {
+                syncError = error.message ?: "Synchronisierung fehlgeschlagen."
+            }
         }
     }
 
     LaunchedEffect(accessToken, userId, familyRefresh) {
         syncReady = false
         familyId = null
+        syncError = null
         if (!accessToken.isNullOrBlank() && !userId.isNullOrBlank()) {
-            runCatching {
-                val fid = SupabaseData.findFamily(accessToken!!, userId!!)
+            try {
+                val token = accessToken!!
+                val uid = userId!!
+                val fid = SupabaseData.findFamily(token, uid)
                 if (fid != null) {
-                    familyId = fid
-                    val snapshot = SupabaseData.loadAll(accessToken!!, fid)
+                    val snapshot = SupabaseData.loadAll(token, fid)
+                    // Erst nach erfolgreichem Laden wird die Cloud-Synchronisierung freigegeben.
                     tasks.clear(); tasks.addAll(snapshot.tasks)
                     events.clear(); events.addAll(snapshot.events)
                     documents.clear(); documents.addAll(snapshot.documents)
+                    familyId = fid
                 }
+                syncReady = true
+            } catch (error: Exception) {
+                // Bei Ladefehlern niemals lokale Daten in die Cloud zurückschreiben.
+                syncError = error.message ?: "Familiendaten konnten nicht geladen werden."
+                syncReady = false
             }
-            syncReady = true
         }
     }
 
@@ -142,6 +156,10 @@ private fun KinderkompassApp() {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp)) {
                     Text("KINDERKOMPASS", color = Turquoise, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                     Text(tabs[selected].title, color = Navy, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                    if (signedInEmail != null && selected == 4) {
+                        val status = syncError ?: if (syncReady && familyId != null) "Familiendaten synchronisiert" else if (!syncReady) "Familiendaten werden geladen …" else "Noch keine Familie verbunden"
+                        Text(status, color = if (syncError != null) MaterialTheme.colorScheme.error else Muted, fontSize = 12.sp)
+                    }
                 }
                 when (selected) {
                     0 -> HomeScreen(tasks, events, documents)
