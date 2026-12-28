@@ -128,6 +128,7 @@ private fun KinderkompassApp() {
                         onToggle = { id -> val i = tasks.indexOfFirst { it.id == id }; if (i >= 0) tasks[i] = tasks[i].copy(done = !tasks[i].done) })
                     else -> FamilyScreen(
                         signedInEmail = signedInEmail,
+                        accessToken = accessToken,
                         onSignedIn = { email, token -> signedInEmail = email; accessToken = token },
                         onSignOut = { signedInEmail = null; accessToken = null }
                     )
