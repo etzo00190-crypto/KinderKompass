@@ -7,7 +7,10 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
+internal data class ParentMember(val id: String, val label: String)
+
 internal data class FamilySnapshot(
+    val members: List<ParentMember>,
     val tasks: List<TaskItem>,
     val events: List<CalendarEntry>,
     val documents: List<DocumentItem>
@@ -22,15 +25,24 @@ internal object SupabaseData {
         return rows.optJSONObject(0)?.optString("family_id")?.takeIf { it.isNotBlank() }
     }
 
-    suspend fun loadAll(token: String, familyId: String): FamilySnapshot {
+    suspend fun loadAll(token: String, familyId: String, currentUserId: String): FamilySnapshot {
+        val memberRows = JSONArray(request(
+            "family_members?select=user_id,joined_at&family_id=eq.$familyId&order=joined_at.asc",
+            token, "GET"
+        ))
+        val memberIds = (0 until memberRows.length()).mapNotNull { memberRows.optJSONObject(it)?.optString("user_id")?.takeIf { id -> id.isNotBlank() } }
+        val members = memberIds.map { id -> ParentMember(id, if (id == currentUserId) "Ich" else "Anderer Elternteil") }
         val taskRows = JSONArray(request("tasks?select=*&family_id=eq.$familyId&order=created_at.asc", token, "GET"))
         val eventRows = JSONArray(request("events?select=*&family_id=eq.$familyId&order=created_at.asc", token, "GET"))
         val documentRows = JSONArray(request("documents?select=*&family_id=eq.$familyId&order=created_at.asc", token, "GET"))
 
         val tasks = (0 until taskRows.length()).mapNotNull { i ->
             taskRows.optJSONObject(i)?.let { row ->
-                TaskItem(row.optString("id"), row.optString("title"), row.optString("due_date"),
-                    "Noch nicht zugeteilt", row.optBoolean("is_done"))
+                run {
+                    val assignedId = row.optString("assigned_to").takeIf { it.isNotBlank() && it != "null" }
+                    val assignedLabel = members.firstOrNull { it.id == assignedId }?.label ?: "Noch nicht zugeteilt"
+                    TaskItem(row.optString("id"), row.optString("title"), row.optString("due_date"), assignedLabel, row.optBoolean("is_done"), assignedId)
+                }
             }
         }
         val events = (0 until eventRows.length()).mapNotNull { i ->
@@ -43,7 +55,7 @@ internal object SupabaseData {
                 DocumentItem(row.optString("id"), row.optString("title"), row.optString("extracted_text"))
             }
         }
-        return FamilySnapshot(tasks, events, documents)
+        return FamilySnapshot(members, tasks, events, documents)
     }
 
     suspend fun pushAll(
@@ -60,6 +72,8 @@ internal object SupabaseData {
                 val row = JSONObject()
                     .put("id", item.id).put("family_id", familyId)
                     .put("title", item.title).put("is_done", item.done).put("created_by", userId)
+                if (item.assignedToId.isNullOrBlank()) row.put("assigned_to", JSONObject.NULL)
+                else row.put("assigned_to", item.assignedToId)
                 if (item.due.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) row.put("due_date", item.due)
                 rows.put(row)
             }
