@@ -239,11 +239,39 @@ private fun TasksScreen(tasks: List<TaskItem>, onAdd: (String, String, String) -
             items(tasks) { TaskCard(it) { onToggle(it.id) } }
         }
     }
-    if (showDialog) AddItemDialog(title = "Neue Aufgabe", firstLabel = "Was ist zu erledigen?", secondLabel = "Bis wann? (z. B. 12.01.)", onDismiss = { showDialog = false }) { name, date, _ ->
-        onAdd(name, date, "Noch nicht zugeteilt"); showDialog = false
+    if (showDialog) TaskAddDialog(members = members, onDismiss = { showDialog = false }) { name, date, member ->
+        onAdd(name, date, member?.label ?: "Noch nicht zugeteilt", member?.id)
+        showDialog = false
     }
 }
 
+@Composable
+private fun TaskAddDialog(members: List<ParentMember>, onDismiss: () -> Unit, onSave: (String, String, ParentMember?) -> Unit) {
+    var title by remember { mutableStateOf("") }
+    var due by remember { mutableStateOf("") }
+    var selected by remember { mutableStateOf<ParentMember?>(null) }
+    var expanded by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Neue Aufgabe", color = Navy, fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(title, { title = it }, label = { Text("Was ist zu erledigen?") }, singleLine = true)
+                OutlinedTextField(due, { due = it }, label = { Text("Bis wann? (z. B. 12.01.)") }, singleLine = true)
+                Box {
+                    OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) { Text(selected?.label ?: "Nicht zugeteilt") }
+                    DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                        DropdownMenuItem(text = { Text("Nicht zugeteilt") }, onClick = { selected = null; expanded = false })
+                        members.forEach { member -> DropdownMenuItem(text = { Text(member.label) }, onClick = { selected = member; expanded = false }) }
+                    }
+                }
+                if (members.isEmpty()) Text("Verbinde zuerst beide Elternkonten, um Aufgaben zuzuweisen.", color = Muted, fontSize = 12.sp)
+            }
+        },
+        confirmButton = { TextButton(onClick = { if (title.isNotBlank()) onSave(title.trim(), due.trim(), selected) }, enabled = title.isNotBlank()) { Text("Speichern", color = Turquoise) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } }
+    )
+}
 @Composable
 private fun TaskCard(task: TaskItem, onToggle: () -> Unit) {
     Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
