@@ -89,6 +89,8 @@ private fun KinderkompassApp() {
         TabItem("Familie", Icons.Default.People)
     )
     var selected by remember { mutableIntStateOf(0) }
+    var signedInEmail by remember { mutableStateOf<String?>(null) }
+    var accessToken by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     val tasks = remember { mutableStateListOf<TaskItem>().apply { addAll(LocalStore.loadTasks(context)) } }
     val events = remember { mutableStateListOf<CalendarEntry>().apply { addAll(LocalStore.loadEvents(context)) } }
@@ -124,7 +126,11 @@ private fun KinderkompassApp() {
                     3 -> TasksScreen(tasks,
                         onAdd = { title, due, who -> tasks.add(TaskItem(nextId++, title, due, who)) },
                         onToggle = { id -> val i = tasks.indexOfFirst { it.id == id }; if (i >= 0) tasks[i] = tasks[i].copy(done = !tasks[i].done) })
-                    else -> FamilyScreen()
+                    else -> FamilyScreen(
+                        signedInEmail = signedInEmail,
+                        onSignedIn = { email, token -> signedInEmail = email; accessToken = token },
+                        onSignOut = { signedInEmail = null; accessToken = null }
+                    )
                 }
             }
         }
@@ -268,26 +274,6 @@ private fun DocumentsScreen(documents: List<DocumentItem>, onAdd: (String, Strin
     }
     if (showDialog) AddItemDialog(title = "Hinweis speichern", firstLabel = "Titel", secondLabel = "Inhalt / wichtige Information", onDismiss = { showDialog = false }) { title, note, _ ->
         onAdd(title, note); showDialog = false
-    }
-}
-
-@Composable
-private fun FamilyScreen() {
-    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(18.dp)) {
-                Icon(Icons.Default.FamilyRestroom, null, tint = Turquoise, modifier = Modifier.size(34.dp))
-                Spacer(Modifier.height(8.dp))
-                Text("Gemeinsam organisiert", color = Navy, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                Text("Kinder, Mama und Papa sollen später einen gemeinsamen Überblick erhalten – auch wenn sie in zwei Haushalten leben.", color = Muted)
-            }
-        }
-        Text("Geplant für diesen Bereich", color = Navy, fontWeight = FontWeight.Bold)
-        FeatureLine("Kinderprofile und Kita-/Schulangaben")
-        FeatureLine("Zweiten Elternteil sicher einladen")
-        FeatureLine("Getrennte Haushalte unterstützen")
-        FeatureLine("Aufgaben gezielt Mama oder Papa zuweisen")
-        Text("Die Familienverknüpfung und Synchronisierung bauen wir im nächsten Schritt mit einem Backend auf.", color = Muted, fontSize = 12.sp)
     }
 }
 
