@@ -31,7 +31,7 @@ private object SupabaseAuth {
     suspend fun signIn(email: String, password: String): AuthResult = request("auth/v1/token?grant_type=password", email, password)
 
     suspend fun createFamily(token: String, name: String): String = rpc(
-        "create_family_with_invite", JSONObject().put("p_name", name)
+        token, "create_family_with_invite", JSONObject().put("p_name", name)
     ).let { raw ->
         val rows = JSONArray(raw)
         rows.optJSONObject(0)?.optString("invite_code")
@@ -39,10 +39,8 @@ private object SupabaseAuth {
     }
 
     suspend fun joinFamily(token: String, code: String): String = rpc(
-        "join_family_with_invite", JSONObject().put("p_code", code)
+        token, "join_family_with_invite", JSONObject().put("p_code", code)
     ).trim().trim('"')
-
-    private suspend fun rpc(function: String, body: JSONObject): String = throw IllegalStateException("Interner Aufruffehler")
 
     private suspend fun rpc(token: String, function: String, body: JSONObject): String = withContext(Dispatchers.IO) {
         val connection = (URL(BuildConfig.SUPABASE_URL.trimEnd('/') + "/rest/v1/rpc/" + function).openConnection() as HttpURLConnection)
