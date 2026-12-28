@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.json.JSONArray
 import org.json.JSONObject
+import kotlinx.coroutines.delay
 
 private val Navy = Color(0xFF142B45)
 private val Turquoise = Color(0xFF20B8AD)
@@ -97,6 +98,7 @@ private fun KinderkompassApp() {
     var syncError by remember { mutableStateOf<String?>(null) }
     var familyRefresh by remember { mutableIntStateOf(0) }
     var familyMembers by remember { mutableStateOf<List<ParentMember>>(emptyList()) }
+    var localChangesPending by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val tasks = remember { mutableStateListOf<TaskItem>().apply { addAll(LocalStore.loadTasks(context)) } }
     val events = remember { mutableStateListOf<CalendarEntry>().apply { addAll(LocalStore.loadEvents(context)) } }
@@ -105,11 +107,39 @@ private fun KinderkompassApp() {
     LaunchedEffect(tasks.toList(), events.toList(), documents.toList()) {
         LocalStore.save(context, tasks, events, documents)
         if (syncReady && accessToken != null && familyId != null && userId != null) {
+            localChangesPending = true
             try {
                 SupabaseData.pushAll(accessToken!!, familyId!!, userId!!, tasks, events, documents)
                 syncError = null
+                localChangesPending = false
             } catch (error: Exception) {
                 syncError = error.message ?: "Synchronisierung fehlgeschlagen."
+            }
+        }
+    }
+
+    // Regelmäßige Aktualisierung, solange die App geöffnet ist.
+    LaunchedEffect(accessToken, userId, familyId, syncReady) {
+        val token = accessToken
+        val uid = userId
+        val fid = familyId
+        if (syncReady && !token.isNullOrBlank() && !uid.isNullOrBlank() && !fid.isNullOrBlank()) {
+            while (true) {
+                delay(20_000)
+                if (!localChangesPending) {
+                    try {
+                        val snapshot = SupabaseData.loadAll(token, fid, uid)
+                        if (!localChangesPending) {
+                            familyMembers = snapshot.members
+                            tasks.clear(); tasks.addAll(snapshot.tasks)
+                            events.clear(); events.addAll(snapshot.events)
+                            documents.clear(); documents.addAll(snapshot.documents)
+                            syncError = null
+                        }
+                    } catch (error: Exception) {
+                        syncError = error.message ?: "Aktualisierung der Familiendaten fehlgeschlagen."
+                    }
+                }
             }
         }
     }
