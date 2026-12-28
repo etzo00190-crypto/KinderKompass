@@ -139,7 +139,7 @@ private fun TasksScreen(tasks: List<TaskItem>, onAdd: (String, String, String) -
             items(tasks) { TaskCard(it) { onToggle(it.id) } }
         }
     }
-    if (showDialog) AddItemDialog(title = "Neue Aufgabe", firstLabel = "Was ist zu erledigen?", secondLabel = "Bis wann? (z. B. 12.01.)", onDismiss = { showDialog = false }) { name, date ->
+    if (showDialog) AddItemDialog(title = "Neue Aufgabe", firstLabel = "Was ist zu erledigen?", secondLabel = "Bis wann? (z. B. 12.01.)", onDismiss = { showDialog = false }) { name, date, _ ->
         onAdd(name, date, "Noch nicht zugeteilt"); showDialog = false
     }
 }
@@ -216,7 +216,7 @@ private fun DocumentsScreen(documents: List<DocumentItem>, onAdd: (String, Strin
             }
         }
     }
-    if (showDialog) AddItemDialog(title = "Hinweis speichern", firstLabel = "Titel", secondLabel = "Inhalt / wichtige Information", onDismiss = { showDialog = false }) { title, note ->
+    if (showDialog) AddItemDialog(title = "Hinweis speichern", firstLabel = "Titel", secondLabel = "Inhalt / wichtige Information", onDismiss = { showDialog = false }) { title, note, _ ->
         onAdd(title, note); showDialog = false
     }
 }
