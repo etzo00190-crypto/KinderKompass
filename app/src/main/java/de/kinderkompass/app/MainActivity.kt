@@ -1,6 +1,7 @@
 package de.kinderkompass.app
 
 import android.os.Bundle
+import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
@@ -10,12 +11,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.json.JSONArray
+import org.json.JSONObject
 
 private val Navy = Color(0xFF142B45)
 private val Turquoise = Color(0xFF20B8AD)
@@ -26,6 +30,47 @@ private data class TabItem(val title: String, val icon: androidx.compose.ui.grap
 private data class TaskItem(val id: Int, val title: String, val due: String, val assignedTo: String, val done: Boolean = false)
 private data class CalendarEntry(val id: Int, val title: String, val date: String, val note: String)
 private data class DocumentItem(val id: Int, val title: String, val note: String)
+
+private object LocalStore {
+    private const val PREFS = "kinderkompass_local_data"
+    private const val TASKS = "tasks"
+    private const val EVENTS = "events"
+    private const val DOCUMENTS = "documents"
+
+    fun loadTasks(context: Context): List<TaskItem> = read(context, TASKS) { o ->
+        TaskItem(o.optInt("id"), o.optString("title"), o.optString("due"), o.optString("assignedTo"), o.optBoolean("done"))
+    }
+
+    fun loadEvents(context: Context): List<CalendarEntry> = read(context, EVENTS) { o ->
+        CalendarEntry(o.optInt("id"), o.optString("title"), o.optString("date"), o.optString("note"))
+    }
+
+    fun loadDocuments(context: Context): List<DocumentItem> = read(context, DOCUMENTS) { o ->
+        DocumentItem(o.optInt("id"), o.optString("title"), o.optString("note"))
+    }
+
+    fun save(context: Context, tasks: List<TaskItem>, events: List<CalendarEntry>, documents: List<DocumentItem>) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString(TASKS, JSONArray().apply { tasks.forEach { put(JSONObject().put("id", it.id).put("title", it.title).put("due", it.due).put("assignedTo", it.assignedTo).put("done", it.done)) } }.toString())
+            .putString(EVENTS, JSONArray().apply { events.forEach { put(JSONObject().put("id", it.id).put("title", it.title).put("date", it.date).put("note", it.note)) } }.toString())
+            .putString(DOCUMENTS, JSONArray().apply { documents.forEach { put(JSONObject().put("id", it.id).put("title", it.title).put("note", it.note)) } }.toString())
+            .apply()
+    }
+
+    private fun <T> read(context: Context, key: String, mapper: (JSONObject) -> T): List<T> {
+        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(key, null) ?: return emptyList()
+        return try {
+            val array = JSONArray(raw)
+            (0 until array.length()).mapNotNull { index ->
+                val item = array.optJSONObject(index) ?: return@mapNotNull null
+                mapper(item)
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -44,10 +89,15 @@ private fun KinderkompassApp() {
         TabItem("Familie", Icons.Default.People)
     )
     var selected by remember { mutableIntStateOf(0) }
-    val tasks = remember { mutableStateListOf<TaskItem>() }
-    val events = remember { mutableStateListOf<CalendarEntry>() }
-    val documents = remember { mutableStateListOf<DocumentItem>() }
-    var nextId by remember { mutableIntStateOf(1) }
+    val context = LocalContext.current
+    val tasks = remember { mutableStateListOf<TaskItem>().apply { addAll(LocalStore.loadTasks(context)) } }
+    val events = remember { mutableStateListOf<CalendarEntry>().apply { addAll(LocalStore.loadEvents(context)) } }
+    val documents = remember { mutableStateListOf<DocumentItem>().apply { addAll(LocalStore.loadDocuments(context)) } }
+    var nextId by remember { mutableIntStateOf((tasks.maxOfOrNull { it.id } ?: 0).coerceAtLeast(events.maxOfOrNull { it.id } ?: 0).coerceAtLeast(documents.maxOfOrNull { it.id } ?: 0) + 1) }
+
+    LaunchedEffect(tasks.toList(), events.toList(), documents.toList()) {
+        LocalStore.save(context, tasks, events, documents)
+    }
 
     MaterialTheme(colorScheme = lightColorScheme(primary = Navy, secondary = Turquoise, background = SoftBackground, surface = Color.White)) {
         Scaffold(
