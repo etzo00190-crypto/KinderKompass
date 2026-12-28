@@ -18,6 +18,10 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
+private val Navy = Color(0xFF142B45)
+private val Turquoise = Color(0xFF20B8AD)
+private val Muted = Color(0xFF627384)
+
 private data class AuthResult(val email: String, val accessToken: String?, val message: String)
 
 private object SupabaseAuth {
