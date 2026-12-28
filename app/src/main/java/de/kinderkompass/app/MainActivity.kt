@@ -208,7 +208,7 @@ private fun SummaryCard(title: String, count: String, subtitle: String, icon: an
 }
 
 @Composable
-private fun TasksScreen(tasks: List<TaskItem>, onAdd: (String, String, String) -> Unit, onToggle: (Int) -> Unit) {
+private fun TasksScreen(tasks: List<TaskItem>, onAdd: (String, String, String) -> Unit, onToggle: (String) -> Unit) {
     var showDialog by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.End) {
