@@ -20,6 +20,12 @@ import androidx.compose.ui.unit.sp
 private val Navy = Color(0xFF142B45)
 private val Turquoise = Color(0xFF20B8AD)
 private val SoftBackground = Color(0xFFF3F7F8)
+private val Muted = Color(0xFF627384)
+
+private data class TabItem(val title: String, val icon: androidx.compose.ui.graphics.vector.ImageVector)
+private data class TaskItem(val id: Int, val title: String, val due: String, val assignedTo: String, val done: Boolean = false)
+private data class CalendarEntry(val id: Int, val title: String, val date: String, val note: String)
+private data class DocumentItem(val id: Int, val title: String, val note: String)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -27,8 +33,6 @@ class MainActivity : ComponentActivity() {
         setContent { KinderkompassApp() }
     }
 }
-
-private data class TabItem(val title: String, val icon: androidx.compose.ui.graphics.vector.ImageVector)
 
 @Composable
 private fun KinderkompassApp() {
@@ -40,43 +44,37 @@ private fun KinderkompassApp() {
         TabItem("Familie", Icons.Default.People)
     )
     var selected by remember { mutableIntStateOf(0) }
+    val tasks = remember { mutableStateListOf<TaskItem>() }
+    val events = remember { mutableStateListOf<CalendarEntry>() }
+    val documents = remember { mutableStateListOf<DocumentItem>() }
+    var nextId by remember { mutableIntStateOf(1) }
 
-    MaterialTheme(
-        colorScheme = lightColorScheme(
-            primary = Navy,
-            secondary = Turquoise,
-            background = SoftBackground,
-            surface = Color.White
-        )
-    ) {
+    MaterialTheme(colorScheme = lightColorScheme(primary = Navy, secondary = Turquoise, background = SoftBackground, surface = Color.White)) {
         Scaffold(
             containerColor = SoftBackground,
             bottomBar = {
                 NavigationBar(containerColor = Color.White) {
                     tabs.forEachIndexed { index, tab ->
-                        NavigationBarItem(
-                            selected = selected == index,
-                            onClick = { selected = index },
+                        NavigationBarItem(selected = selected == index, onClick = { selected = index },
                             icon = { Icon(tab.icon, contentDescription = tab.title) },
-                            label = { Text(tab.title, fontSize = 10.sp) }
-                        )
+                            label = { Text(tab.title, fontSize = 10.sp) })
                     }
                 }
             }
         ) { padding ->
-            Column(
-                modifier = Modifier.fillMaxSize().padding(padding)
-            ) {
-                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 18.dp)) {
+            Column(Modifier.fillMaxSize().padding(padding)) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp)) {
                     Text("KINDERKOMPASS", color = Turquoise, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                     Text(tabs[selected].title, color = Navy, fontSize = 28.sp, fontWeight = FontWeight.Bold)
                 }
                 when (selected) {
-                    0 -> HomeScreen()
-                    1 -> PlaceholderScreen("Dokumente", "Briefe, Fotos und PDFs sammeln – wichtige Termine und Aufgaben später automatisch erkennen.", Icons.Default.Folder)
-                    2 -> PlaceholderScreen("Kalender", "Kita-Feste, Elternabende und wichtige Fristen an einem Ort.", Icons.Default.CalendarMonth)
-                    3 -> PlaceholderScreen("Aufgaben", "Aufgaben zwischen beiden Elternteilen aufteilen und den Überblick behalten.", Icons.Default.CheckCircle)
-                    else -> PlaceholderScreen("Familie", "Kinder und beide Elternteile verbinden – auch mit zwei Haushalten.", Icons.Default.People)
+                    0 -> HomeScreen(tasks, events, documents)
+                    1 -> DocumentsScreen(documents) { title, note -> documents.add(DocumentItem(nextId++, title, note)) }
+                    2 -> CalendarScreen(events) { title, date, note -> events.add(CalendarEntry(nextId++, title, date, note)) }
+                    3 -> TasksScreen(tasks,
+                        onAdd = { title, due, who -> tasks.add(TaskItem(nextId++, title, due, who)) },
+                        onToggle = { id -> val i = tasks.indexOfFirst { it.id == id }; if (i >= 0) tasks[i] = tasks[i].copy(done = !tasks[i].done) })
+                    else -> FamilyScreen()
                 }
             }
         }
@@ -84,57 +82,209 @@ private fun KinderkompassApp() {
 }
 
 @Composable
-private fun HomeScreen() {
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
+private fun HomeScreen(tasks: List<TaskItem>, events: List<CalendarEntry>, documents: List<DocumentItem>) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
             Card(colors = CardDefaults.cardColors(containerColor = Navy), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(20.dp)) {
                     Text("Schön, dass du da bist!", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(6.dp))
-                    Text("Hier läuft alles rund um Kita und Schule zusammen.", color = Color.White.copy(alpha = 0.86f))
-                    Spacer(Modifier.height(16.dp))
+                    Text("Kita und Schule gemeinsam organisieren – auch über zwei Haushalte hinweg.", color = Color.White.copy(alpha = .88f))
+                    Spacer(Modifier.height(14.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.Explore, contentDescription = null, tint = Turquoise, modifier = Modifier.size(30.dp))
+                        Icon(Icons.Default.Explore, null, tint = Turquoise, modifier = Modifier.size(28.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Gemeinsam den Überblick behalten.", color = Color.White, fontWeight = FontWeight.Medium)
+                        Text("Alles Wichtige an einem Ort.", color = Color.White, fontWeight = FontWeight.Medium)
                     }
                 }
             }
         }
         item { Text("Dein Überblick", color = Navy, fontSize = 19.sp, fontWeight = FontWeight.Bold) }
-        items(listOf(
-            "Heute" to "Hier erscheinen die heutigen Termine.",
-            "Nächste Termine" to "Wichtige Kita- und Schultermine auf einen Blick.",
-            "Offene Aufgaben" to "Behalte im Blick, was noch erledigt werden muss."
-        )) { (title, description) ->
-            Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp)) {
-                    Text(title, color = Navy, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                    Spacer(Modifier.height(4.dp))
-                    Text(description, color = Color(0xFF627384), fontSize = 14.sp)
-                }
+        item { SummaryCard("Nächste Termine", events.size.toString(), "eingetragene Termine", Icons.Default.CalendarMonth) }
+        item { SummaryCard("Offene Aufgaben", tasks.count { !it.done }.toString(), "noch zu erledigen", Icons.Default.CheckCircle) }
+        item { SummaryCard("Dokumente", documents.size.toString(), "gespeicherte Notizen und Hinweise", Icons.Default.Folder) }
+        if (events.isNotEmpty()) item { Text("Zuletzt eingetragene Termine", color = Navy, fontWeight = FontWeight.Bold) }
+        items(events.takeLast(3).reversed()) { EventCard(it) }
+        if (tasks.any { !it.done }) item { Text("Offene Aufgaben", color = Navy, fontWeight = FontWeight.Bold) }
+        items(tasks.filter { !it.done }.take(3)) { TaskCard(it, {}) }
+    }
+}
+
+@Composable
+private fun SummaryCard(title: String, count: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector) {
+    Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, tint = Turquoise, modifier = Modifier.size(30.dp))
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, color = Navy, fontWeight = FontWeight.Bold)
+                Text(subtitle, color = Muted, fontSize = 12.sp)
+            }
+            Text(count, color = Navy, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+private fun TasksScreen(tasks: List<TaskItem>, onAdd: (String, String, String) -> Unit, onToggle: (Int) -> Unit) {
+    var showDialog by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.End) {
+            Button(onClick = { showDialog = true }, colors = ButtonDefaults.buttonColors(containerColor = Turquoise)) {
+                Icon(Icons.Default.Add, null); Spacer(Modifier.width(6.dp)); Text("Aufgabe hinzufügen")
+            }
+        }
+        if (tasks.isEmpty()) EmptyState("Noch keine Aufgaben", "Lege eine Aufgabe an und teile sie Mama oder Papa zu.", Icons.Default.CheckCircle)
+        else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(tasks) { TaskCard(it) { onToggle(it.id) } }
+        }
+    }
+    if (showDialog) AddItemDialog(title = "Neue Aufgabe", firstLabel = "Was ist zu erledigen?", secondLabel = "Bis wann? (z. B. 12.01.)", onDismiss = { showDialog = false }) { name, date ->
+        onAdd(name, date, "Noch nicht zugeteilt"); showDialog = false
+    }
+}
+
+@Composable
+private fun TaskCard(task: TaskItem, onToggle: () -> Unit) {
+    Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(checked = task.done, onCheckedChange = { onToggle() }, colors = CheckboxDefaults.colors(checkedColor = Turquoise))
+            Column(Modifier.weight(1f)) {
+                Text(task.title, color = Navy, fontWeight = FontWeight.SemiBold)
+                Text(listOf(task.due.takeIf { it.isNotBlank() }, task.assignedTo).filterNotNull().joinToString(" · "), color = Muted, fontSize = 12.sp)
+            }
+            if (task.done) Icon(Icons.Default.CheckCircle, null, tint = Turquoise)
+        }
+    }
+}
+
+@Composable
+private fun CalendarScreen(events: List<CalendarEntry>, onAdd: (String, String, String) -> Unit) {
+    var showDialog by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.End) {
+            Button(onClick = { showDialog = true }, colors = ButtonDefaults.buttonColors(containerColor = Turquoise)) {
+                Icon(Icons.Default.Add, null); Spacer(Modifier.width(6.dp)); Text("Termin hinzufügen")
+            }
+        }
+        if (events.isEmpty()) EmptyState("Dein Kalender ist noch leer", "Trage Elternabende, Ausflüge, Feste und Fristen ein.", Icons.Default.CalendarMonth)
+        else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(events.sortedBy { it.date }) { EventCard(it) }
+        }
+    }
+    if (showDialog) AddItemDialog(title = "Neuer Termin", firstLabel = "Titel des Termins", secondLabel = "Datum (z. B. 18.01.2027)", thirdLabel = "Zusätzliche Info (optional)", onDismiss = { showDialog = false }, showThird = true) { name, date, note ->
+        onAdd(name, date, note); showDialog = false
+    }
+}
+
+@Composable
+private fun EventCard(event: CalendarEntry) {
+    Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.Event, null, tint = Turquoise, modifier = Modifier.size(28.dp))
+            Spacer(Modifier.width(12.dp))
+            Column {
+                Text(event.title, color = Navy, fontWeight = FontWeight.Bold)
+                Text(event.date, color = Turquoise, fontWeight = FontWeight.Medium, fontSize = 13.sp)
+                if (event.note.isNotBlank()) Text(event.note, color = Muted, fontSize = 12.sp)
             }
         }
     }
 }
 
 @Composable
-private fun PlaceholderScreen(title: String, description: String, icon: androidx.compose.ui.graphics.vector.ImageVector) {
-    Column(
-        modifier = Modifier.fillMaxSize().padding(28.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Icon(icon, contentDescription = null, tint = Turquoise, modifier = Modifier.size(58.dp))
-        Spacer(Modifier.height(18.dp))
-        Text(title, color = Navy, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(8.dp))
-        Text(description, color = Color(0xFF627384), fontSize = 15.sp)
-        Spacer(Modifier.height(22.dp))
-        Text("Dieser Bereich wird als Nächstes aufgebaut.", color = Navy, fontWeight = FontWeight.Medium)
+private fun DocumentsScreen(documents: List<DocumentItem>, onAdd: (String, String) -> Unit) {
+    var showDialog by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize()) {
+        Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+            Column(Modifier.padding(16.dp)) {
+                Text("Dokumente sammeln", color = Navy, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                Spacer(Modifier.height(5.dp))
+                Text("Hier starten wir mit dem Erfassen von Briefen und wichtigen Hinweisen. Der Datei- und Foto-Import mit Texterkennung folgt als nächster Entwicklungsschritt.", color = Muted, fontSize = 13.sp)
+                Spacer(Modifier.height(12.dp))
+                Button(onClick = { showDialog = true }, colors = ButtonDefaults.buttonColors(containerColor = Turquoise)) {
+                    Icon(Icons.Default.Add, null); Spacer(Modifier.width(6.dp)); Text("Hinweis manuell speichern")
+                }
+            }
+        }
+        if (documents.isEmpty()) EmptyState("Noch keine Dokumente", "Gespeicherte Hinweise erscheinen hier.", Icons.Default.Folder)
+        else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(documents) { doc ->
+                Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp)) { Text(doc.title, color = Navy, fontWeight = FontWeight.Bold); Text(doc.note, color = Muted, fontSize = 13.sp) }
+                }
+            }
+        }
     }
+    if (showDialog) AddItemDialog(title = "Hinweis speichern", firstLabel = "Titel", secondLabel = "Inhalt / wichtige Information", onDismiss = { showDialog = false }) { title, note ->
+        onAdd(title, note); showDialog = false
+    }
+}
+
+@Composable
+private fun FamilyScreen() {
+    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(18.dp)) {
+                Icon(Icons.Default.FamilyRestroom, null, tint = Turquoise, modifier = Modifier.size(34.dp))
+                Spacer(Modifier.height(8.dp))
+                Text("Gemeinsam organisiert", color = Navy, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                Text("Kinder, Mama und Papa sollen später einen gemeinsamen Überblick erhalten – auch wenn sie in zwei Haushalten leben.", color = Muted)
+            }
+        }
+        Text("Geplant für diesen Bereich", color = Navy, fontWeight = FontWeight.Bold)
+        FeatureLine("Kinderprofile und Kita-/Schulangaben")
+        FeatureLine("Zweiten Elternteil sicher einladen")
+        FeatureLine("Getrennte Haushalte unterstützen")
+        FeatureLine("Aufgaben gezielt Mama oder Papa zuweisen")
+        Text("Die Familienverknüpfung und Synchronisierung bauen wir im nächsten Schritt mit einem Backend auf.", color = Muted, fontSize = 12.sp)
+    }
+}
+
+@Composable
+private fun FeatureLine(text: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Default.CheckCircleOutline, null, tint = Turquoise)
+        Spacer(Modifier.width(9.dp))
+        Text(text, color = Navy)
+    }
+}
+
+@Composable
+private fun EmptyState(title: String, description: String, icon: androidx.compose.ui.graphics.vector.ImageVector) {
+    Column(Modifier.fillMaxSize().padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        Icon(icon, null, tint = Turquoise, modifier = Modifier.size(54.dp))
+        Spacer(Modifier.height(14.dp))
+        Text(title, color = Navy, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(6.dp))
+        Text(description, color = Muted, fontSize = 14.sp)
+    }
+}
+
+@Composable
+private fun AddItemDialog(
+    title: String,
+    firstLabel: String,
+    secondLabel: String,
+    onDismiss: () -> Unit,
+    thirdLabel: String = "",
+    showThird: Boolean = false,
+    onSave: (String, String, String) -> Unit
+) {
+    var first by remember { mutableStateOf("") }
+    var second by remember { mutableStateOf("") }
+    var third by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title, color = Navy, fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(first, { first = it }, label = { Text(firstLabel) }, singleLine = true)
+                OutlinedTextField(second, { second = it }, label = { Text(secondLabel) }, singleLine = !showThird)
+                if (showThird) OutlinedTextField(third, { third = it }, label = { Text(thirdLabel) })
+            }
+        },
+        confirmButton = { TextButton(onClick = { if (first.isNotBlank()) onSave(first.trim(), second.trim(), third.trim()) }, enabled = first.isNotBlank()) { Text("Speichern", color = Turquoise) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } }
+    )
 }
