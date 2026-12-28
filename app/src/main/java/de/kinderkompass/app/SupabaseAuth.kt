@@ -100,6 +100,7 @@ internal fun FamilyScreen(
     signedInEmail: String?,
     accessToken: String?,
     onSignedIn: (String, String?, String) -> Unit,
+    onFamilyChanged: () -> Unit,
     onSignOut: () -> Unit
 ) {
     var isRegistration by remember { mutableStateOf(false) }
@@ -137,6 +138,7 @@ internal fun FamilyScreen(
                                     try {
                                         createdInviteCode = SupabaseAuth.createFamily(accessToken.orEmpty(), familyName)
                                         message = "Familie erstellt. Teile diesen Code mit dem zweiten Elternteil. Er ist 7 Tage gültig und einmal verwendbar."
+                                        onFamilyChanged()
                                     } catch (e: Exception) { error = true; message = e.message ?: "Familie konnte nicht erstellt werden." }
                                     finally { busy = false }
                                 }
@@ -163,6 +165,7 @@ internal fun FamilyScreen(
                                         SupabaseAuth.joinFamily(accessToken.orEmpty(), inviteCode)
                                         familyConnected = true
                                         message = "Beitritt erfolgreich."
+                                        onFamilyChanged()
                                     } catch (e: Exception) { error = true; message = e.message ?: "Beitritt fehlgeschlagen." }
                                     finally { busy = false }
                                 }
