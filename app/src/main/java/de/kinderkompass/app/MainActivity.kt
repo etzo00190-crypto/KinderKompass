@@ -94,6 +94,7 @@ private fun KinderkompassApp() {
     var userId by remember { mutableStateOf<String?>(null) }
     var familyId by remember { mutableStateOf<String?>(null) }
     var syncReady by remember { mutableStateOf(false) }
+    var familyRefresh by remember { mutableIntStateOf(0) }
     val context = LocalContext.current
     val tasks = remember { mutableStateListOf<TaskItem>().apply { addAll(LocalStore.loadTasks(context)) } }
     val events = remember { mutableStateListOf<CalendarEntry>().apply { addAll(LocalStore.loadEvents(context)) } }
@@ -102,11 +103,11 @@ private fun KinderkompassApp() {
     LaunchedEffect(tasks.toList(), events.toList(), documents.toList()) {
         LocalStore.save(context, tasks, events, documents)
         if (syncReady && accessToken != null && familyId != null) {
-            runCatching { SupabaseData.pushAll(accessToken!!, familyId!!, tasks, events, documents) }
+            runCatching { SupabaseData.pushAll(accessToken!!, familyId!!, userId!!, tasks, events, documents) }
         }
     }
 
-    LaunchedEffect(accessToken, userId) {
+    LaunchedEffect(accessToken, userId, familyRefresh) {
         syncReady = false
         familyId = null
         if (!accessToken.isNullOrBlank() && !userId.isNullOrBlank()) {
@@ -153,6 +154,7 @@ private fun KinderkompassApp() {
                         signedInEmail = signedInEmail,
                         accessToken = accessToken,
                         onSignedIn = { email, token, id -> signedInEmail = email; accessToken = token; userId = id },
+                        onFamilyChanged = { familyRefresh++ },
                         onSignOut = { signedInEmail = null; accessToken = null; userId = null; familyId = null; syncReady = false }
                     )
                 }
