@@ -49,6 +49,7 @@ internal object SupabaseData {
     suspend fun pushAll(
         token: String,
         familyId: String,
+        userId: String,
         tasks: List<TaskItem>,
         events: List<CalendarEntry>,
         documents: List<DocumentItem>
@@ -58,7 +59,7 @@ internal object SupabaseData {
             tasks.forEach { item ->
                 val row = JSONObject()
                     .put("id", item.id).put("family_id", familyId)
-                    .put("title", item.title).put("is_done", item.done)
+                    .put("title", item.title).put("is_done", item.done).put("created_by", userId)
                 if (item.due.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) row.put("due_date", item.due)
                 rows.put(row)
             }
@@ -68,7 +69,7 @@ internal object SupabaseData {
             val rows = JSONArray()
             events.forEach { item ->
                 val row = JSONObject().put("id", item.id).put("family_id", familyId)
-                    .put("title", item.title).put("note", item.note)
+                    .put("title", item.title).put("note", item.note).put("created_by", userId)
                 if (item.date.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) row.put("event_date", item.date)
                 rows.put(row)
             }
@@ -78,7 +79,7 @@ internal object SupabaseData {
             val rows = JSONArray()
             documents.forEach { item ->
                 rows.put(JSONObject().put("id", item.id).put("family_id", familyId)
-                    .put("title", item.title).put("extracted_text", item.note))
+                    .put("title", item.title).put("extracted_text", item.note).put("created_by", userId))
             }
             request("documents?on_conflict=id", token, "POST", rows.toString(), "resolution=merge-duplicates,return=minimal")
         }
