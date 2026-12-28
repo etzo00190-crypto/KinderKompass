@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -28,6 +29,43 @@ private data class AuthResult(val email: String, val accessToken: String?, val m
 private object SupabaseAuth {
     suspend fun signUp(email: String, password: String): AuthResult = request("auth/v1/signup", email, password)
     suspend fun signIn(email: String, password: String): AuthResult = request("auth/v1/token?grant_type=password", email, password)
+
+    suspend fun createFamily(token: String, name: String): String = rpc(
+        "create_family_with_invite", JSONObject().put("p_name", name)
+    ).let { raw ->
+        val rows = JSONArray(raw)
+        rows.optJSONObject(0)?.optString("invite_code")
+            ?.takeIf { it.isNotBlank() } ?: throw IllegalStateException("Der Einladungscode konnte nicht erstellt werden.")
+    }
+
+    suspend fun joinFamily(token: String, code: String): String = rpc(
+        "join_family_with_invite", JSONObject().put("p_code", code)
+    ).trim().trim('"')
+
+    private suspend fun rpc(function: String, body: JSONObject): String = throw IllegalStateException("Interner Aufruffehler")
+
+    private suspend fun rpc(token: String, function: String, body: JSONObject): String = withContext(Dispatchers.IO) {
+        val connection = (URL(BuildConfig.SUPABASE_URL.trimEnd('/') + "/rest/v1/rpc/" + function).openConnection() as HttpURLConnection)
+        try {
+            connection.requestMethod = "POST"
+            connection.connectTimeout = 15000
+            connection.readTimeout = 15000
+            connection.doOutput = true
+            connection.setRequestProperty("Content-Type", "application/json")
+            connection.setRequestProperty("apikey", BuildConfig.SUPABASE_PUBLISHABLE_KEY)
+            connection.setRequestProperty("Authorization", "Bearer $token")
+            connection.setRequestProperty("Accept", "application/json")
+            connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            val code = connection.responseCode
+            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+            val raw = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            if (code !in 200..299) {
+                val json = try { JSONObject(raw) } catch (_: Exception) { JSONObject() }
+                throw IllegalStateException(json.optString("message").ifBlank { "Familienaktion fehlgeschlagen (HTTP $code)." })
+            }
+            raw
+        } finally { connection.disconnect() }
+    }
 
     private suspend fun request(path: String, email: String, password: String): AuthResult = withContext(Dispatchers.IO) {
         val connection = (URL(BuildConfig.SUPABASE_URL.trimEnd('/') + "/" + path).openConnection() as HttpURLConnection)
@@ -55,21 +93,24 @@ private object SupabaseAuth {
             val returnedEmail = json.optJSONObject("user")?.optString("email")?.takeIf { it.isNotBlank() } ?: email
             val confirmationNeeded = token == null
             AuthResult(returnedEmail, token, if (confirmationNeeded) "Registrierung erfolgreich. Bitte bestätige zuerst deine E-Mail-Adresse und melde dich danach an." else "Du bist angemeldet.")
-        } finally {
-            connection.disconnect()
-        }
+        } finally { connection.disconnect() }
     }
 }
 
 @Composable
 internal fun FamilyScreen(
     signedInEmail: String?,
+    accessToken: String?,
     onSignedIn: (String, String?) -> Unit,
     onSignOut: () -> Unit
 ) {
     var isRegistration by remember { mutableStateOf(false) }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var familyName by remember { mutableStateOf("Meine Familie") }
+    var inviteCode by remember { mutableStateOf("") }
+    var createdInviteCode by remember { mutableStateOf<String?>(null) }
+    var familyConnected by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf(false) }
@@ -82,8 +123,59 @@ internal fun FamilyScreen(
                     Icon(Icons.Default.FamilyRestroom, null, tint = Turquoise, modifier = Modifier.size(36.dp))
                     Text("Konto verbunden", color = Navy, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                     Text(signedInEmail, color = Muted)
-                    Text("Die Anmeldung bei Kinderkompass ist aktiv. Die gemeinsame Familienfreigabe und Datensynchronisierung richten wir als nächsten Schritt ein.", color = Muted)
-                    Button(onClick = onSignOut, colors = ButtonDefaults.buttonColors(containerColor = Turquoise)) { Text("Abmelden") }
+                    if (familyConnected) {
+                        Text("Diese Elternkonten sind jetzt mit derselben Familie verbunden.", color = Turquoise, fontWeight = FontWeight.SemiBold)
+                    } else {
+                        Text("Erstelle eine Familie und teile den Einladungscode mit dem zweiten Elternteil – oder tritt mit einem vorhandenen Code bei.", color = Muted)
+                        OutlinedTextField(
+                            value = familyName, onValueChange = { familyName = it },
+                            label = { Text("Familienname") }, singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Button(
+                            onClick = {
+                                busy = true; message = null; error = false
+                                scope.launch {
+                                    try {
+                                        createdInviteCode = SupabaseAuth.createFamily(accessToken.orEmpty(), familyName)
+                                        message = "Familie erstellt. Teile diesen Code mit dem zweiten Elternteil. Er ist 7 Tage gültig und einmal verwendbar."
+                                    } catch (e: Exception) { error = true; message = e.message ?: "Familie konnte nicht erstellt werden." }
+                                    finally { busy = false }
+                                }
+                            },
+                            enabled = !busy && !accessToken.isNullOrBlank() && familyName.isNotBlank(),
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = Turquoise)
+                        ) { Text("Familie erstellen") }
+                        createdInviteCode?.let { code ->
+                            Text("Einladungscode", color = Muted, fontWeight = FontWeight.Medium)
+                            Text(code, color = Navy, fontSize = 26.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
+                        }
+                        Divider()
+                        OutlinedTextField(
+                            value = inviteCode, onValueChange = { inviteCode = it.uppercase().filter { ch -> ch.isLetterOrDigit() }.take(10) },
+                            label = { Text("Einladungscode eingeben") }, singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedButton(
+                            onClick = {
+                                busy = true; message = null; error = false
+                                scope.launch {
+                                    try {
+                                        SupabaseAuth.joinFamily(accessToken.orEmpty(), inviteCode)
+                                        familyConnected = true
+                                        message = "Beitritt erfolgreich."
+                                    } catch (e: Exception) { error = true; message = e.message ?: "Beitritt fehlgeschlagen." }
+                                    finally { busy = false }
+                                }
+                            },
+                            enabled = !busy && !accessToken.isNullOrBlank() && inviteCode.length == 10,
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Mit Familie verbinden") }
+                    }
+                    if (busy) CircularProgressIndicator(modifier = Modifier.size(22.dp), color = Turquoise)
+                    message?.let { Text(it, color = if (error) Color(0xFFB3261E) else Turquoise) }
+                    Button(onClick = onSignOut, colors = ButtonDefaults.buttonColors(containerColor = Navy)) { Text("Abmelden") }
                 }
             }
         }
@@ -93,23 +185,19 @@ internal fun FamilyScreen(
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Default.FamilyRestroom, null, tint = Turquoise, modifier = Modifier.size(36.dp))
                     Text(if (isRegistration) "Elternkonto erstellen" else "Bei Kinderkompass anmelden", color = Navy, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    Text("Ein eigenes Konto wird für jeden Elternteil benötigt. So können wir später beide sicher mit derselben Familie verbinden.", color = Muted)
+                    Text("Ein eigenes Konto wird für jeden Elternteil benötigt. So können beide sicher mit derselben Familie verbunden werden.", color = Muted)
                     OutlinedTextField(value = email, onValueChange = { email = it.trim() }, label = { Text("E-Mail-Adresse") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = password, onValueChange = { password = it }, label = { Text("Passwort (mindestens 6 Zeichen)") }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth())
                     Button(
                         onClick = {
-                            busy = true
-                            message = null
-                            error = false
+                            busy = true; message = null; error = false
                             scope.launch {
                                 try {
                                     val result = if (isRegistration) SupabaseAuth.signUp(email.trim(), password) else SupabaseAuth.signIn(email.trim(), password)
                                     message = result.message
                                     if (result.accessToken != null) onSignedIn(result.email, result.accessToken)
-                                } catch (e: Exception) {
-                                    error = true
-                                    message = e.message ?: "Verbindung fehlgeschlagen."
-                                } finally { busy = false }
+                                } catch (e: Exception) { error = true; message = e.message ?: "Verbindung fehlgeschlagen." }
+                                finally { busy = false }
                             }
                         },
                         enabled = !busy && email.contains("@") && password.length >= 6,
