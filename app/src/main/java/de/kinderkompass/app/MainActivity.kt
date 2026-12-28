@@ -27,9 +27,9 @@ private val SoftBackground = Color(0xFFF3F7F8)
 private val Muted = Color(0xFF627384)
 
 private data class TabItem(val title: String, val icon: androidx.compose.ui.graphics.vector.ImageVector)
-private data class TaskItem(val id: Int, val title: String, val due: String, val assignedTo: String, val done: Boolean = false)
-private data class CalendarEntry(val id: Int, val title: String, val date: String, val note: String)
-private data class DocumentItem(val id: Int, val title: String, val note: String)
+internal data class TaskItem(val id: String, val title: String, val due: String, val assignedTo: String, val done: Boolean = false)
+internal data class CalendarEntry(val id: String, val title: String, val date: String, val note: String)
+internal data class DocumentItem(val id: String, val title: String, val note: String)
 
 private object LocalStore {
     private const val PREFS = "kinderkompass_local_data"
@@ -38,15 +38,15 @@ private object LocalStore {
     private const val DOCUMENTS = "documents"
 
     fun loadTasks(context: Context): List<TaskItem> = read(context, TASKS) { o ->
-        TaskItem(o.optInt("id"), o.optString("title"), o.optString("due"), o.optString("assignedTo"), o.optBoolean("done"))
+        TaskItem(o.optString("id"), o.optString("title"), o.optString("due"), o.optString("assignedTo"), o.optBoolean("done"))
     }
 
     fun loadEvents(context: Context): List<CalendarEntry> = read(context, EVENTS) { o ->
-        CalendarEntry(o.optInt("id"), o.optString("title"), o.optString("date"), o.optString("note"))
+        CalendarEntry(o.optString("id"), o.optString("title"), o.optString("date"), o.optString("note"))
     }
 
     fun loadDocuments(context: Context): List<DocumentItem> = read(context, DOCUMENTS) { o ->
-        DocumentItem(o.optInt("id"), o.optString("title"), o.optString("note"))
+        DocumentItem(o.optString("id"), o.optString("title"), o.optString("note"))
     }
 
     fun save(context: Context, tasks: List<TaskItem>, events: List<CalendarEntry>, documents: List<DocumentItem>) {
@@ -91,14 +91,37 @@ private fun KinderkompassApp() {
     var selected by remember { mutableIntStateOf(0) }
     var signedInEmail by remember { mutableStateOf<String?>(null) }
     var accessToken by remember { mutableStateOf<String?>(null) }
+    var userId by remember { mutableStateOf<String?>(null) }
+    var familyId by remember { mutableStateOf<String?>(null) }
+    var syncReady by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val tasks = remember { mutableStateListOf<TaskItem>().apply { addAll(LocalStore.loadTasks(context)) } }
     val events = remember { mutableStateListOf<CalendarEntry>().apply { addAll(LocalStore.loadEvents(context)) } }
     val documents = remember { mutableStateListOf<DocumentItem>().apply { addAll(LocalStore.loadDocuments(context)) } }
-    var nextId by remember { mutableIntStateOf((tasks.maxOfOrNull { it.id } ?: 0).coerceAtLeast(events.maxOfOrNull { it.id } ?: 0).coerceAtLeast(documents.maxOfOrNull { it.id } ?: 0) + 1) }
 
     LaunchedEffect(tasks.toList(), events.toList(), documents.toList()) {
         LocalStore.save(context, tasks, events, documents)
+        if (syncReady && accessToken != null && familyId != null) {
+            runCatching { SupabaseData.pushAll(accessToken!!, familyId!!, tasks, events, documents) }
+        }
+    }
+
+    LaunchedEffect(accessToken, userId) {
+        syncReady = false
+        familyId = null
+        if (!accessToken.isNullOrBlank() && !userId.isNullOrBlank()) {
+            runCatching {
+                val fid = SupabaseData.findFamily(accessToken!!, userId!!)
+                if (fid != null) {
+                    familyId = fid
+                    val snapshot = SupabaseData.loadAll(accessToken!!, fid)
+                    tasks.clear(); tasks.addAll(snapshot.tasks)
+                    events.clear(); events.addAll(snapshot.events)
+                    documents.clear(); documents.addAll(snapshot.documents)
+                }
+            }
+            syncReady = true
+        }
     }
 
     MaterialTheme(colorScheme = lightColorScheme(primary = Navy, secondary = Turquoise, background = SoftBackground, surface = Color.White)) {
@@ -121,16 +144,16 @@ private fun KinderkompassApp() {
                 }
                 when (selected) {
                     0 -> HomeScreen(tasks, events, documents)
-                    1 -> DocumentsScreen(documents) { title, note -> documents.add(DocumentItem(nextId++, title, note)) }
-                    2 -> CalendarScreen(events) { title, date, note -> events.add(CalendarEntry(nextId++, title, date, note)) }
+                    1 -> DocumentsScreen(documents) { title, note -> documents.add(DocumentItem(java.util.UUID.randomUUID().toString(), title, note)) }
+                    2 -> CalendarScreen(events) { title, date, note -> events.add(CalendarEntry(java.util.UUID.randomUUID().toString(), title, date, note)) }
                     3 -> TasksScreen(tasks,
-                        onAdd = { title, due, who -> tasks.add(TaskItem(nextId++, title, due, who)) },
+                        onAdd = { title, due, who -> tasks.add(TaskItem(java.util.UUID.randomUUID().toString(), title, due, who)) },
                         onToggle = { id -> val i = tasks.indexOfFirst { it.id == id }; if (i >= 0) tasks[i] = tasks[i].copy(done = !tasks[i].done) })
                     else -> FamilyScreen(
                         signedInEmail = signedInEmail,
                         accessToken = accessToken,
-                        onSignedIn = { email, token -> signedInEmail = email; accessToken = token },
-                        onSignOut = { signedInEmail = null; accessToken = null }
+                        onSignedIn = { email, token, id -> signedInEmail = email; accessToken = token; userId = id },
+                        onSignOut = { signedInEmail = null; accessToken = null; userId = null; familyId = null; syncReady = false }
                     )
                 }
             }
