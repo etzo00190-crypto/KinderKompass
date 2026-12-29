@@ -48,12 +48,14 @@ private data class TabItem(val title: String, val icon: androidx.compose.ui.grap
 internal data class TaskItem(val id: String, val title: String, val due: String, val assignedTo: String, val done: Boolean = false, val assignedToId: String? = null)
 internal data class CalendarEntry(val id: String, val title: String, val date: String, val note: String)
 internal data class DocumentItem(val id: String, val title: String, val note: String, val previousNote: String = "", val changeSummary: String = "")
+internal data class DeletedRecord(val type: String, val id: String)
 
 private object LocalStore {
     private const val PREFS = "kinderkompass_local_data"
     private const val TASKS = "tasks"
     private const val EVENTS = "events"
     private const val DOCUMENTS = "documents"
+    private const val DELETED = "deleted_records"
 
     fun loadTasks(context: Context): List<TaskItem> = read(context, TASKS) { o ->
         TaskItem(o.optString("id"), o.optString("title"), o.optString("due"), o.optString("assignedTo"), o.optBoolean("done"), o.optString("assignedToId").takeIf { it.isNotBlank() })
@@ -67,12 +69,15 @@ private object LocalStore {
         DocumentItem(o.optString("id"), o.optString("title"), o.optString("note"), o.optString("previousNote"), o.optString("changeSummary"))
     }
 
-    fun save(context: Context, tasks: List<TaskItem>, events: List<CalendarEntry>, documents: List<DocumentItem>) {
+    fun loadDeleted(context: Context): List<DeletedRecord> = read(context, DELETED) { o -> DeletedRecord(o.optString("type"), o.optString("id")) }
+
+    fun save(context: Context, tasks: List<TaskItem>, events: List<CalendarEntry>, documents: List<DocumentItem>, deleted: List<DeletedRecord>) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         prefs.edit()
             .putString(TASKS, JSONArray().apply { tasks.forEach { put(JSONObject().put("id", it.id).put("title", it.title).put("due", it.due).put("assignedTo", it.assignedTo).put("done", it.done).put("assignedToId", it.assignedToId)) } }.toString())
             .putString(EVENTS, JSONArray().apply { events.forEach { put(JSONObject().put("id", it.id).put("title", it.title).put("date", it.date).put("note", it.note)) } }.toString())
             .putString(DOCUMENTS, JSONArray().apply { documents.forEach { put(JSONObject().put("id", it.id).put("title", it.title).put("note", it.note).put("previousNote", it.previousNote).put("changeSummary", it.changeSummary)) } }.toString())
+            .putString(DELETED, JSONArray().apply { deleted.forEach { put(JSONObject().put("type", it.type).put("id", it.id)) } }.toString())
             .apply()
     }
 
@@ -124,13 +129,14 @@ private fun KinderkompassApp() {
     val tasks = remember { mutableStateListOf<TaskItem>().apply { addAll(LocalStore.loadTasks(context)) } }
     val events = remember { mutableStateListOf<CalendarEntry>().apply { addAll(LocalStore.loadEvents(context)) } }
     val documents = remember { mutableStateListOf<DocumentItem>().apply { addAll(LocalStore.loadDocuments(context)) } }
+    val deletedRecords = remember { mutableStateListOf<DeletedRecord>().apply { addAll(LocalStore.loadDeleted(context)) } }
 
     LaunchedEffect(tasks.toList(), events.toList()) {
         ReminderScheduler.schedule(context, tasks.toList(), events.toList())
     }
 
-    LaunchedEffect(tasks.toList(), events.toList(), documents.toList()) {
-        LocalStore.save(context, tasks, events, documents)
+    LaunchedEffect(tasks.toList(), events.toList(), documents.toList(), deletedRecords.toList()) {
+        LocalStore.save(context, tasks, events, documents, deletedRecords)
         if (syncReady && accessToken != null && familyId != null && userId != null) {
             localChangesPending = true
             // Kurze Sammelphase: schnelle Änderungen werden in einem gemeinsamen Upload gebündelt.
@@ -139,7 +145,8 @@ private fun KinderkompassApp() {
             val eventSnapshot = events.toList()
             val documentSnapshot = documents.toList()
             try {
-                SupabaseData.pushAll(accessToken!!, familyId!!, userId!!, taskSnapshot, eventSnapshot, documentSnapshot)
+                SupabaseData.pushAll(accessToken!!, familyId!!, userId!!, taskSnapshot, eventSnapshot, documentSnapshot, deletedRecords.toList())
+                deletedRecords.clear()
                 syncError = null
                 localChangesPending = false
             } catch (error: Exception) {
@@ -164,6 +171,7 @@ private fun KinderkompassApp() {
                             tasks.clear(); tasks.addAll(snapshot.tasks)
                             events.clear(); events.addAll(snapshot.events)
                             documents.clear(); documents.addAll(snapshot.documents)
+                            snapshot.deletedRecords.forEach { if (it !in deletedRecords) deletedRecords.add(it) }
                             syncError = null
                         }
                     } catch (error: Exception) {
@@ -190,6 +198,7 @@ private fun KinderkompassApp() {
                     tasks.clear(); tasks.addAll(snapshot.tasks)
                     events.clear(); events.addAll(snapshot.events)
                     documents.clear(); documents.addAll(snapshot.documents)
+                    deletedRecords.clear(); deletedRecords.addAll(snapshot.deletedRecords)
                     familyId = fid
                 }
                 syncReady = true
@@ -231,6 +240,7 @@ private fun KinderkompassApp() {
                     0 -> HomeScreen(tasks, events, documents)
                     1 -> DocumentsScreen(
                         documents = documents,
+                        onDelete = { id -> documents.removeAll { it.id == id }; deletedRecords.add(DeletedRecord("document", id)) },
                         onAdd = { title, note ->
                             val previous = documents.lastOrNull { it.title.trim().equals(title.trim(), ignoreCase = true) }
                             val normalizedNew = normalizeDocumentText(note)
@@ -269,10 +279,11 @@ private fun KinderkompassApp() {
                             }
                         }
                     )
-                    2 -> CalendarScreen(events) { title, date, note -> events.add(CalendarEntry(java.util.UUID.randomUUID().toString(), title, date, note)) }
+                    2 -> CalendarScreen(events, onAdd = { title, date, note -> events.add(CalendarEntry(java.util.UUID.randomUUID().toString(), title, date, note)) }, onDelete = { id -> events.removeAll { it.id == id }; deletedRecords.add(DeletedRecord("event", id)) })
                     3 -> TasksScreen(tasks, familyMembers,
                         onAdd = { title, due, who, whoId -> tasks.add(TaskItem(java.util.UUID.randomUUID().toString(), title, due, who, assignedToId = whoId)) },
-                        onToggle = { id -> val i = tasks.indexOfFirst { it.id == id }; if (i >= 0) tasks[i] = tasks[i].copy(done = !tasks[i].done) })
+                        onToggle = { id -> val i = tasks.indexOfFirst { it.id == id }; if (i >= 0) tasks[i] = tasks[i].copy(done = !tasks[i].done) },
+                        onDelete = { id -> tasks.removeAll { it.id == id }; deletedRecords.add(DeletedRecord("task", id)) })
                     else -> FamilyScreen(
                         signedInEmail = signedInEmail,
                         accessToken = accessToken,
@@ -380,7 +391,7 @@ private fun SummaryCard(title: String, count: String, subtitle: String, icon: an
 }
 
 @Composable
-private fun TasksScreen(tasks: List<TaskItem>, members: List<ParentMember>, onAdd: (String, String, String, String?) -> Unit, onToggle: (String) -> Unit) {
+private fun TasksScreen(tasks: List<TaskItem>, members: List<ParentMember>, onAdd: (String, String, String, String?) -> Unit, onToggle: (String) -> Unit, onDelete: (String) -> Unit) {
     var showDialog by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.End) {
@@ -390,7 +401,7 @@ private fun TasksScreen(tasks: List<TaskItem>, members: List<ParentMember>, onAd
         }
         if (tasks.isEmpty()) EmptyState("Noch keine Aufgaben", "Lege eine Aufgabe an und teile sie Mama oder Papa zu.", Icons.Default.CheckCircle)
         else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(tasks) { TaskCard(it) { onToggle(it.id) } }
+            items(tasks) { task -> TaskCard(task, onToggle = { onToggle(task.id) }, onDelete = { onDelete(task.id) }) }
         }
     }
     if (showDialog) TaskAddDialog(members = members, onDismiss = { showDialog = false }) { name, date, member ->
@@ -427,7 +438,7 @@ private fun TaskAddDialog(members: List<ParentMember>, onDismiss: () -> Unit, on
     )
 }
 @Composable
-private fun TaskCard(task: TaskItem, onToggle: () -> Unit) {
+private fun TaskCard(task: TaskItem, onToggle: () -> Unit, onDelete: () -> Unit) {
     Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Checkbox(checked = task.done, onCheckedChange = { onToggle() }, colors = CheckboxDefaults.colors(checkedColor = Turquoise))
@@ -436,12 +447,13 @@ private fun TaskCard(task: TaskItem, onToggle: () -> Unit) {
                 Text(listOf(task.due.takeIf { it.isNotBlank() }, task.assignedTo).filterNotNull().joinToString(" · "), color = Muted, fontSize = 12.sp)
             }
             if (task.done) Icon(Icons.Default.CheckCircle, null, tint = Turquoise)
+            IconButton(onClick = onDelete) { Icon(Icons.Default.Delete, "Aufgabe löschen", tint = Muted) }
         }
     }
 }
 
 @Composable
-private fun CalendarScreen(events: List<CalendarEntry>, onAdd: (String, String, String) -> Unit) {
+private fun CalendarScreen(events: List<CalendarEntry>, onAdd: (String, String, String) -> Unit, onDelete: (String) -> Unit) {
     var showDialog by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.End) {
@@ -451,7 +463,7 @@ private fun CalendarScreen(events: List<CalendarEntry>, onAdd: (String, String, 
         }
         if (events.isEmpty()) EmptyState("Dein Kalender ist noch leer", "Trage Elternabende, Ausflüge, Feste und Fristen ein.", Icons.Default.CalendarMonth)
         else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(events.sortedBy { it.date }) { EventCard(it) }
+            items(events.sortedBy { it.date }) { event -> EventCard(event) { onDelete(event.id) } }
         }
     }
     if (showDialog) AddItemDialog(title = "Neuer Termin", firstLabel = "Titel des Termins", secondLabel = "Datum (z. B. 18.01.2027)", thirdLabel = "Zusätzliche Info (optional)", onDismiss = { showDialog = false }, showThird = true) { name, date, note ->
@@ -460,7 +472,7 @@ private fun CalendarScreen(events: List<CalendarEntry>, onAdd: (String, String, 
 }
 
 @Composable
-private fun EventCard(event: CalendarEntry) {
+private fun EventCard(event: CalendarEntry, onDelete: () -> Unit) {
     Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Default.Event, null, tint = Turquoise, modifier = Modifier.size(28.dp))
@@ -470,12 +482,14 @@ private fun EventCard(event: CalendarEntry) {
                 Text(event.date, color = Turquoise, fontWeight = FontWeight.Medium, fontSize = 13.sp)
                 if (event.note.isNotBlank()) Text(event.note, color = Muted, fontSize = 12.sp)
             }
+            IconButton(onClick = onDelete) { Icon(Icons.Default.Delete, "Termin löschen", tint = Muted) }
+            }
         }
     }
 }
 
 @Composable
-private fun DocumentsScreen(documents: List<DocumentItem>, onAdd: (String, String) -> Unit, onApplyHints: (DocumentHints) -> Unit) {
+private fun DocumentsScreen(documents: List<DocumentItem>, onAdd: (String, String) -> Unit, onDelete: (String) -> Unit, onApplyHints: (DocumentHints) -> Unit) {
     var showDialog by remember { mutableStateOf(false) }
     var scanning by remember { mutableStateOf(false) }
     var scanMessage by remember { mutableStateOf<String?>(null) }
@@ -597,6 +611,7 @@ private fun DocumentsScreen(documents: List<DocumentItem>, onAdd: (String, Strin
                             Text("Vorherige Fassung bleibt gespeichert.", color = Muted, fontSize = 11.sp)
                         }
                         Text(doc.note, color = Muted, fontSize = 13.sp, maxLines = 8)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { TextButton(onClick = { onDelete(doc.id) }) { Icon(Icons.Default.Delete, null); Spacer(Modifier.width(4.dp)); Text("Löschen") } }
                     }
                 }
             }
