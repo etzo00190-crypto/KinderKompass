@@ -2,6 +2,8 @@ package de.kinderkompass.app
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -17,6 +19,9 @@ internal data class FamilySnapshot(
 )
 
 internal object SupabaseData {
+    // Verhindert überlappende Cloud-Lese- und Schreibvorgänge.
+    private val syncMutex = Mutex()
+
     suspend fun findFamily(token: String, userId: String): String? {
         val rows = JSONArray(request(
             "family_members?select=family_id&user_id=eq.$userId",
@@ -25,7 +30,8 @@ internal object SupabaseData {
         return rows.optJSONObject(0)?.optString("family_id")?.takeIf { it.isNotBlank() }
     }
 
-    suspend fun loadAll(token: String, familyId: String, currentUserId: String): FamilySnapshot {
+    suspend fun loadAll(token: String, familyId: String, currentUserId: String): FamilySnapshot =
+        syncMutex.withLock {
         val memberRows = JSONArray(request(
             "family_members?select=user_id,joined_at&family_id=eq.$familyId&order=joined_at.asc",
             token, "GET"
@@ -55,7 +61,7 @@ internal object SupabaseData {
                 decodeDocument(row.optString("id"), row.optString("title"), row.optString("extracted_text"))
             }
         }
-        return FamilySnapshot(members, tasks, events, documents)
+        FamilySnapshot(members, tasks, events, documents)
     }
 
     suspend fun pushAll(
@@ -65,7 +71,7 @@ internal object SupabaseData {
         tasks: List<TaskItem>,
         events: List<CalendarEntry>,
         documents: List<DocumentItem>
-    ) {
+    ) = syncMutex.withLock {
         if (tasks.isNotEmpty()) {
             val rows = JSONArray()
             tasks.forEach { item ->
