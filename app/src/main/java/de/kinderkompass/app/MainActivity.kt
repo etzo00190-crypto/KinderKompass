@@ -29,6 +29,7 @@ import androidx.core.content.ContextCompat
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -40,6 +41,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.geometry.Offset
@@ -1194,55 +1197,16 @@ private fun KinderkompassApp() {
                                     syncError = "Cloud-Versionen konnten nicht aktualisiert werden. Deine lokale Fassung bleibt geschützt. ${refreshError.message ?: ""}"
                                 }
                             }
-                        }
-                    }) { Text("Lokale Fassung behalten", color = Navy) }
-                }
-            )
-        }
-    }
-}
-
-
-@Composable
+                @Composable
 private fun KinderKompassLogo(modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier) {
-        val w = size.width
-        val h = size.height
-        val unit = minOf(w, h)
-        val cx = w / 2f
-        val cy = h / 2f
-        drawCircle(PaleGreen, radius = unit * .49f, center = Offset(cx, cy))
-        drawCircle(Turquoise, radius = unit * .455f, center = Offset(cx, cy), style = Stroke(width = unit * .035f))
-        // Kompassnadel und kleiner Richtungsstern
-        val needle = Path().apply {
-            moveTo(cx, h * .105f)
-            lineTo(w * .565f, h * .285f)
-            lineTo(cx, h * .245f)
-            lineTo(w * .435f, h * .285f)
-            close()
-        }
-        drawPath(needle, Turquoise)
-        drawCircle(Navy, radius = unit * .035f, center = Offset(cx, h * .275f))
-        // Schultern und Kleidung der beiden Kinder
-        drawRoundRect(Navy, topLeft = Offset(w * .12f, h * .60f), size = androidx.compose.ui.geometry.Size(w * .39f, h * .285f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(unit * .16f))
-        drawRoundRect(Turquoise, topLeft = Offset(w * .49f, h * .60f), size = androidx.compose.ui.geometry.Size(w * .39f, h * .285f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(unit * .16f))
-        // Gesichter
-        drawCircle(Color(0xFFFFD6B8), radius = unit * .145f, center = Offset(w * .315f, h * .50f))
-        drawCircle(Color(0xFFFFD6B8), radius = unit * .145f, center = Offset(w * .685f, h * .50f))
-        // Haare
-        drawArc(Color(0xFF594236), 180f, 180f, true, Offset(w * .17f, h * .35f), androidx.compose.ui.geometry.Size(w * .29f, h * .25f))
-        drawArc(Color(0xFF3B302C), 180f, 180f, true, Offset(w * .54f, h * .35f), androidx.compose.ui.geometry.Size(w * .29f, h * .25f))
-        // Augen und freundliche Lächeln
-        drawCircle(Navy, radius = unit * .014f, center = Offset(w * .275f, h * .52f))
-        drawCircle(Navy, radius = unit * .014f, center = Offset(w * .355f, h * .52f))
-        drawCircle(Navy, radius = unit * .014f, center = Offset(w * .645f, h * .52f))
-        drawCircle(Navy, radius = unit * .014f, center = Offset(w * .725f, h * .52f))
-        drawArc(Color(0xFFB85F55), 15f, 150f, false, Offset(w * .265f, h * .52f), androidx.compose.ui.geometry.Size(w * .10f, h * .075f), style = Stroke(width = unit * .012f))
-        drawArc(Color(0xFFB85F55), 15f, 150f, false, Offset(w * .635f, h * .52f), androidx.compose.ui.geometry.Size(w * .10f, h * .075f), style = Stroke(width = unit * .012f))
-        // Kalender- und Aufgabenhinweis am unteren Rand
-        drawRoundRect(Color.White, topLeft = Offset(w * .37f, h * .78f), size = androidx.compose.ui.geometry.Size(w * .26f, h * .14f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(unit * .035f))
-        drawLine(Turquoise, Offset(w * .40f, h * .825f), Offset(w * .60f, h * .825f), strokeWidth = unit * .012f)
-        drawLine(Navy, Offset(w * .41f, h * .865f), Offset(w * .48f, h * .865f), strokeWidth = unit * .012f)
+    Image(
+        painter = painterResource(id = R.drawable.ic_launcher_original),
+        contentDescription = "KinderKomPass – Organisieren, Planen, Gemeinsam",
+        modifier = modifier,
+        contentScale = ContentScale.Fit
+    )
+}
+nit * .012f)
         drawLine(Turquoise, Offset(w * .51f, h * .865f), Offset(w * .59f, h * .865f), strokeWidth = unit * .012f)
     }
 }
