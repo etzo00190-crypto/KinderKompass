@@ -318,16 +318,21 @@ private object LocalStore {
 }
 
 class MainActivity : ComponentActivity() {
-    private var hasEnteredApp = false
+    private var needsAuthentication = true
     private var authenticationInProgress = false
 
     override fun onResume() {
         super.onResume()
-        if (!getSharedPreferences("kinderkompass_security", Context.MODE_PRIVATE).getBoolean("app_lock_enabled", true)) return
-        if (!hasEnteredApp || !authenticationInProgress) {
-            hasEnteredApp = true
+        if (needsAuthentication &&
+            getSharedPreferences("kinderkompass_security", Context.MODE_PRIVATE).getBoolean("app_lock_enabled", true)) {
+            needsAuthentication = false
             authenticateAppAccess()
         }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) needsAuthentication = true
     }
 
     private fun authenticateAppAccess() {
@@ -335,7 +340,11 @@ class MainActivity : ComponentActivity() {
         val authenticators = BiometricManager.Authenticators.BIOMETRIC_STRONG or
             BiometricManager.Authenticators.DEVICE_CREDENTIAL
         val manager = BiometricManager.from(this)
-        if (manager.canAuthenticate(authenticators) != BiometricManager.BIOMETRIC_SUCCESS) return
+        if (manager.canAuthenticate(authenticators) != BiometricManager.BIOMETRIC_SUCCESS) {
+            authenticationInProgress = false
+            finish()
+            return
+        }
         authenticationInProgress = true
         val prompt = BiometricPrompt(this, ContextCompat.getMainExecutor(this),
             object : BiometricPrompt.AuthenticationCallback() {
@@ -344,9 +353,7 @@ class MainActivity : ComponentActivity() {
                 }
                 override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
                     authenticationInProgress = false
-                    if (errorCode == BiometricPrompt.ERROR_NEGATIVE_BUTTON ||
-                        errorCode == BiometricPrompt.ERROR_USER_CANCELED ||
-                        errorCode == BiometricPrompt.ERROR_CANCELED) finish()
+                    finish()
                 }
                 override fun onAuthenticationFailed() {
                     // Fehlversuch: Die Systemabfrage bleibt für einen weiteren Versuch geöffnet.
