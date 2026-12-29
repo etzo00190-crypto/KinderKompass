@@ -325,10 +325,10 @@ alter table public.children
   add constraint children_family_id_id_unique unique (family_id, id);
 alter table public.tasks
   add constraint tasks_child_same_family_fk
-  foreign key (family_id, child_id) references public.children(family_id, id) on delete set null;
+  foreign key (family_id, child_id) references public.children(family_id, id);
 alter table public.events
   add constraint events_child_same_family_fk
-  foreign key (family_id, child_id) references public.children(family_id, id) on delete set null;
+  foreign key (family_id, child_id) references public.children(family_id, id);
 alter table public.documents
   add constraint documents_child_same_family_fk
-  foreign key (family_id, child_id) references public.children(family_id, id) on delete set null;
+  foreign key (family_id, child_id) references public.children(family_id, id);
