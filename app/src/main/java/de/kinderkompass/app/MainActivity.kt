@@ -439,8 +439,8 @@ private fun KinderkompassApp() {
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Ein Eintrag wurde auf diesem Gerät und in der Familien-Cloud unterschiedlich geändert.", color = Muted)
-                        Text("Lokale Fassung: \${tasks.size} Aufgaben, \${events.size} Termine, \${documents.size} Dokumente", color = Navy, fontWeight = FontWeight.SemiBold)
-                        Text("Cloud-Fassung: \${conflictCloudTasks.size} Aufgaben, \${conflictCloudEvents.size} Termine, \${conflictCloudDocuments.size} Dokumente", color = Navy, fontWeight = FontWeight.SemiBold)
+                        Text("Lokale Fassung: ${tasks.size} Aufgaben, ${events.size} Termine, ${documents.size} Dokumente", color = Navy, fontWeight = FontWeight.SemiBold)
+                        Text("Cloud-Fassung: ${conflictCloudTasks.size} Aufgaben, ${conflictCloudEvents.size} Termine, ${conflictCloudDocuments.size} Dokumente", color = Navy, fontWeight = FontWeight.SemiBold)
                         Text("Wähle, welche Fassung für die Familie gelten soll. Die andere Fassung wird dabei ersetzt.", color = Muted, fontSize = 12.sp)
                     }
                 },
