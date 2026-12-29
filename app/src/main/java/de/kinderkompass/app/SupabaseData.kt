@@ -79,7 +79,9 @@ internal object SupabaseData {
         documents: List<DocumentItem>,
         deletedRecords: List<DeletedRecord>
     ) = syncMutex.withLock {
-        // Löschungen immer nach Datentyp und ID unterscheiden.\n        // So kann eine theoretisch gleiche UUID in verschiedenen Tabellen nichts blockieren.\n        val deletedKeys = deletedRecords.map { "${it.type}:${it.id}" }.toSet()
+        // Löschungen immer nach Datentyp und ID unterscheiden.
+        // So kann eine theoretisch gleiche UUID in verschiedenen Tabellen nichts blockieren.
+        val deletedKeys = deletedRecords.map { "${it.type}:${it.id}" }.toSet()
         if (tasks.isNotEmpty()) {
             val rows = JSONArray()
             tasks.filterNot { "task:${it.id}" in deletedKeys }.forEach { item ->
