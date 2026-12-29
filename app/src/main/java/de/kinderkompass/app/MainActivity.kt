@@ -1933,7 +1933,7 @@ private fun DocumentsScreen(documents: List<DocumentItem>, children: List<ChildP
         onAdd(title, note, selectedChildId); showDialog = false
     }
 }
-
+}
 
 
 @Composable
