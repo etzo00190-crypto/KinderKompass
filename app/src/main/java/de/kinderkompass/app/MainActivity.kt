@@ -943,9 +943,9 @@ private fun CalendarAddDialog(children: List<ChildProfile>, onDismiss: () -> Uni
         title = { Text("Neuer Termin", color = Navy, fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(title, { title = it }, label = { Text("Titel des Termins") }, singleLine = true)
-                OutlinedTextField(date, { date = it }, label = { Text("Datum (z. B. 18.01.2027)") }, singleLine = true)
-                OutlinedTextField(note, { note = it }, label = { Text("Zusätzliche Info (optional)") })
+                OutlinedTextField(title, { title = it.take(200) }, label = { Text("Titel des Termins") }, supportingText = { Text("${title.length}/200") }, singleLine = true)
+                OutlinedTextField(date, { date = it.take(40) }, label = { Text("Datum (z. B. 18.01.2027)") }, singleLine = true)
+                OutlinedTextField(note, { note = it.take(10000) }, label = { Text("Zusätzliche Info (optional)") }, supportingText = { Text("${note.length}/10000") })
                 ChildPicker(children, childId) { childId = it }
                 Box { OutlinedButton(onClick = { repeatExpanded = true }, modifier = Modifier.fillMaxWidth()) { Text("Wiederholung: ${recurrenceLabel(recurrence)}") }; DropdownMenu(expanded = repeatExpanded, onDismissRequest = { repeatExpanded = false }) { listOf("none", "weekly", "monthly", "yearly").forEach { value -> DropdownMenuItem(text = { Text(recurrenceLabel(value)) }, onClick = { recurrence = value; repeatExpanded = false }) } } }
             }
@@ -1044,8 +1044,8 @@ private fun TaskAddDialog(members: List<ParentMember>, children: List<ChildProfi
         title = { Text("Neue Aufgabe", color = Navy, fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(title, { title = it }, label = { Text("Was ist zu erledigen?") }, singleLine = true)
-                OutlinedTextField(due, { due = it }, label = { Text("Bis wann? (z. B. 12.01.)") }, singleLine = true)
+                OutlinedTextField(title, { title = it.take(200) }, label = { Text("Was ist zu erledigen?") }, supportingText = { Text("${title.length}/200") }, singleLine = true)
+                OutlinedTextField(due, { due = it.take(40) }, label = { Text("Bis wann? (z. B. 12.01.)") }, singleLine = true)
                 ChildPicker(children, selectedChildId) { selectedChildId = it }
                 Box {
                     OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) { Text(selected?.label ?: "Nicht zugeteilt") }
@@ -1342,8 +1342,8 @@ private fun AddItemDialog(
         title = { Text(title, color = Navy, fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(first, { first = it }, label = { Text(firstLabel) }, singleLine = true)
-                OutlinedTextField(second, { second = it }, label = { Text(secondLabel) }, singleLine = !showThird)
+                OutlinedTextField(first, { first = it.take(200) }, label = { Text(firstLabel) }, supportingText = { Text("${first.length}/200") }, singleLine = true)
+                OutlinedTextField(second, { second = it.take(240000) }, label = { Text(secondLabel) }, supportingText = { Text("${second.length}/240000") }, singleLine = !showThird)
                 if (showThird) OutlinedTextField(third, { third = it }, label = { Text(thirdLabel) })
             }
         },
