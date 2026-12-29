@@ -2,6 +2,11 @@ package de.kinderkompass.app
 
 import android.os.Bundle
 import android.content.Context
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
@@ -355,19 +360,56 @@ private fun EventCard(event: CalendarEntry) {
 @Composable
 private fun DocumentsScreen(documents: List<DocumentItem>, onAdd: (String, String) -> Unit) {
     var showDialog by remember { mutableStateOf(false) }
+    var scanning by remember { mutableStateOf(false) }
+    var scanMessage by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            scanning = true
+            scanMessage = "Foto wird gelesen …"
+            try {
+                val image = InputImage.fromFilePath(context, uri)
+                val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+                recognizer.process(image)
+                    .addOnSuccessListener { result ->
+                        val extracted = result.text.trim()
+                        if (extracted.isNotBlank()) {
+                            onAdd("Erkanntes Schreiben", extracted)
+                            scanMessage = "Text erkannt und als Dokument gespeichert."
+                        } else {
+                            scanMessage = "Kein lesbarer Text gefunden. Bitte ein schärferes Foto wählen."
+                        }
+                        scanning = false
+                        recognizer.close()
+                    }
+                    .addOnFailureListener {
+                        scanMessage = "Texterkennung fehlgeschlagen. Bitte erneut versuchen."
+                        scanning = false
+                        recognizer.close()
+                    }
+            } catch (_: Exception) {
+                scanning = false
+                scanMessage = "Das Foto konnte nicht geöffnet werden."
+            }
+        }
+    }
     Column(Modifier.fillMaxSize()) {
         Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
             Column(Modifier.padding(16.dp)) {
                 Text("Dokumente sammeln", color = Navy, fontWeight = FontWeight.Bold, fontSize = 17.sp)
                 Spacer(Modifier.height(5.dp))
-                Text("Hier starten wir mit dem Erfassen von Briefen und wichtigen Hinweisen. Der Datei- und Foto-Import mit Texterkennung folgt als nächster Entwicklungsschritt.", color = Muted, fontSize = 13.sp)
+                Text("Fotografiere oder wähle ein Schreiben aus. Kinderkompass liest den Text automatisch aus.", color = Muted, fontSize = 13.sp)
                 Spacer(Modifier.height(12.dp))
-                Button(onClick = { showDialog = true }, colors = ButtonDefaults.buttonColors(containerColor = Turquoise)) {
+                Button(onClick = { imagePicker.launch("image/*") }, enabled = !scanning, colors = ButtonDefaults.buttonColors(containerColor = Turquoise)) {
+                    Icon(Icons.Default.CameraAlt, null); Spacer(Modifier.width(6.dp)); Text(if (scanning) "Wird gelesen …" else "Foto auswählen und Text erkennen")
+                }
+                OutlinedButton(onClick = { showDialog = true }, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Default.Add, null); Spacer(Modifier.width(6.dp)); Text("Hinweis manuell speichern")
                 }
+                if (scanMessage != null) Text(scanMessage!!, color = Muted, fontSize = 12.sp)
             }
         }
-        if (documents.isEmpty()) EmptyState("Noch keine Dokumente", "Gespeicherte Hinweise erscheinen hier.", Icons.Default.Folder)
+        if (documents.isEmpty()) EmptyState("Noch keine Dokumente", "Fotos und gespeicherte Hinweise erscheinen hier.", Icons.Default.Folder)
         else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             items(documents) { doc ->
                 Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
