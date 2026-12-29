@@ -1541,6 +1541,12 @@ private fun DocumentsScreen(documents: List<DocumentItem>, children: List<ChildP
 
 @Composable
 private fun AppLockSettingsScreen(context: Context) {
+    val authenticators = BiometricManager.Authenticators.BIOMETRIC_STRONG or
+        BiometricManager.Authenticators.DEVICE_CREDENTIAL
+    val lockAvailable = remember {
+        BiometricManager.from(context).canAuthenticate(authenticators) ==
+            BiometricManager.BIOMETRIC_SUCCESS
+    }
     var enabled by remember {
         mutableStateOf(context.getSharedPreferences("kinderkompass_security", Context.MODE_PRIVATE)
             .getBoolean("app_lock_enabled", true))
@@ -1555,14 +1561,23 @@ private fun AppLockSettingsScreen(context: Context) {
                         Text("App-Sperre", color = Navy, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                         Text("Schützt private Familieninformationen.", color = Muted, fontSize = 13.sp)
                     }
-                    Switch(checked = enabled, onCheckedChange = {
-                        enabled = it
-                        context.getSharedPreferences("kinderkompass_security", Context.MODE_PRIVATE)
-                            .edit().putBoolean("app_lock_enabled", it).apply()
-                    })
+                    Switch(
+                        checked = enabled,
+                        enabled = lockAvailable || enabled,
+                        onCheckedChange = { requested ->
+                            if (requested && !lockAvailable) return@Switch
+                            enabled = requested
+                            context.getSharedPreferences("kinderkompass_security", Context.MODE_PRIVATE)
+                                .edit().putBoolean("app_lock_enabled", requested).apply()
+                        }
+                    )
                 }
                 Text("Wenn aktiviert, verlangt KinderKomPass beim Öffnen und bei der Rückkehr zur App eine Bestätigung per Fingerabdruck oder Geräte-PIN.", color = Muted, fontSize = 14.sp)
-                Text("Die Sperre ist standardmäßig eingeschaltet. Voraussetzung ist eine eingerichtete Displaysperre auf dem Gerät.", color = Muted, fontSize = 12.sp)
+                if (lockAvailable) {
+                    Text("Gerätesperre verfügbar. Die App-Sperre kann ein- und ausgeschaltet werden.", color = Turquoise, fontSize = 12.sp)
+                } else {
+                    Text("Keine geeignete Displaysperre gefunden. Richte zuerst eine PIN, ein Muster oder einen Fingerabdruck in den Android-Einstellungen ein. Danach kannst du die App-Sperre aktivieren.", color = Muted, fontSize = 12.sp)
+                }
             }
         }
     }
