@@ -957,15 +957,70 @@ private fun CalendarAddDialog(children: List<ChildProfile>, onDismiss: () -> Uni
 @Composable
 private fun TasksScreen(tasks: List<TaskItem>, members: List<ParentMember>, children: List<ChildProfile>, onAdd: (String, String, String, String?, String?, String) -> Unit, onToggle: (String) -> Unit, onDelete: (String) -> Unit) {
     var showDialog by remember { mutableStateOf(false) }
+    var selectedStatus by remember { mutableStateOf("all") }
+    var selectedAssignee by remember { mutableStateOf<String?>(null) }
+    var assigneeMenuExpanded by remember { mutableStateOf(false) }
+    val today = java.time.LocalDate.now()
+    fun isOverdue(task: TaskItem): Boolean {
+        val dueDate = DateNormalizer.parse(task.due) ?: return false
+        return !task.done && dueDate.isBefore(today)
+    }
+    val assignedTasks = tasks.filter { task ->
+        when (selectedAssignee) {
+            null -> true
+            "__unassigned__" -> task.assignedToId.isNullOrBlank() || task.assignedTo == "Noch nicht zugeteilt"
+            else -> task.assignedToId == selectedAssignee
+        }
+    }
+    val filteredTasks = assignedTasks.filter { task ->
+        when (selectedStatus) {
+            "open" -> !task.done
+            "overdue" -> isOverdue(task)
+            "done" -> task.done
+            else -> true
+        }
+    }
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.End) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Column {
+                Text("${tasks.count { !it.done }} offen · ${tasks.count { isOverdue(it) }} überfällig · ${tasks.count { it.done }} erledigt", color = Muted, fontSize = 11.sp)
+                Box {
+                    OutlinedButton(onClick = { assigneeMenuExpanded = true }) {
+                        Text("Zuständig: ${when (selectedAssignee) { null -> "Alle"; "__unassigned__" -> "Niemand"; else -> members.firstOrNull { it.id == selectedAssignee }?.label ?: "Elternteil" }}")
+                    }
+                    DropdownMenu(expanded = assigneeMenuExpanded, onDismissRequest = { assigneeMenuExpanded = false }) {
+                        DropdownMenuItem(text = { Text("Alle Eltern") }, onClick = { selectedAssignee = null; assigneeMenuExpanded = false })
+                        DropdownMenuItem(text = { Text("Nicht zugeteilt") }, onClick = { selectedAssignee = "__unassigned__"; assigneeMenuExpanded = false })
+                        members.forEach { member ->
+                            DropdownMenuItem(text = { Text(member.label) }, onClick = { selectedAssignee = member.id; assigneeMenuExpanded = false })
+                        }
+                    }
+                }
+            }
             Button(onClick = { showDialog = true }, colors = ButtonDefaults.buttonColors(containerColor = Turquoise)) {
-                Icon(Icons.Default.Add, null); Spacer(Modifier.width(6.dp)); Text("Aufgabe hinzufügen")
+                Icon(Icons.Default.Add, null); Spacer(Modifier.width(6.dp)); Text("Hinzufügen")
             }
         }
-        if (tasks.isEmpty()) EmptyState("Noch keine Aufgaben", "Lege eine Aufgabe an und teile sie Mama oder Papa zu.", Icons.Default.CheckCircle)
-        else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(tasks) { task -> TaskCard(task, onToggle = { onToggle(task.id) }, onDelete = { onDelete(task.id) }, childLabel = children.firstOrNull { it.id == task.childId }?.firstName) }
+        Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FilterChip(selected = selectedStatus == "all", onClick = { selectedStatus = "all" }, label = { Text("Alle") })
+                FilterChip(selected = selectedStatus == "open", onClick = { selectedStatus = "open" }, label = { Text("Offen") })
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FilterChip(selected = selectedStatus == "overdue", onClick = { selectedStatus = "overdue" }, label = { Text("Überfällig") })
+                FilterChip(selected = selectedStatus == "done", onClick = { selectedStatus = "done" }, label = { Text("Erledigt") })
+            }
+        }
+        if (tasks.isEmpty()) {
+            EmptyState("Noch keine Aufgaben", "Lege eine Aufgabe an und teile sie Mama oder Papa zu.", Icons.Default.CheckCircle)
+        } else if (filteredTasks.isEmpty()) {
+            EmptyState("Keine passenden Aufgaben", "Für diese Zuständigkeit und diesen Status gibt es gerade keine Einträge.", Icons.Default.FilterList)
+        } else {
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(filteredTasks, key = { it.id }) { task ->
+                    TaskCard(task, onToggle = { onToggle(task.id) }, onDelete = { onDelete(task.id) }, childLabel = children.firstOrNull { it.id == task.childId }?.firstName)
+                }
+            }
         }
     }
     if (showDialog) TaskAddDialog(members = members, children = children, onDismiss = { showDialog = false }) { name, date, member, childId, recurrence ->
