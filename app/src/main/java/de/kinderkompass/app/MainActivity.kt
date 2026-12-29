@@ -56,6 +56,7 @@ private object LocalStore {
     private const val EVENTS = "events"
     private const val DOCUMENTS = "documents"
     private const val DELETED = "deleted_records"
+    private const val SYNC_CONFLICT = "sync_conflict_pending"
 
     fun loadTasks(context: Context, scope: String = "guest"): List<TaskItem> = read(context, scopedKey(scope, TASKS)) { o ->
         TaskItem(o.optString("id"), o.optString("title"), o.optString("due"), o.optString("assignedTo"), o.optBoolean("done"), o.optString("assignedToId").takeIf { it.isNotBlank() })
@@ -70,6 +71,14 @@ private object LocalStore {
     }
 
     fun loadDeleted(context: Context, scope: String = "guest"): List<DeletedRecord> = read(context, scopedKey(scope, DELETED)) { o -> DeletedRecord(o.optString("type"), o.optString("id")) }
+
+    fun loadSyncConflict(context: Context, scope: String): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(scopedKey(scope, SYNC_CONFLICT), false)
+
+    fun saveSyncConflict(context: Context, scope: String, pending: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putBoolean(scopedKey(scope, SYNC_CONFLICT), pending).apply()
+    }
 
     fun save(context: Context, tasks: List<TaskItem>, events: List<CalendarEntry>, documents: List<DocumentItem>, deleted: List<DeletedRecord>, scope: String = "guest") {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -127,6 +136,7 @@ private fun KinderkompassApp() {
     var familyRefresh by remember { mutableIntStateOf(0) }
     var familyMembers by remember { mutableStateOf<List<ParentMember>>(emptyList()) }
     var localChangesPending by remember { mutableStateOf(false) }
+    var syncConflictPending by remember { mutableStateOf(false) }
     var syncRetry by remember { mutableIntStateOf(0) }
     var activeLocalScope by remember { mutableStateOf("guest") }
     val context = LocalContext.current
@@ -144,9 +154,9 @@ private fun KinderkompassApp() {
         ReminderScheduler.schedule(context, tasks.toList(), events.toList())
     }
 
-    LaunchedEffect(tasks.toList(), events.toList(), documents.toList(), deletedRecords.toList(), syncRetry, syncReady, familyId) {
+    LaunchedEffect(tasks.toList(), events.toList(), documents.toList(), deletedRecords.toList(), syncRetry, syncReady, familyId, syncConflictPending) {
         LocalStore.save(context, tasks, events, documents, deletedRecords, activeLocalScope)
-        if (syncReady && accessToken != null && familyId != null && userId != null) {
+        if (syncReady && !syncConflictPending && accessToken != null && familyId != null && userId != null) {
             localChangesPending = true
             // Während der Sammelphase darf das Polling keine lokalen Änderungen ersetzen.
             delay(600)
@@ -185,6 +195,8 @@ private fun KinderkompassApp() {
                     // Konflikte nicht blind erneut senden: lokale Fassung bleibt erhalten,
                     // bis die Eltern den aktuellen Cloud-Stand neu geladen haben.
                     localChangesPending = false
+                    syncConflictPending = true
+                    LocalStore.saveSyncConflict(context, activeLocalScope, true)
                 } else {
                     // Lokale Änderungen behalten und den Upload nach kurzer Pause erneut versuchen.
                     delay(5_000)
@@ -195,14 +207,14 @@ private fun KinderkompassApp() {
     }
 
     // Regelmäßige Aktualisierung, solange die App geöffnet ist.
-    LaunchedEffect(accessToken, userId, familyId, syncReady) {
+    LaunchedEffect(accessToken, userId, familyId, syncReady, syncConflictPending) {
         val token = accessToken
         val uid = userId
         val fid = familyId
         if (syncReady && !token.isNullOrBlank() && !uid.isNullOrBlank() && !fid.isNullOrBlank()) {
             while (true) {
                 delay(20_000)
-                if (!localChangesPending) {
+                if (!localChangesPending && !syncConflictPending) {
                     try {
                         val snapshot = SupabaseData.loadAll(token, fid, uid)
                         if (!localChangesPending) {
@@ -225,6 +237,7 @@ private fun KinderkompassApp() {
 
     LaunchedEffect(accessToken, userId, familyRefresh) {
         syncReady = false
+        syncConflictPending = false
         familyId = null
         familyMembers = emptyList()
         syncError = null
@@ -244,6 +257,7 @@ private fun KinderkompassApp() {
                     val scope = "family:$fid"
                     val snapshot = SupabaseData.loadAll(token, fid, uid)
                     activeLocalScope = scope
+                    syncConflictPending = LocalStore.loadSyncConflict(context, scope)
                     familyMembers = snapshot.members
                     tasks.clear(); tasks.addAll(snapshot.tasks)
                     events.clear(); events.addAll(snapshot.events)
