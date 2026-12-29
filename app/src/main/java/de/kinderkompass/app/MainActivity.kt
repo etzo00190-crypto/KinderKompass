@@ -57,29 +57,31 @@ private object LocalStore {
     private const val DOCUMENTS = "documents"
     private const val DELETED = "deleted_records"
 
-    fun loadTasks(context: Context): List<TaskItem> = read(context, TASKS) { o ->
+    fun loadTasks(context: Context, scope: String = "guest"): List<TaskItem> = read(context, scopedKey(scope, TASKS) { o ->
         TaskItem(o.optString("id"), o.optString("title"), o.optString("due"), o.optString("assignedTo"), o.optBoolean("done"), o.optString("assignedToId").takeIf { it.isNotBlank() })
     }
 
-    fun loadEvents(context: Context): List<CalendarEntry> = read(context, EVENTS) { o ->
+    fun loadEvents(context: Context, scope: String = "guest"): List<CalendarEntry> = read(context, scopedKey(scope, EVENTS) { o ->
         CalendarEntry(o.optString("id"), o.optString("title"), o.optString("date"), o.optString("note"))
     }
 
-    fun loadDocuments(context: Context): List<DocumentItem> = read(context, DOCUMENTS) { o ->
+    fun loadDocuments(context: Context, scope: String = "guest"): List<DocumentItem> = read(context, scopedKey(scope, DOCUMENTS) { o ->
         DocumentItem(o.optString("id"), o.optString("title"), o.optString("note"), o.optString("previousNote"), o.optString("changeSummary"))
     }
 
-    fun loadDeleted(context: Context): List<DeletedRecord> = read(context, DELETED) { o -> DeletedRecord(o.optString("type"), o.optString("id")) }
+    fun loadDeleted(context: Context, scope: String = "guest"): List<DeletedRecord> = read(context, scopedKey(scope, DELETED) { o -> DeletedRecord(o.optString("type"), o.optString("id")) }
 
-    fun save(context: Context, tasks: List<TaskItem>, events: List<CalendarEntry>, documents: List<DocumentItem>, deleted: List<DeletedRecord>) {
+    fun save(context: Context, tasks: List<TaskItem>, events: List<CalendarEntry>, documents: List<DocumentItem>, deleted: List<DeletedRecord>, scope: String = "guest") {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         prefs.edit()
-            .putString(TASKS, JSONArray().apply { tasks.forEach { put(JSONObject().put("id", it.id).put("title", it.title).put("due", it.due).put("assignedTo", it.assignedTo).put("done", it.done).put("assignedToId", it.assignedToId)) } }.toString())
-            .putString(EVENTS, JSONArray().apply { events.forEach { put(JSONObject().put("id", it.id).put("title", it.title).put("date", it.date).put("note", it.note)) } }.toString())
-            .putString(DOCUMENTS, JSONArray().apply { documents.forEach { put(JSONObject().put("id", it.id).put("title", it.title).put("note", it.note).put("previousNote", it.previousNote).put("changeSummary", it.changeSummary)) } }.toString())
-            .putString(DELETED, JSONArray().apply { deleted.forEach { put(JSONObject().put("type", it.type).put("id", it.id)) } }.toString())
+            .putString(scopedKey(scope, TASKS), JSONArray().apply { tasks.forEach { put(JSONObject().put("id", it.id).put("title", it.title).put("due", it.due).put("assignedTo", it.assignedTo).put("done", it.done).put("assignedToId", it.assignedToId)) } }.toString())
+            .putString(scopedKey(scope, EVENTS), JSONArray().apply { events.forEach { put(JSONObject().put("id", it.id).put("title", it.title).put("date", it.date).put("note", it.note)) } }.toString())
+            .putString(scopedKey(scope, DOCUMENTS), JSONArray().apply { documents.forEach { put(JSONObject().put("id", it.id).put("title", it.title).put("note", it.note).put("previousNote", it.previousNote).put("changeSummary", it.changeSummary)) } }.toString())
+            .putString(scopedKey(scope, DELETED), JSONArray().apply { deleted.forEach { put(JSONObject().put("type", it.type).put("id", it.id)) } }.toString())
             .apply()
     }
+
+    private fun scopedKey(scope: String, key: String): String = if (scope == "guest") key else "${scope}__$key"
 
     private fun <T> read(context: Context, key: String, mapper: (JSONObject) -> T): List<T> {
         val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(key, null) ?: return emptyList()
@@ -126,18 +128,19 @@ private fun KinderkompassApp() {
     var familyMembers by remember { mutableStateOf<List<ParentMember>>(emptyList()) }
     var localChangesPending by remember { mutableStateOf(false) }
     var syncRetry by remember { mutableIntStateOf(0) }
+    var activeLocalScope by remember { mutableStateOf("guest") }
     val context = LocalContext.current
-    val tasks = remember { mutableStateListOf<TaskItem>().apply { addAll(LocalStore.loadTasks(context)) } }
-    val events = remember { mutableStateListOf<CalendarEntry>().apply { addAll(LocalStore.loadEvents(context)) } }
-    val documents = remember { mutableStateListOf<DocumentItem>().apply { addAll(LocalStore.loadDocuments(context)) } }
-    val deletedRecords = remember { mutableStateListOf<DeletedRecord>().apply { addAll(LocalStore.loadDeleted(context)) } }
+    val tasks = remember { mutableStateListOf<TaskItem>().apply { addAll(LocalStore.loadTasks(context, "guest")) } }
+    val events = remember { mutableStateListOf<CalendarEntry>().apply { addAll(LocalStore.loadEvents(context, "guest")) } }
+    val documents = remember { mutableStateListOf<DocumentItem>().apply { addAll(LocalStore.loadDocuments(context, "guest")) } }
+    val deletedRecords = remember { mutableStateListOf<DeletedRecord>().apply { addAll(LocalStore.loadDeleted(context, "guest")) } }
 
     LaunchedEffect(tasks.toList(), events.toList()) {
         ReminderScheduler.schedule(context, tasks.toList(), events.toList())
     }
 
     LaunchedEffect(tasks.toList(), events.toList(), documents.toList(), deletedRecords.toList(), syncRetry) {
-        LocalStore.save(context, tasks, events, documents, deletedRecords)
+        LocalStore.save(context, tasks, events, documents, deletedRecords, activeLocalScope)
         if (syncReady && accessToken != null && familyId != null && userId != null) {
             localChangesPending = true
             // Kurze Sammelphase: schnelle Änderungen werden in einem gemeinsamen Upload gebündelt.
@@ -191,22 +194,40 @@ private fun KinderkompassApp() {
     LaunchedEffect(accessToken, userId, familyRefresh) {
         syncReady = false
         familyId = null
+        familyMembers = emptyList()
         syncError = null
-        if (!accessToken.isNullOrBlank() && !userId.isNullOrBlank()) {
+        val token = accessToken
+        val uid = userId
+        if (!token.isNullOrBlank() && !uid.isNullOrBlank()) {
+            // Während des Kontowechsels keine Daten des vorherigen Kontos anzeigen oder hochladen.
+            activeLocalScope = "loading:$uid"
+            tasks.clear()
+            events.clear()
+            documents.clear()
+            deletedRecords.clear()
+            localChangesPending = false
             try {
-                val token = accessToken!!
-                val uid = userId!!
                 val fid = SupabaseData.findFamily(token, uid)
                 if (fid != null) {
+                    val scope = "family:$fid"
                     val snapshot = SupabaseData.loadAll(token, fid, uid)
-                    // Erst nach erfolgreichem Laden wird die Cloud-Synchronisierung freigegeben.
+                    activeLocalScope = scope
                     familyMembers = snapshot.members
                     tasks.clear(); tasks.addAll(snapshot.tasks)
                     events.clear(); events.addAll(snapshot.events)
                     documents.clear(); documents.addAll(snapshot.documents)
-                    // Nach erfolgreichem Cloud-Laden ist der lokale Stand wieder abgeglichen.
-                    localChangesPending = false
+                    // Lokale, noch nicht bestätigte Löschmarkierungen dieser Familie bleiben erhalten.
+                    deletedRecords.clear()
+                    deletedRecords.addAll((snapshot.deletedRecords + LocalStore.loadDeleted(context, scope)).distinct())
                     familyId = fid
+                } else {
+                    // Konten ohne Familie erhalten einen eigenen lokalen Datenbereich.
+                    val scope = "user:$uid"
+                    activeLocalScope = scope
+                    tasks.clear(); tasks.addAll(LocalStore.loadTasks(context, scope))
+                    events.clear(); events.addAll(LocalStore.loadEvents(context, scope))
+                    documents.clear(); documents.addAll(LocalStore.loadDocuments(context, scope))
+                    deletedRecords.clear(); deletedRecords.addAll(LocalStore.loadDeleted(context, scope))
                 }
                 syncReady = true
             } catch (error: Exception) {
@@ -304,6 +325,11 @@ private fun KinderkompassApp() {
                             familyMembers = emptyList()
                             localChangesPending = false
                             syncReady = false
+                            activeLocalScope = "guest"
+                            tasks.clear(); tasks.addAll(LocalStore.loadTasks(context, "guest"))
+                            events.clear(); events.addAll(LocalStore.loadEvents(context, "guest"))
+                            documents.clear(); documents.addAll(LocalStore.loadDocuments(context, "guest"))
+                            deletedRecords.clear(); deletedRecords.addAll(LocalStore.loadDeleted(context, "guest"))
                         }
                     )
                 }
