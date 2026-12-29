@@ -264,12 +264,12 @@ private fun KinderKompassLogo(modifier: Modifier = Modifier) {
         drawArc(Color(0xFF594236), 180f, 180f, true, Offset(w * .17f, h * .35f), androidx.compose.ui.geometry.Size(w * .29f, h * .25f))
         drawArc(Color(0xFF3B302C), 180f, 180f, true, Offset(w * .54f, h * .35f), androidx.compose.ui.geometry.Size(w * .29f, h * .25f))
         // Augen und freundliche Lächeln
-        drawCircle(Navy, radius = unit * .014f, center = Offset(w * .275f, h * .50fTwo))
-        drawCircle(Navy, radius = unit * .014f, center = Offset(w * .355f, h * .50fTwo))
-        drawCircle(Navy, radius = unit * .014f, center = Offset(w * .645f, h * .50fTwo))
-        drawCircle(Navy, radius = unit * .014f, center = Offset(w * .725f, h * .50fTwo))
-        drawArc(Color(0xFFB85F55), 15f, 150f, false, Offset(w * .265f, h * .50fTwo), androidx.compose.ui.geometry.Size(w * .10f, h * .075f), style = Stroke(width = unit * .012f))
-        drawArc(Color(0xFFB85F55), 15f, 150f, false, Offset(w * .635f, h * .50fTwo), androidx.compose.ui.geometry.Size(w * .10f, h * .075f), style = Stroke(width = unit * .012f))
+        drawCircle(Navy, radius = unit * .014f, center = Offset(w * .275f, h * .52f))
+        drawCircle(Navy, radius = unit * .014f, center = Offset(w * .355f, h * .52f))
+        drawCircle(Navy, radius = unit * .014f, center = Offset(w * .645f, h * .52f))
+        drawCircle(Navy, radius = unit * .014f, center = Offset(w * .725f, h * .52f))
+        drawArc(Color(0xFFB85F55), 15f, 150f, false, Offset(w * .265f, h * .52f), androidx.compose.ui.geometry.Size(w * .10f, h * .075f), style = Stroke(width = unit * .012f))
+        drawArc(Color(0xFFB85F55), 15f, 150f, false, Offset(w * .635f, h * .52f), androidx.compose.ui.geometry.Size(w * .10f, h * .075f), style = Stroke(width = unit * .012f))
         // Kalender- und Aufgabenhinweis am unteren Rand
         drawRoundRect(Color.White, topLeft = Offset(w * .37f, h * .78f), size = androidx.compose.ui.geometry.Size(w * .26f, h * .14f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(unit * .035f))
         drawLine(Turquoise, Offset(w * .40f, h * .825f), Offset(w * .60f, h * .825f), strokeWidth = unit * .012f)
