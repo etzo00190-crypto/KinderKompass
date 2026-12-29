@@ -483,7 +483,6 @@ private fun EventCard(event: CalendarEntry, onDelete: () -> Unit) {
                 if (event.note.isNotBlank()) Text(event.note, color = Muted, fontSize = 12.sp)
             }
             IconButton(onClick = onDelete) { Icon(Icons.Default.Delete, "Termin löschen", tint = Muted) }
-            }
         }
     }
 }
