@@ -440,3 +440,64 @@ end;
 $$;
 revoke all on function public.save_family_record(text, uuid, uuid, integer, jsonb) from public;
 grant execute on function public.save_family_record(text, uuid, uuid, integer, jsonb) to authenticated;
+
+
+-- Harden parent membership: one family per account, at most two parents,
+-- and no direct client-side membership or invite-table mutations.
+create unique index if not exists family_members_one_family_per_user_idx
+  on public.family_members(user_id);
+
+create or replace function public.enforce_family_parent_limit()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  current_count integer;
+begin
+  perform 1 from public.families where id = new.family_id for update;
+  if not found then raise exception 'Familie nicht gefunden.'; end if;
+  select count(*) into current_count
+  from public.family_members where family_id = new.family_id;
+  if current_count >= 2 then
+    raise exception 'Diese Familie hat bereits zwei Elternkonten.';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists enforce_family_parent_limit_before_insert on public.family_members;
+create trigger enforce_family_parent_limit_before_insert
+before insert on public.family_members
+for each row execute function public.enforce_family_parent_limit();
+
+do $$
+declare policy_row record;
+begin
+  for policy_row in
+    select policyname from pg_policies
+    where schemaname = 'public' and tablename = 'family_members'
+  loop
+    execute format('drop policy if exists %I on public.family_members', policy_row.policyname);
+  end loop;
+end;
+$$;
+
+create policy "members can view their family membership" on public.family_members
+for select to authenticated
+using (public.is_family_member(family_id) or user_id = auth.uid());
+
+do $$
+declare policy_row record;
+begin
+  for policy_row in
+    select policyname from pg_policies
+    where schemaname = 'public' and tablename = 'family_invites'
+  loop
+    execute format('drop policy if exists %I on public.family_invites', policy_row.policyname);
+  end loop;
+end;
+$$;
+
+revoke all on function public.enforce_family_parent_limit() from public;
