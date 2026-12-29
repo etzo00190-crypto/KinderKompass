@@ -106,6 +106,8 @@ private object SupabaseAuth {
 internal fun FamilyScreen(
     signedInEmail: String?,
     accessToken: String?,
+    familyId: String?,
+    familyMembers: List<ParentMember>,
     onSignedIn: (String, String?, String) -> Unit,
     onFamilyChanged: () -> Unit,
     onSignOut: () -> Unit
@@ -129,8 +131,36 @@ internal fun FamilyScreen(
                     Icon(Icons.Default.FamilyRestroom, null, tint = Turquoise, modifier = Modifier.size(36.dp))
                     Text("Konto verbunden", color = Navy, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                     Text(signedInEmail, color = Muted)
-                    if (familyConnected) {
-                        Text("Diese Elternkonten sind jetzt mit derselben Familie verbunden.", color = Turquoise, fontWeight = FontWeight.SemiBold)
+                    if (familyId != null || familyConnected) {
+                        Text("Familie verbunden", color = Turquoise, fontWeight = FontWeight.SemiBold)
+                        Text("${familyMembers.size} von 2 Elternkonten verbunden", color = Navy, fontWeight = FontWeight.SemiBold)
+                        familyMembers.forEachIndexed { index, member ->
+                            Text("${index + 1}. ${member.label} · Elternkonto", color = Muted)
+                        }
+                        if (familyMembers.size < 2) {
+                            Text("Der zweite Elternteil kann mit einem gültigen Einladungscode beitreten.", color = Muted)
+                            Button(
+                                onClick = {
+                                    busy = true; message = null; error = false
+                                    scope.launch {
+                                        try {
+                                            createdInviteCode = SupabaseAuth.createFamilyInvite(accessToken.orEmpty())
+                                            message = "Neuer Einladungscode erstellt. Der vorherige Code ist jetzt ungültig. Dieser Code ist 7 Tage gültig und einmal verwendbar."
+                                        } catch (e: Exception) { error = true; message = e.message ?: "Einladungscode konnte nicht erstellt werden." }
+                                        finally { busy = false }
+                                    }
+                                },
+                                enabled = !busy && !accessToken.isNullOrBlank(),
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = ButtonDefaults.buttonColors(containerColor = Turquoise)
+                            ) { Text("Neuen Einladungscode erstellen") }
+                            createdInviteCode?.let { code ->
+                                Text("Einladungscode", color = Muted, fontWeight = FontWeight.Medium)
+                                Text(code, color = Navy, fontSize = 26.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
+                            }
+                        } else {
+                            Text("Beide Elternkonten sind verbunden. Beide haben dieselben Familienrechte.", color = Turquoise, fontWeight = FontWeight.SemiBold)
+                        }
                     } else {
                         Text("Erstelle eine Familie und teile den Einladungscode mit dem zweiten Elternteil – oder tritt mit einem vorhandenen Code bei.", color = Muted)
                         OutlinedTextField(
