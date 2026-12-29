@@ -1149,3 +1149,8 @@ revoke all on function public.create_family_with_invite(text) from public;
 revoke all on function public.join_family_with_invite(text) from public;
 grant execute on function public.create_family_with_invite(text) to authenticated;
 grant execute on function public.join_family_with_invite(text) to authenticated;
+
+-- Invitation records are managed only through security-definer RPCs.
+revoke all on table public.family_invites from public;
+revoke all on table public.family_invites from anon;
+revoke all on table public.family_invites from authenticated;
