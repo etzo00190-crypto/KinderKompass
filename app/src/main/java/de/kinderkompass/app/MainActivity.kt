@@ -10,6 +10,7 @@ import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -20,6 +21,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -190,12 +194,16 @@ private fun KinderkompassApp() {
             }
         ) { padding ->
             Column(Modifier.fillMaxSize().padding(padding)) {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp)) {
-                    Text("KINDERKOMPASS", color = Turquoise, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-                    Text(tabs[selected].title, color = Navy, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                    if (signedInEmail != null && selected == 4) {
-                        val status = syncError ?: if (syncReady && familyId != null) "Familiendaten synchronisiert" else if (!syncReady) "Familiendaten werden geladen …" else "Noch keine Familie verbunden"
-                        Text(status, color = if (syncError != null) MaterialTheme.colorScheme.error else Muted, fontSize = 12.sp)
+                Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    KinderKompassLogo(Modifier.size(58.dp))
+                    Spacer(Modifier.width(13.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("KINDERKOMPASS", color = Turquoise, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                        Text(tabs[selected].title, color = Navy, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                        if (signedInEmail != null && selected == 4) {
+                            val status = syncError ?: if (syncReady && familyId != null) "Familiendaten synchronisiert" else if (!syncReady) "Familiendaten werden geladen …" else "Noch keine Familie verbunden"
+                            Text(status, color = if (syncError != null) MaterialTheme.colorScheme.error else Muted, fontSize = 12.sp)
+                        }
                     }
                 }
                 when (selected) {
@@ -225,20 +233,69 @@ private fun KinderkompassApp() {
     }
 }
 
+
+@Composable
+private fun KinderKompassLogo(modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val unit = minOf(w, h)
+        val cx = w / 2f
+        val cy = h / 2f
+        drawCircle(Color(0xFFE9F8F6), radius = unit * .49f, center = Offset(cx, cy))
+        drawCircle(Turquoise, radius = unit * .455f, center = Offset(cx, cy), style = Stroke(width = unit * .035f))
+        // Kompassnadel und kleiner Richtungsstern
+        val needle = Path().apply {
+            moveTo(cx, h * .105f)
+            lineTo(w * .565f, h * .285f)
+            lineTo(cx, h * .245f)
+            lineTo(w * .435f, h * .285f)
+            close()
+        }
+        drawPath(needle, Turquoise)
+        drawCircle(Navy, radius = unit * .035f, center = Offset(cx, h * .275f))
+        // Schultern und Kleidung der beiden Kinder
+        drawRoundRect(Navy, topLeft = Offset(w * .12f, h * .60f), size = androidx.compose.ui.geometry.Size(w * .39f, h * .285f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(unit * .16f))
+        drawRoundRect(Turquoise, topLeft = Offset(w * .49f, h * .60f), size = androidx.compose.ui.geometry.Size(w * .39f, h * .285f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(unit * .16f))
+        // Gesichter
+        drawCircle(Color(0xFFFFD6B8), radius = unit * .145f, center = Offset(w * .315f, h * .50f))
+        drawCircle(Color(0xFFFFD6B8), radius = unit * .145f, center = Offset(w * .685f, h * .50f))
+        // Haare
+        drawArc(Color(0xFF594236), 180f, 180f, true, Offset(w * .17f, h * .35f), androidx.compose.ui.geometry.Size(w * .29f, h * .25f))
+        drawArc(Color(0xFF3B302C), 180f, 180f, true, Offset(w * .54f, h * .35f), androidx.compose.ui.geometry.Size(w * .29f, h * .25f))
+        // Augen und freundliche Lächeln
+        drawCircle(Navy, radius = unit * .014f, center = Offset(w * .275f, h * .50fTwo))
+        drawCircle(Navy, radius = unit * .014f, center = Offset(w * .355f, h * .50fTwo))
+        drawCircle(Navy, radius = unit * .014f, center = Offset(w * .645f, h * .50fTwo))
+        drawCircle(Navy, radius = unit * .014f, center = Offset(w * .725f, h * .50fTwo))
+        drawArc(Color(0xFFB85F55), 15f, 150f, false, Offset(w * .265f, h * .50fTwo), androidx.compose.ui.geometry.Size(w * .10f, h * .075f), style = Stroke(width = unit * .012f))
+        drawArc(Color(0xFFB85F55), 15f, 150f, false, Offset(w * .635f, h * .50fTwo), androidx.compose.ui.geometry.Size(w * .10f, h * .075f), style = Stroke(width = unit * .012f))
+        // Kalender- und Aufgabenhinweis am unteren Rand
+        drawRoundRect(Color.White, topLeft = Offset(w * .37f, h * .78f), size = androidx.compose.ui.geometry.Size(w * .26f, h * .14f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(unit * .035f))
+        drawLine(Turquoise, Offset(w * .40f, h * .825f), Offset(w * .60f, h * .825f), strokeWidth = unit * .012f)
+        drawLine(Navy, Offset(w * .41f, h * .865f), Offset(w * .48f, h * .865f), strokeWidth = unit * .012f)
+        drawLine(Turquoise, Offset(w * .51f, h * .865f), Offset(w * .59f, h * .865f), strokeWidth = unit * .012f)
+    }
+}
+
 @Composable
 private fun HomeScreen(tasks: List<TaskItem>, events: List<CalendarEntry>, documents: List<DocumentItem>) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
             Card(colors = CardDefaults.cardColors(containerColor = Navy), modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(20.dp)) {
-                    Text("Schön, dass du da bist!", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(6.dp))
-                    Text("Kita und Schule gemeinsam organisieren – auch über zwei Haushalte hinweg.", color = Color.White.copy(alpha = .88f))
-                    Spacer(Modifier.height(14.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.Explore, null, tint = Turquoise, modifier = Modifier.size(28.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text("Alles Wichtige an einem Ort.", color = Color.White, fontWeight = FontWeight.Medium)
+                Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                    KinderKompassLogo(Modifier.size(94.dp))
+                    Spacer(Modifier.width(15.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Schön, dass du da bist!", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(6.dp))
+                        Text("Kita und Schule gemeinsam organisieren – auch über zwei Haushalte hinweg.", color = Color.White.copy(alpha = .88f), fontSize = 13.sp)
+                        Spacer(Modifier.height(12.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Explore, null, tint = Turquoise, modifier = Modifier.size(22.dp))
+                            Spacer(Modifier.width(7.dp))
+                            Text("Alles Wichtige an einem Ort.", color = Color.White, fontWeight = FontWeight.Medium, fontSize = 12.sp)
+                        }
                     }
                 }
             }
