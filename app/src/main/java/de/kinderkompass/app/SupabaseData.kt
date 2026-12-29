@@ -10,13 +10,15 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 internal data class ParentMember(val id: String, val label: String)
+internal data class ChildProfile(val id: String, val firstName: String, val schoolOrDaycare: String, val archived: Boolean = false)
 
 internal data class FamilySnapshot(
     val members: List<ParentMember>,
     val tasks: List<TaskItem>,
     val events: List<CalendarEntry>,
     val documents: List<DocumentItem>,
-    val deletedRecords: List<DeletedRecord>
+    val deletedRecords: List<DeletedRecord>,
+    val children: List<ChildProfile>
 )
 
 internal class FamilyRecordConflict(message: String) : IllegalStateException(message)
@@ -45,6 +47,7 @@ internal object SupabaseData {
         val taskRows = JSONArray(request("tasks?select=*&family_id=eq.$familyId&deleted_at=is.null&order=created_at.asc", token, "GET"))
         val eventRows = JSONArray(request("events?select=*&family_id=eq.$familyId&deleted_at=is.null&order=created_at.asc", token, "GET"))
         val documentRows = JSONArray(request("documents?select=*&family_id=eq.$familyId&deleted_at=is.null&order=created_at.asc", token, "GET"))
+        val childRows = JSONArray(request("children?select=id,first_name,school_or_daycare,archived_at&family_id=eq.$familyId&archived_at=is.null&order=created_at.asc", token, "GET"))
         val deletedRecords = mutableListOf<DeletedRecord>()
         listOf("tasks" to "task", "events" to "event", "documents" to "document").forEach { (table, type) ->
             val deletedRows = JSONArray(request("$table?select=id&family_id=eq.$familyId&deleted_at=not.is.null", token, "GET"))
@@ -76,7 +79,8 @@ internal object SupabaseData {
                 decodeDocument(row.optString("id"), row.optString("title"), row.optString("extracted_text"))
             }
         }
-        FamilySnapshot(members, tasks, events, documents, deletedRecords)
+        val children = (0 until childRows.length()).mapNotNull { i -> childRows.optJSONObject(i)?.let { row -> ChildProfile(row.optString("id"), row.optString("first_name"), row.optString("school_or_daycare")) } }
+        FamilySnapshot(members, tasks, events, documents, deletedRecords, children)
     }
 
     suspend fun pushAll(
@@ -128,6 +132,18 @@ internal object SupabaseData {
                 }
             }
         }
+    }
+
+    suspend fun addChild(token: String, familyId: String, firstName: String, schoolOrDaycare: String) {
+        val body = JSONObject().put("family_id", familyId).put("first_name", firstName.trim())
+            .put("school_or_daycare", schoolOrDaycare.trim()).toString()
+        request("children", token, "POST", body, "return=minimal")
+    }
+
+    suspend fun archiveChild(token: String, familyId: String, childId: String) {
+        val filter = "children?id=eq.$childId&family_id=eq.$familyId"
+        val body = JSONObject().put("archived_at", java.time.Instant.now().toString()).toString()
+        request(filter, token, "PATCH", body, "return=minimal")
     }
 
     private const val DOCUMENT_MARKER = "KINDERKOMPASS_DOC_V1:"
