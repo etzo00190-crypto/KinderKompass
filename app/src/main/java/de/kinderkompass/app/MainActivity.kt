@@ -1354,7 +1354,7 @@ private fun HomeScreen(tasks: List<TaskItem>, events: List<CalendarEntry>, docum
         if (upcomingEvents.isNotEmpty()) item { Text("Als Nächstes", color = Navy, fontWeight = FontWeight.Bold) }
         items(upcomingEvents.take(3)) { EventCard(it, onDelete = {}) }
         if (priorityTasks.isNotEmpty()) item { Text("Offene Aufgaben – zuerst die dringendsten", color = Navy, fontWeight = FontWeight.Bold) }
-        items(priorityTasks.take(3)) { TaskCard(it, onToggle = {}, onDelete = {}) }
+        items(priorityTasks.take(3)) { TaskCard(it, onToggle = {}, onEdit = {}, onDelete = {}) }
     }
 }
 
