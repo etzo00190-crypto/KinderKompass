@@ -106,12 +106,11 @@ internal object SupabaseAuth {
             connection.setRequestProperty("Accept", "application/json")
             connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
             val code = connection.responseCode
-            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
-            val raw = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
             if (code !in 200..299) {
-                val json = try { JSONObject(raw) } catch (_: Exception) { JSONObject() }
-                throw IllegalStateException(json.optString("message").ifBlank { "Familienaktion fehlgeschlagen (HTTP $code)." })
+                // Keine internen Datenbank- oder Serverdetails an die App-Oberflaeche geben.
+                throw IllegalStateException("Die Familienaktion konnte nicht abgeschlossen werden. Bitte versuche es erneut.")
             }
+            val raw = connection.inputStream.bufferedReader().use { it.readText() }
             raw
         } finally { connection.disconnect() }
     }
