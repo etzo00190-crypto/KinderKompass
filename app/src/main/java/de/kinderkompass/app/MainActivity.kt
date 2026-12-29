@@ -147,7 +147,8 @@ private fun KinderkompassApp() {
     LaunchedEffect(tasks.toList(), events.toList(), documents.toList(), deletedRecords.toList(), syncRetry, syncReady, familyId) {
         LocalStore.save(context, tasks, events, documents, deletedRecords, activeLocalScope)
         if (syncReady && accessToken != null && familyId != null && userId != null) {
-            // Kurze Sammelphase: schnelle Änderungen werden gemeinsam übertragen.
+            localChangesPending = true
+            // Während der Sammelphase darf das Polling keine lokalen Änderungen ersetzen.
             delay(600)
             val taskSnapshot = tasks.toList()
             val eventSnapshot = events.toList()
@@ -239,12 +240,18 @@ private fun KinderkompassApp() {
                     tasks.clear(); tasks.addAll(snapshot.tasks)
                     events.clear(); events.addAll(snapshot.events)
                     documents.clear(); documents.addAll(snapshot.documents)
-                    syncedTasks = snapshot.tasks
-                    syncedEvents = snapshot.events
-                    syncedDocuments = snapshot.documents
                     // Lokale, noch nicht bestätigte Löschmarkierungen dieser Familie bleiben erhalten.
                     deletedRecords.clear()
                     deletedRecords.addAll((snapshot.deletedRecords + LocalStore.loadDeleted(context, scope)).distinct())
+                    val removedTasks = deletedRecords.filter { it.type == "task" }.map { it.id }.toSet()
+                    val removedEvents = deletedRecords.filter { it.type == "event" }.map { it.id }.toSet()
+                    val removedDocuments = deletedRecords.filter { it.type == "document" }.map { it.id }.toSet()
+                    tasks.removeAll { it.id in removedTasks }
+                    events.removeAll { it.id in removedEvents }
+                    documents.removeAll { it.id in removedDocuments }
+                    syncedTasks = tasks.toList()
+                    syncedEvents = events.toList()
+                    syncedDocuments = documents.toList()
                     familyId = fid
                 } else {
                     // Konten ohne Familie erhalten einen eigenen lokalen Datenbereich.
