@@ -1523,7 +1523,10 @@ private fun TasksScreen(tasks: List<TaskItem>, members: List<ParentMember>, chil
             "done" -> task.done
             else -> true
         }
-    }
+    }.sortedWith(
+        compareBy<TaskItem> { if (it.done) 1 else 0 }
+            .thenBy { DateNormalizer.parse(it.due) ?: java.time.LocalDate.MAX }
+    )
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Column {
@@ -1631,7 +1634,9 @@ private fun CalendarScreen(events: List<CalendarEntry>, children: List<ChildProf
         }
         if (events.isEmpty()) EmptyState("Dein Kalender ist noch leer", "Trage Elternabende, Ausflüge, Feste und Fristen ein.", Icons.Default.CalendarMonth)
         else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(events.sortedBy { it.date }) { event -> EventCard(event, onDelete = { onDelete(event.id) }, childLabel = children.firstOrNull { it.id == event.childId }?.firstName) }
+            items(events.sortedWith(compareBy<CalendarEntry> { DateNormalizer.parse(it.date) ?: java.time.LocalDate.MAX })) { event ->
+                EventCard(event, onDelete = { onDelete(event.id) }, childLabel = children.firstOrNull { it.id == event.childId }?.firstName)
+            }
         }
     }
     if (showDialog) CalendarAddDialog(children = children, onDismiss = { showDialog = false }) { name, date, note, childId, recurrence ->
