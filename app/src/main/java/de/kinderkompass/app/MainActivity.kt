@@ -144,11 +144,14 @@ private fun KinderkompassApp() {
             val taskSnapshot = tasks.toList()
             val eventSnapshot = events.toList()
             val documentSnapshot = documents.toList()
+            // Nur die Löschmarkierungen dieses Uploads quittieren. Neue Löschungen,
+            // die während der Synchronisierung entstehen, bleiben dadurch erhalten.
+            val deletedSnapshot = deletedRecords.toList()
             try {
-                SupabaseData.pushAll(accessToken!!, familyId!!, userId!!, taskSnapshot, eventSnapshot, documentSnapshot, deletedRecords.toList())
-                deletedRecords.clear()
+                SupabaseData.pushAll(accessToken!!, familyId!!, userId!!, taskSnapshot, eventSnapshot, documentSnapshot, deletedSnapshot)
+                deletedRecords.removeAll { it in deletedSnapshot }
                 syncError = null
-                localChangesPending = false
+                localChangesPending = deletedRecords.isNotEmpty()
             } catch (error: Exception) {
                 syncError = error.message ?: "Synchronisierung fehlgeschlagen."
             }
