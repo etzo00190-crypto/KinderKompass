@@ -952,7 +952,7 @@ private fun KinderkompassApp() {
                     }
                 }
                 when (selected) {
-                    0 -> HomeScreen(tasks, events, documents)
+                    0 -> HomeScreen(tasks, events, documents, onOpenTasks = { selected = 1 }, onOpenCalendar = { selected = 2 })
                     1 -> TasksScreen(
                         tasks, familyMembers, children,
                         onAdd = { title, due, who, whoId, childId, recurrence ->
@@ -1382,13 +1382,26 @@ private fun ChildOverviewScreen(children: List<ChildProfile>, tasks: List<TaskIt
 }
 
 @Composable
-private fun HomeScreen(tasks: List<TaskItem>, events: List<CalendarEntry>, documents: List<DocumentItem>) {
+private fun HomeScreen(
+    tasks: List<TaskItem>,
+    events: List<CalendarEntry>,
+    documents: List<DocumentItem>,
+    onOpenTasks: () -> Unit,
+    onOpenCalendar: () -> Unit
+) {
     val today = java.time.LocalDate.now()
     val upcomingEvents = events.mapNotNull { event ->
         DateNormalizer.parse(event.date)?.takeIf { !it.isBefore(today) }?.let { it to event }
     }.sortedBy { it.first }.map { it.second }
     val priorityTasks = tasks.filter { !it.done }.sortedWith(
-        compareBy<TaskItem> { DateNormalizer.parse(it.due) ?: java.time.LocalDate.MAX }
+        compareBy<TaskItem> { task ->
+            val due = DateNormalizer.parse(task.due)
+            when {
+                due != null && due.isBefore(today) -> 0
+                due != null -> 1
+                else -> 2
+            }
+        }.thenBy { DateNormalizer.parse(it.due) ?: java.time.LocalDate.MAX }
     )
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
@@ -1415,9 +1428,68 @@ private fun HomeScreen(tasks: List<TaskItem>, events: List<CalendarEntry>, docum
         item { SummaryCard("Offene Aufgaben", priorityTasks.size.toString(), "noch zu erledigen", Icons.Default.CheckCircle) }
         item { SummaryCard("Dokumente", documents.size.toString(), "gespeicherte Notizen und Hinweise", Icons.Default.Folder) }
         if (upcomingEvents.isNotEmpty()) item { Text("Als Nächstes", color = Navy, fontWeight = FontWeight.Bold) }
-        items(upcomingEvents.take(3)) { EventCard(it, onEdit = {}, onDelete = {}) }
+        items(upcomingEvents.take(3), key = { it.id }) { event ->
+            HomePreviewCard(
+                title = event.title,
+                subtitle = event.date,
+                icon = Icons.Default.Event,
+                onClick = onOpenCalendar
+            )
+        }
         if (priorityTasks.isNotEmpty()) item { Text("Offene Aufgaben – zuerst die dringendsten", color = Navy, fontWeight = FontWeight.Bold) }
-        items(priorityTasks.take(3)) { TaskCard(it, onToggle = {}, onEdit = {}, onDelete = {}) }
+        items(priorityTasks.take(3), key = { it.id }) { task ->
+            val due = DateNormalizer.parse(task.due)
+            val overdue = due != null && due.isBefore(today)
+            val subtitle = when {
+                overdue -> "Überfällig · ${task.due}"
+                task.due.isBlank() -> "Ohne Fälligkeitsdatum"
+                else -> "Fällig am ${task.due}"
+            } + if (task.assignedTo.isNotBlank()) " · ${task.assignedTo}" else ""
+            HomePreviewCard(
+                title = task.title,
+                subtitle = subtitle,
+                icon = Icons.Default.CheckCircle,
+                onClick = onOpenTasks,
+                warning = overdue
+            )
+        }
+    }
+}
+
+@Composable
+private fun HomePreviewCard(
+    title: String,
+    subtitle: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    onClick: () -> Unit,
+    warning: Boolean = false
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(15.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                icon,
+                contentDescription = null,
+                tint = if (warning) Color(0xFFB3261E) else Turquoise,
+                modifier = Modifier.size(26.dp)
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(title, color = Navy, fontWeight = FontWeight.SemiBold)
+                Text(
+                    subtitle,
+                    color = if (warning) Color(0xFFB3261E) else Muted,
+                    fontSize = 12.sp
+                )
+            }
+            Icon(Icons.Default.ChevronRight, contentDescription = "Bereich öffnen", tint = Turquoise)
+        }
     }
 }
 
