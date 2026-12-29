@@ -1516,24 +1516,42 @@ private fun DataExportScreen(
     children: List<ChildProfile>, changesPending: Boolean
 ) {
     val context = LocalContext.current
-    var exportJson by remember { mutableStateOf<String?>(null) }
+    var exportContent by remember { mutableStateOf<String?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
-    val createFile = rememberLauncherForActivityResult(
+    val createJsonFile = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
     ) { uri ->
         if (uri == null) {
             message = "Der Export wurde abgebrochen."
-            exportJson = null
+            exportContent = null
         } else {
             try {
-                val content = exportJson ?: throw IllegalStateException()
+                val content = exportContent ?: throw IllegalStateException()
                 context.contentResolver.openOutputStream(uri)?.use {
                     it.write(content.toByteArray(Charsets.UTF_8))
                 } ?: throw IllegalStateException()
                 message = "Datenexport wurde erfolgreich gespeichert."
             } catch (_: Exception) {
                 message = "Die Datei konnte nicht gespeichert werden. Bitte versuche es erneut."
-            } finally { exportJson = null }
+            } finally { exportContent = null }
+        }
+    }
+    val createCalendarFile = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/calendar")
+    ) { uri ->
+        if (uri == null) {
+            message = "Der Kalenderexport wurde abgebrochen."
+            exportContent = null
+        } else {
+            try {
+                val content = exportContent ?: throw IllegalStateException()
+                context.contentResolver.openOutputStream(uri)?.use {
+                    it.write(content.toByteArray(Charsets.UTF_8))
+                } ?: throw IllegalStateException()
+                message = "Kalenderdatei wurde erfolgreich gespeichert."
+            } catch (_: Exception) {
+                message = "Die Kalenderdatei konnte nicht gespeichert werden. Bitte versuche es erneut."
+            } finally { exportContent = null }
         }
     }
     Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -1561,15 +1579,69 @@ private fun DataExportScreen(
                     root.put("documents", JSONArray().apply {
                         documents.forEach { d -> put(JSONObject().put("id", d.id).put("title", d.title).put("note", d.note).put("previousNote", d.previousNote).put("changeSummary", d.changeSummary).put("childId", d.childId ?: JSONObject.NULL).put("hasOriginal", !d.storagePath.isNullOrBlank())) }
                     })
-                    exportJson = root.toString(2)
+                    exportContent = root.toString(2)
                     message = null
-                    createFile.launch("kinderkompass-export-${java.time.LocalDate.now()}.json")
+                    createJsonFile.launch("kinderkompass-export-${java.time.LocalDate.now()}.json")
                 }, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Default.FileDownload, null)
                     Spacer(Modifier.width(8.dp))
-                    Text("Datenexport erstellen")
+                    Text("Kompletten Datenexport erstellen")
                 }
-                message?.let { Text(it, color = if (it.startsWith("Datenexport")) Turquoise else Muted, fontSize = 13.sp) }
+                Divider(color = Color(0xFFE6EDF3))
+                Text("Kalender für andere Apps", color = Navy, fontWeight = FontWeight.Bold)
+                Text("Exportiere eure Termine und offenen Aufgaben mit Datum als Kalenderdatei (.ics), zum Beispiel für Google Kalender oder den Android-Kalender.", color = Muted, fontSize = 13.sp)
+                OutlinedButton(onClick = {
+                    fun escapeIcs(value: String): String = value
+                        .replace("\\", "\\\\")
+                        .replace(";", "\\;")
+                        .replace(",", "\\,")
+                        .replace("\r", "")
+                        .replace("\n", "\\n")
+                    fun recurrenceRule(value: String): String = when (value) {
+                        "weekly" -> "RRULE:FREQ=WEEKLY"
+                        "monthly" -> "RRULE:FREQ=MONTHLY"
+                        "yearly" -> "RRULE:FREQ=YEARLY"
+                        else -> ""
+                    }
+                    val stamp = java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'")
+                        .withZone(java.time.ZoneOffset.UTC).format(java.time.Instant.now())
+                    val lines = mutableListOf("BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//KinderKomPass//Familienkalender//DE", "CALSCALE:GREGORIAN", "METHOD:PUBLISH")
+                    fun addEntry(id: String, title: String, rawDate: String, description: String, recurrence: String) {
+                        val date = DateNormalizer.parse(rawDate) ?: return
+                        val start = date.format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE)
+                        val end = date.plusDays(1).format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE)
+                        lines.addAll(listOf(
+                            "BEGIN:VEVENT",
+                            "UID:${escapeIcs(id)}@kinderkompass.app",
+                            "DTSTAMP:$stamp",
+                            "DTSTART;VALUE=DATE:$start",
+                            "DTEND;VALUE=DATE:$end",
+                            "SUMMARY:${escapeIcs(title)}"
+                        ))
+                        if (description.isNotBlank()) lines.add("DESCRIPTION:${escapeIcs(description)}")
+                        recurrenceRule(recurrence).takeIf { it.isNotBlank() }?.let(lines::add)
+                        lines.add("END:VEVENT")
+                    }
+                    events.forEach { event ->
+                        val child = children.firstOrNull { it.id == event.childId }?.firstName
+                        val description = listOf(event.note, child?.let { "Kind: $it" }).filterNotNull().filter { it.isNotBlank() }.joinToString("\n")
+                        addEntry("event-${event.id}", event.title, event.date, description, event.recurrence)
+                    }
+                    tasks.filter { !it.done && it.due.isNotBlank() }.forEach { task ->
+                        val child = children.firstOrNull { it.id == task.childId }?.firstName
+                        val description = listOf("Zuständig: ${task.assignedTo}", child?.let { "Kind: $it" }).filterNotNull().joinToString("\n")
+                        addEntry("task-${task.id}", "Aufgabe: ${task.title}", task.due, description, task.recurrence)
+                    }
+                    lines.add("END:VCALENDAR")
+                    exportContent = lines.joinToString("\r\n") + "\r\n"
+                    message = null
+                    createCalendarFile.launch("kinderkompass-kalender-${java.time.LocalDate.now()}.ics")
+                }, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Default.CalendarMonth, null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Kalenderdatei erstellen")
+                }
+                message?.let { Text(it, color = if (it.contains("erfolgreich")) Turquoise else Muted, fontSize = 13.sp) }
             }
         }
     }
