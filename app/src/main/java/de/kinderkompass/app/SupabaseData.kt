@@ -187,6 +187,22 @@ internal object SupabaseData {
         } finally { connection.disconnect() }
     }
 
+    suspend fun deleteOriginalDocument(token: String, storagePath: String) = withContext(Dispatchers.IO) {
+        require(storagePath.matches(Regex("^[0-9a-fA-F-]{36}/[0-9a-fA-F-]{36}\\.(pdf|jpg|png|webp)$"))) {
+            "Ungültiger Dokumentpfad."
+        }
+        val base = URL(BuildConfig.SUPABASE_URL.trimEnd('/') + "/")
+        val connection = URL(base, "storage/v1/object/family-documents/$storagePath").openConnection() as HttpURLConnection
+        try {
+            connection.requestMethod = "DELETE"
+            connection.connectTimeout = 15000
+            connection.readTimeout = 15000
+            connection.setRequestProperty("apikey", BuildConfig.SUPABASE_PUBLISHABLE_KEY)
+            connection.setRequestProperty("Authorization", "Bearer $token")
+            if (connection.responseCode !in 200..299) throw IllegalStateException("Das Originaldokument konnte nicht gelöscht werden.")
+        } finally { connection.disconnect() }
+    }
+
     suspend fun createDocumentSignedUrl(token: String, storagePath: String): String = withContext(Dispatchers.IO) {
         require(storagePath.matches(Regex("^[0-9a-fA-F-]{36}/[0-9a-fA-F-]{36}\\.(pdf|jpg|png|webp)$"))) {
             "Ungültiger Dokumentpfad."
