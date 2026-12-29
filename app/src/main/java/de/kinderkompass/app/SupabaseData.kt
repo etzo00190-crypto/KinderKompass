@@ -40,7 +40,7 @@ internal object SupabaseData {
             "family_members?select=family_id&user_id=eq.$userId",
             token, "GET"
         ))
-        return rows.optJSONObject(0)?.optString("family_id")?.takeIf { it.isNotBlank() }
+        return rows.optJSONObject(0)?.optString("family_id")?.takeIf { it.isNotBlank() }?.also { requireUuid(it, "Familie") }
     }
 
     suspend fun loadAll(token: String, familyId: String, currentUserId: String): FamilySnapshot =
@@ -52,6 +52,7 @@ internal object SupabaseData {
             token, "GET"
         ))
         val memberIds = (0 until memberRows.length()).mapNotNull { memberRows.optJSONObject(it)?.optString("user_id")?.takeIf { id -> id.isNotBlank() } }
+        memberIds.forEach { requireUuid(it, "Elternkonto") }
         val members = memberIds.map { id -> ParentMember(id, if (id == currentUserId) "Ich" else "Anderer Elternteil") }
         val taskRows = JSONArray(request("tasks?select=*&family_id=eq.$familyId&deleted_at=is.null&order=created_at.asc", token, "GET"))
         val eventRows = JSONArray(request("events?select=*&family_id=eq.$familyId&deleted_at=is.null&order=created_at.asc", token, "GET"))
@@ -60,14 +61,14 @@ internal object SupabaseData {
         val deletedRecords = mutableListOf<DeletedRecord>()
         listOf("tasks" to "task", "events" to "event", "documents" to "document").forEach { (table, type) ->
             val deletedRows = JSONArray(request("$table?select=id&family_id=eq.$familyId&deleted_at=not.is.null", token, "GET"))
-            for (i in 0 until deletedRows.length()) deletedRows.optJSONObject(i)?.optString("id")?.takeIf { it.isNotBlank() }?.let { deletedRecords.add(DeletedRecord(type, it)) }
+            for (i in 0 until deletedRows.length()) deletedRows.optJSONObject(i)?.optString("id")?.takeIf { it.isNotBlank() }?.let { requireUuid(it, "Gelöschter Datensatz"); deletedRecords.add(DeletedRecord(type, it)) }
         }
 
         synchronized(revisions) {
             revisions.keys.removeAll { it.startsWith("$familyId:") }
-            for (i in 0 until taskRows.length()) taskRows.optJSONObject(i)?.let { revisions["$familyId:task:${it.optString("id")}"] = it.optInt("revision", 1) }
-            for (i in 0 until eventRows.length()) eventRows.optJSONObject(i)?.let { revisions["$familyId:event:${it.optString("id")}"] = it.optInt("revision", 1) }
-            for (i in 0 until documentRows.length()) documentRows.optJSONObject(i)?.let { revisions["$familyId:document:${it.optString("id")}"] = it.optInt("revision", 1) }
+            for (i in 0 until taskRows.length()) taskRows.optJSONObject(i)?.let { requireUuid(it.optString("id"), "Aufgabe"); it.optString("child_id").takeIf { id -> id.isNotBlank() && id != "null" }?.let { id -> requireUuid(id, "Kind") }; it.optString("assigned_to").takeIf { id -> id.isNotBlank() && id != "null" }?.let { id -> requireUuid(id, "Elternkonto") }; revisions["$familyId:task:${it.optString("id")}"] = it.optInt("revision", 1) }
+            for (i in 0 until eventRows.length()) eventRows.optJSONObject(i)?.let { requireUuid(it.optString("id"), "Termin"); it.optString("child_id").takeIf { id -> id.isNotBlank() && id != "null" }?.let { id -> requireUuid(id, "Kind") }; revisions["$familyId:event:${it.optString("id")}"] = it.optInt("revision", 1) }
+            for (i in 0 until documentRows.length()) documentRows.optJSONObject(i)?.let { requireUuid(it.optString("id"), "Dokument"); it.optString("child_id").takeIf { id -> id.isNotBlank() && id != "null" }?.let { id -> requireUuid(id, "Kind") }; revisions["$familyId:document:${it.optString("id")}"] = it.optInt("revision", 1) }
         }
         val tasks = (0 until taskRows.length()).mapNotNull { i ->
             taskRows.optJSONObject(i)?.let { row ->
@@ -88,7 +89,7 @@ internal object SupabaseData {
                 decodeDocument(row.optString("id"), row.optString("title"), row.optString("extracted_text"), row.optString("child_id").takeIf { it.isNotBlank() && it != "null" })
             }
         }
-        val children = (0 until childRows.length()).mapNotNull { i -> childRows.optJSONObject(i)?.let { row -> ChildProfile(row.optString("id"), row.optString("first_name"), row.optString("school_or_daycare"), !row.isNull("archived_at")) } }
+        val children = (0 until childRows.length()).mapNotNull { i -> childRows.optJSONObject(i)?.let { row -> requireUuid(row.optString("id"), "Kind"); ChildProfile(row.optString("id"), row.optString("first_name"), row.optString("school_or_daycare"), !row.isNull("archived_at")) } }
         FamilySnapshot(members, tasks, events, documents, deletedRecords, children)
     }
 
