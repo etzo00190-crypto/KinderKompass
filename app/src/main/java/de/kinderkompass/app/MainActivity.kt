@@ -1089,14 +1089,34 @@ private fun KinderkompassApp() {
                                             }
                                         },
                                         onApplyHints = { hints, childId ->
-                                            hints.dates.forEach { date -> events.add(CalendarEntry(java.util.UUID.randomUUID().toString(), "Termin aus Schreiben", date, "Automatisch erkannt – bitte Angaben prüfen.", childId)) }
-                                            hints.actionLines.forEach { line ->
+                                            val datedActions = hints.actionLines.map { line ->
+                                                line to DocumentHintParser.datesInLine(line).firstOrNull()
+                                            }
+                                            val datesUsedByTasks = datedActions.mapNotNull { it.second }.toSet()
+                                            datedActions.forEach { (line, dueDate) ->
                                                 val label = when {
                                                     line in hints.urgentLines -> "🔴 Dringend: "
                                                     line in hints.paymentLines -> "💶 Zahlung: "
                                                     else -> ""
                                                 }
-                                                tasks.add(TaskItem(java.util.UUID.randomUUID().toString(), label + line, hints.dates.firstOrNull() ?: "", "Noch nicht zugeteilt", childId = childId))
+                                                tasks.add(TaskItem(
+                                                    java.util.UUID.randomUUID().toString(),
+                                                    label + line,
+                                                    dueDate.orEmpty(),
+                                                    "Noch nicht zugeteilt",
+                                                    childId = childId
+                                                ))
+                                            }
+                                            // Nur Datumsangaben ohne zugehörige Aufgaben-/Fristzeile
+                                            // werden zusätzlich als allgemeine Kalendereinträge angelegt.
+                                            hints.dates.filterNot { it in datesUsedByTasks }.forEach { date ->
+                                                events.add(CalendarEntry(
+                                                    java.util.UUID.randomUUID().toString(),
+                                                    "Termin aus Schreiben",
+                                                    date,
+                                                    "Automatisch erkannt – bitte Angaben prüfen.",
+                                                    childId
+                                                ))
                                             }
                                         }
                                     )
