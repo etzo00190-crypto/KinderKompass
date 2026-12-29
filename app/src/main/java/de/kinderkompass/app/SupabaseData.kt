@@ -15,7 +15,8 @@ internal data class FamilySnapshot(
     val members: List<ParentMember>,
     val tasks: List<TaskItem>,
     val events: List<CalendarEntry>,
-    val documents: List<DocumentItem>
+    val documents: List<DocumentItem>,
+    val deletedRecords: List<DeletedRecord>
 )
 
 internal object SupabaseData {
@@ -38,9 +39,14 @@ internal object SupabaseData {
         ))
         val memberIds = (0 until memberRows.length()).mapNotNull { memberRows.optJSONObject(it)?.optString("user_id")?.takeIf { id -> id.isNotBlank() } }
         val members = memberIds.map { id -> ParentMember(id, if (id == currentUserId) "Ich" else "Anderer Elternteil") }
-        val taskRows = JSONArray(request("tasks?select=*&family_id=eq.$familyId&order=created_at.asc", token, "GET"))
-        val eventRows = JSONArray(request("events?select=*&family_id=eq.$familyId&order=created_at.asc", token, "GET"))
-        val documentRows = JSONArray(request("documents?select=*&family_id=eq.$familyId&order=created_at.asc", token, "GET"))
+        val taskRows = JSONArray(request("tasks?select=*&family_id=eq.$familyId&deleted_at=is.null&order=created_at.asc", token, "GET"))
+        val eventRows = JSONArray(request("events?select=*&family_id=eq.$familyId&deleted_at=is.null&order=created_at.asc", token, "GET"))
+        val documentRows = JSONArray(request("documents?select=*&family_id=eq.$familyId&deleted_at=is.null&order=created_at.asc", token, "GET"))
+        val deletedRecords = mutableListOf<DeletedRecord>()
+        listOf("tasks" to "task", "events" to "event", "documents" to "document").forEach { (table, type) ->
+            val deletedRows = JSONArray(request("$table?select=id&family_id=eq.$familyId&deleted_at=not.is.null", token, "GET"))
+            for (i in 0 until deletedRows.length()) deletedRows.optJSONObject(i)?.optString("id")?.takeIf { it.isNotBlank() }?.let { deletedRecords.add(DeletedRecord(type, it)) }
+        }
 
         val tasks = (0 until taskRows.length()).mapNotNull { i ->
             taskRows.optJSONObject(i)?.let { row ->
@@ -61,7 +67,7 @@ internal object SupabaseData {
                 decodeDocument(row.optString("id"), row.optString("title"), row.optString("extracted_text"))
             }
         }
-        FamilySnapshot(members, tasks, events, documents)
+        FamilySnapshot(members, tasks, events, documents, deletedRecords)
     }
 
     suspend fun pushAll(
@@ -70,11 +76,13 @@ internal object SupabaseData {
         userId: String,
         tasks: List<TaskItem>,
         events: List<CalendarEntry>,
-        documents: List<DocumentItem>
+        documents: List<DocumentItem>,
+        deletedRecords: List<DeletedRecord>
     ) = syncMutex.withLock {
+        val deletedIds = deletedRecords.map { it.id }.toSet()
         if (tasks.isNotEmpty()) {
             val rows = JSONArray()
-            tasks.forEach { item ->
+            tasks.filterNot { it.id in deletedIds }.forEach { item ->
                 val row = JSONObject()
                     .put("id", item.id).put("family_id", familyId)
                     .put("title", item.title).put("is_done", item.done).put("created_by", userId)
@@ -87,7 +95,7 @@ internal object SupabaseData {
         }
         if (events.isNotEmpty()) {
             val rows = JSONArray()
-            events.forEach { item ->
+            events.filterNot { it.id in deletedIds }.forEach { item ->
                 val row = JSONObject().put("id", item.id).put("family_id", familyId)
                     .put("title", item.title).put("note", item.note).put("created_by", userId)
                 if (item.date.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) row.put("event_date", item.date)
@@ -97,11 +105,19 @@ internal object SupabaseData {
         }
         if (documents.isNotEmpty()) {
             val rows = JSONArray()
-            documents.forEach { item ->
+            documents.filterNot { it.id in deletedIds }.forEach { item ->
                 rows.put(JSONObject().put("id", item.id).put("family_id", familyId)
                     .put("title", item.title).put("extracted_text", encodeDocument(item)).put("created_by", userId))
             }
             request("documents?on_conflict=id", token, "POST", rows.toString(), "resolution=merge-duplicates,return=minimal")
+        }
+        deletedRecords.groupBy { it.type }.forEach { (type, records) ->
+            val table = when (type) { "task" -> "tasks"; "event" -> "events"; "document" -> "documents"; else -> null }
+            if (table != null) records.map { it.id }.distinct().chunked(50).forEach { ids ->
+                val encodedIds = ids.joinToString(",")
+                val body = JSONObject().put("deleted_at", java.time.Instant.now().toString()).toString()
+                request("$table?id=in.($encodedIds)&family_id=eq.$familyId", token, "PATCH", body, "return=minimal")
+            }
         }
     }
 
