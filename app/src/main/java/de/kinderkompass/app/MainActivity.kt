@@ -1676,11 +1676,11 @@ private fun SubscriptionOverviewScreen(
             }
         }
         item { SubscriptionPlanCard("Basis", "Kostenlos", "Grundfunktionen für eure Familienorganisation", listOf("Aufgaben und Kalender", "Grundlegende Erinnerungen", "Dokumente und Texterkennung", "Dezente Werbung am unteren Rand")) }
-        item { SubscriptionPlanCard("Standard", "Preis folgt", "Mehr Platz für eure Familienunterlagen", listOf("Erweiterter Dokumentumfang", "Mehr Texterkennungen", "Werbefrei")) }
-        item { SubscriptionPlanCard("Pro", "Preis folgt", "Mehr Überblick für den Familienalltag", listOf("Erweiterte Dokumentauswertung", "Gemeinsame Aufgabenverteilung", "Mehr Erinnerungs- und Organisationsfunktionen", "Werbefrei")) }
-        item { SubscriptionPlanCard("Premium", "Preis folgt", "Der umfangreichste Funktionsumfang", listOf("Erweiterte intelligente Dokumentanalyse", "Zusammenfassungen und Vorschläge", "Erweiterte Export- und Komfortfunktionen", "Werbefrei")) }
+        item { SubscriptionPlanCard("Standard", "2,99 € / Monat · 29,99 € / Jahr", "Mehr Platz für eure Familienunterlagen", listOf("Erweiterter Dokumentumfang", "Mehr Texterkennungen", "Werbefrei")) }
+        item { SubscriptionPlanCard("Pro", "4,99 € / Monat · 49,99 € / Jahr", "Mehr Überblick für den Familienalltag", listOf("Erweiterte Dokumentauswertung", "Gemeinsame Aufgabenverteilung", "Mehr Erinnerungs- und Organisationsfunktionen", "Werbefrei")) }
+        item { SubscriptionPlanCard("Premium", "7,99 € / Monat · 79,99 € / Jahr", "Der umfangreichste Funktionsumfang", listOf("Erweiterte intelligente Dokumentanalyse", "Zusammenfassungen und Vorschläge", "Erweiterte Export- und Komfortfunktionen", "Werbefrei")) }
         item {
-            Text("Die kostenpflichtigen Tarife sind noch nicht buchbar. Preise, genaue Funktionsgrenzen und Google-Play-Zahlungen werden vor der Freischaltung festgelegt. Es wird noch nichts berechnet.", color = Muted, fontSize = 12.sp)
+            Text("Die kostenpflichtigen Tarife sind noch nicht buchbar. Die genauen Funktionsgrenzen und die sichere Google-Play-Kaufprüfung werden vor der Freischaltung fertiggestellt. Es wird noch nichts berechnet.", color = Muted, fontSize = 12.sp)
         }
     }
 }
