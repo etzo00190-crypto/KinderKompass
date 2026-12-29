@@ -61,6 +61,8 @@ private object SupabaseAuth {
         try {
             connection.requestMethod = "POST"
             connection.connectTimeout = 15000
+            // Authentifizierte Anfragen dürfen Zugangstoken nicht über Weiterleitungen weitergeben.
+            connection.instanceFollowRedirects = false
             connection.readTimeout = 15000
             connection.doOutput = true
             connection.setRequestProperty("Content-Type", "application/json")
@@ -84,6 +86,8 @@ private object SupabaseAuth {
         try {
             connection.requestMethod = "POST"
             connection.connectTimeout = 15000
+            // Authentifizierte Anfragen dürfen Zugangstoken nicht über Weiterleitungen weitergeben.
+            connection.instanceFollowRedirects = false
             connection.readTimeout = 15000
             connection.doOutput = true
             connection.setRequestProperty("Content-Type", "application/json")
