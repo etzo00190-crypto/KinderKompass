@@ -223,6 +223,7 @@ private fun KinderkompassApp() {
         TabItem("Dokumente", Icons.Default.Folder),
         TabItem("Kalender", Icons.Default.CalendarMonth),
         TabItem("Aufgaben", Icons.Default.CheckCircle),
+        TabItem("Kinder", Icons.Default.Face),
         TabItem("Familie", Icons.Default.People)
     )
     var selected by remember { mutableIntStateOf(0) }
@@ -556,6 +557,7 @@ private fun KinderkompassApp() {
                         onAdd = { title, due, who, whoId, childId -> tasks.add(TaskItem(java.util.UUID.randomUUID().toString(), title, due, who, assignedToId = whoId, childId = childId)) },
                         onToggle = { id -> val i = tasks.indexOfFirst { it.id == id }; if (i >= 0) tasks[i] = tasks[i].copy(done = !tasks[i].done) },
                         onDelete = { id -> tasks.removeAll { it.id == id }; deletedRecords.add(DeletedRecord("task", id)) })
+                    4 -> ChildOverviewScreen(children, tasks, events, documents)
                     else -> FamilyScreen(
                         signedInEmail = signedInEmail,
                         accessToken = accessToken,
@@ -754,6 +756,99 @@ private fun KinderKompassLogo(modifier: Modifier = Modifier) {
         drawLine(Turquoise, Offset(w * .40f, h * .825f), Offset(w * .60f, h * .825f), strokeWidth = unit * .012f)
         drawLine(Navy, Offset(w * .41f, h * .865f), Offset(w * .48f, h * .865f), strokeWidth = unit * .012f)
         drawLine(Turquoise, Offset(w * .51f, h * .865f), Offset(w * .59f, h * .865f), strokeWidth = unit * .012f)
+    }
+}
+
+@Composable
+private fun ChildOverviewScreen(children: List<ChildProfile>, tasks: List<TaskItem>, events: List<CalendarEntry>, documents: List<DocumentItem>) {
+    val activeChildren = children.filterNot { it.archived }
+    val archivedChildren = children.filter { it.archived }
+    val unassignedTasks = tasks.filter { it.childId == null }
+    val unassignedEvents = events.filter { it.childId == null }
+    val unassignedDocuments = documents.filter { it.childId == null }
+
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        item {
+            Text("Alles pro Kind im Blick", color = Navy, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text("Aufgaben, Termine und Dokumente sind hier nach Kinderprofilen gesammelt.", color = Muted, fontSize = 13.sp)
+        }
+        if (activeChildren.isEmpty()) {
+            item { EmptyState("Noch keine Kinderprofile", "Lege zuerst unter Familie ein Kinderprofil an. Danach erscheinen hier die zugeordneten Inhalte.", Icons.Default.Face) }
+        }
+        items(activeChildren, key = { "child-${it.id}" }) { child ->
+            val childTasks = tasks.filter { it.childId == child.id }
+            val childEvents = events.filter { it.childId == child.id }
+            val childDocuments = documents.filter { it.childId == child.id }
+            Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.Face, null, tint = Turquoise, modifier = Modifier.size(28.dp))
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(child.firstName, color = Navy, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            if (child.schoolOrDaycare.isNotBlank()) Text(child.schoolOrDaycare, color = Muted, fontSize = 12.sp)
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("${childTasks.count { !it.done }} offene Aufgaben", color = Navy, fontSize = 12.sp)
+                        Text("${childEvents.size} Termine", color = Navy, fontSize = 12.sp)
+                        Text("${childDocuments.size} Dokumente", color = Navy, fontSize = 12.sp)
+                    }
+                    Divider(color = SoftBackground)
+                    Text("AUFGABEN", color = Turquoise, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    if (childTasks.isEmpty()) Text("Keine zugeordneten Aufgaben.", color = Muted, fontSize = 12.sp)
+                    childTasks.forEach { task ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(if (task.done) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked, null, tint = if (task.done) Turquoise else Muted, modifier = Modifier.size(17.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(task.title, color = Navy, fontSize = 13.sp)
+                                if (task.due.isNotBlank()) Text("Bis: ${task.due}", color = Muted, fontSize = 11.sp)
+                            }
+                        }
+                    }
+                    Text("TERMINE", color = Turquoise, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    if (childEvents.isEmpty()) Text("Keine zugeordneten Termine.", color = Muted, fontSize = 12.sp)
+                    childEvents.sortedBy { it.date }.forEach { event ->
+                        Column {
+                            Text(event.title, color = Navy, fontSize = 13.sp)
+                            Text(event.date, color = Muted, fontSize = 11.sp)
+                        }
+                    }
+                    Text("DOKUMENTE", color = Turquoise, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    if (childDocuments.isEmpty()) Text("Keine zugeordneten Dokumente.", color = Muted, fontSize = 12.sp)
+                    childDocuments.forEach { document ->
+                        Column {
+                            Text(document.title, color = Navy, fontSize = 13.sp)
+                            if (document.note.isNotBlank()) Text(document.note, color = Muted, fontSize = 11.sp, maxLines = 2)
+                        }
+                    }
+                }
+            }
+        }
+        if (unassignedTasks.isNotEmpty() || unassignedEvents.isNotEmpty() || unassignedDocuments.isNotEmpty()) {
+            item {
+                Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Text("Noch keinem Kind zugeordnet", color = Navy, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Text("${unassignedTasks.size} Aufgaben · ${unassignedEvents.size} Termine · ${unassignedDocuments.size} Dokumente", color = Muted, fontSize = 12.sp)
+                        Text("Diese Einträge bleiben erhalten und können später einem Kind zugeordnet werden.", color = Muted, fontSize = 12.sp)
+                    }
+                }
+            }
+        }
+        if (archivedChildren.isNotEmpty()) {
+            item { Text("Archivierte Kinder", color = Muted, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
+            items(archivedChildren, key = { "archived-${it.id}" }) { child ->
+                val linkedCount = tasks.count { it.childId == child.id } + events.count { it.childId == child.id } + documents.count { it.childId == child.id }
+                Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(14.dp)) {
+                        Text(child.firstName, color = Navy, fontWeight = FontWeight.SemiBold)
+                        Text("$linkedCount verknüpfte Einträge · Archiviert", color = Muted, fontSize = 12.sp)
+                    }
+                }
+            }
+        }
     }
 }
 
