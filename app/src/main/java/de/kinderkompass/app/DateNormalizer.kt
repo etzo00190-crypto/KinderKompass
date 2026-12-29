@@ -2,6 +2,7 @@ package de.kinderkompass.app
 
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /**
  * Vereinheitlicht Datumsangaben aus OCR und manueller Eingabe.
@@ -15,32 +16,65 @@ internal object DateNormalizer {
         "d.M.uu",
         "dd.MM.yy"
     )
+    private val germanMonths = mapOf(
+        "januar" to 1, "februar" to 2, "märz" to 3, "maerz" to 3,
+        "april" to 4, "mai" to 5, "juni" to 6, "juli" to 7,
+        "august" to 8, "september" to 9, "oktober" to 10,
+        "november" to 11, "dezember" to 12
+    )
 
     fun parse(value: String): LocalDate? {
-        val text = value.trim()
+        val text = value.trim().replace(Regex("""^(?i)(am|den)\\s+"""), "")
         if (text.isEmpty()) return null
 
         for (pattern in patterns) {
             try {
-                return LocalDate.parse(text, DateTimeFormatter.ofPattern(pattern))
+                return LocalDate.parse(text, DateTimeFormatter.ofPattern(pattern, Locale.GERMAN))
             } catch (_: Exception) {
                 // Nächstes bekanntes Eingabeformat versuchen.
             }
         }
 
-        // Jahreslose OCR-Daten wie 5.2. werden dem nächsten passenden Datum zugeordnet.
-        val short = Regex("""^(\d{1,2})\.(\d{1,2})\.?$""").matchEntire(text)
-            ?: return null
-        val day = short.groupValues[1].toIntOrNull() ?: return null
-        val month = short.groupValues[2].toIntOrNull() ?: return null
-        val today = LocalDate.now()
-        return try {
+        val named = Regex(
+            """^(\\d{1,2})\\.?\\s+([\\p{L}]+)(?:\\s+(20\\d{2}))?$""",
+            RegexOption.IGNORE_CASE
+        ).matchEntire(text)
+        val reverseNamed = Regex(
+            """^([\\p{L}]+)\\s+(\\d{1,2})(?:,?\\s+(20\\d{2}))?$""",
+            RegexOption.IGNORE_CASE
+        ).matchEntire(text)
+        val day: Int
+        val month: Int
+        val year: Int?
+        if (named != null) {
+            day = named.groupValues[1].toIntOrNull() ?: return null
+            month = germanMonths[named.groupValues[2].lowercase(Locale.GERMAN)] ?: return null
+            year = named.groupValues[3].toIntOrNull()
+        } else if (reverseNamed != null) {
+            month = germanMonths[reverseNamed.groupValues[1].lowercase(Locale.GERMAN)] ?: return null
+            day = reverseNamed.groupValues[2].toIntOrNull() ?: return null
+            year = reverseNamed.groupValues[3].toIntOrNull()
+        } else {
+            // Jahreslose OCR-Daten wie 5.2. werden dem nächsten passenden Datum zugeordnet.
+            val short = Regex("""^(\\d{1,2})\\.(\\d{1,2})\\.?$""").matchEntire(text)
+                ?: return null
+            val shortDay = short.groupValues[1].toIntOrNull() ?: return null
+            val shortMonth = short.groupValues[2].toIntOrNull() ?: return null
+            return nextValidDate(shortDay, shortMonth, null)
+        }
+        return nextValidDate(day, month, year)
+    }
+
+    private fun nextValidDate(day: Int, month: Int, year: Int?): LocalDate? = try {
+        if (year != null) LocalDate.of(year, month, day)
+        else {
+            val today = LocalDate.now()
             var candidate = LocalDate.of(today.year, month, day)
             if (candidate.isBefore(today)) candidate = candidate.plusYears(1)
             candidate
-        } catch (_: Exception) {
-            null
         }
+    } catch (_: Exception) {
+        null
     }
 
     fun toIsoDate(value: String): String? =
