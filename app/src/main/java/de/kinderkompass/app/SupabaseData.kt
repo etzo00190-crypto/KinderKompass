@@ -145,6 +145,11 @@ internal object SupabaseData {
         request("rpc/archive_family_child", token, "POST", body)
     }
 
+    suspend fun restoreChild(token: String, familyId: String, childId: String) {
+        val body = JSONObject().put("p_child_id", childId).toString()
+        request("rpc/restore_family_child", token, "POST", body)
+    }
+
     private const val DOCUMENT_MARKER = "KINDERKOMPASS_DOC_V1:"
 
     private fun encodeDocument(item: DocumentItem): String =
