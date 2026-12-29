@@ -20,9 +20,13 @@ import java.util.concurrent.TimeUnit
 
 internal object ReminderScheduler {
     private const val CHANNEL_ID = "kinderkompass_reminders"
+    private const val REMINDER_TAG = "kinderkompass_scheduled_reminder"
 
     internal fun schedule(context: Context, tasks: List<TaskItem>, events: List<CalendarEntry>) {
         createChannel(context)
+        // Entfernt auch Erinnerungen zu gelöschten oder erledigten Einträgen.
+        // WorkManager verarbeitet die Cancellation vor den anschließend eingereihten Arbeiten.
+        WorkManager.getInstance(context).cancelAllWorkByTag(REMINDER_TAG)
         tasks.filter { !it.done && it.due.isNotBlank() }.forEach { task ->
             val days = if (task.title.contains("Zahlung", ignoreCase = true) || task.title.contains("bezahlen", ignoreCase = true)) 3L else 1L
             enqueue(context, "task_${task.id}_${days}", task.title, task.due, days,
@@ -42,6 +46,7 @@ internal object ReminderScheduler {
         val request = OneTimeWorkRequestBuilder<ReminderWorker>()
             .setInitialDelay(delay, TimeUnit.MILLISECONDS)
             .setInputData(workDataOf("title" to title, "body" to body, "id" to uniqueName.hashCode()))
+            .addTag(REMINDER_TAG)
             .build()
         WorkManager.getInstance(context).enqueueUniqueWork(uniqueName, ExistingWorkPolicy.REPLACE, request)
     }
