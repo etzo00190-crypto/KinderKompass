@@ -335,6 +335,10 @@ private object LocalStore {
         writeValue(context, scopedKey(scope, SYNC_PENDING), pending.toString())
 
     fun saveSession(context: Context, email: String, accessToken: String, refreshToken: String, userId: String) {
+        require(email.isNotBlank() && accessToken.isNotBlank() &&
+            refreshToken.isNotBlank() && userId.isNotBlank()) {
+            "Eine unvollständige Sitzung darf nicht gespeichert werden."
+        }
         val session = JSONObject().put("email", email).put("accessToken", accessToken)
             .put("refreshToken", refreshToken).put("userId", userId).toString()
         // Refresh-Tokens werden rotiert und sind danach nicht mehr als Sicherungskopie
