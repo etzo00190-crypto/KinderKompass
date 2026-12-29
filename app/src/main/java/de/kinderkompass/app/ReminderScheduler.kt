@@ -18,10 +18,10 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.concurrent.TimeUnit
 
-object ReminderScheduler {
+internal object ReminderScheduler {
     private const val CHANNEL_ID = "kinderkompass_reminders"
 
-    fun schedule(context: Context, tasks: List<TaskItem>, events: List<CalendarEntry>) {
+    internal fun schedule(context: Context, tasks: List<TaskItem>, events: List<CalendarEntry>) {
         createChannel(context)
         tasks.filter { !it.done && it.due.isNotBlank() }.forEach { task ->
             val days = if (task.title.contains("Zahlung", ignoreCase = true) || task.title.contains("bezahlen", ignoreCase = true)) 3L else 1L
