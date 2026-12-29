@@ -173,7 +173,12 @@ internal object SupabaseData {
         path: String, token: String, method: String,
         body: String? = null, prefer: String? = null
     ): String = withContext(Dispatchers.IO) {
-        val connection = URL(BuildConfig.SUPABASE_URL.trimEnd('/') + "/rest/v1/" + path)
+        // Auch Datenbank- und RPC-Aufrufe duerfen ausschliesslich ueber TLS laufen.
+        val base = URL(BuildConfig.SUPABASE_URL.trimEnd('/') + "/")
+        require(base.protocol.equals("https", ignoreCase = true) && base.host.isNotBlank()) {
+            "Die sichere Serververbindung ist nicht korrekt konfiguriert."
+        }
+        val connection = URL(base, "rest/v1/" + path.trimStart('/'))
             .openConnection() as HttpURLConnection
         try {
             connection.requestMethod = method
@@ -194,8 +199,8 @@ internal object SupabaseData {
             val stream = if (code in 200..299) connection.inputStream else connection.errorStream
             val raw = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
             if (code !in 200..299) {
-                val error = runCatching { JSONObject(raw).optString("message") }.getOrNull()
-                throw IllegalStateException(error?.takeIf { it.isNotBlank() } ?: "Supabase-Datensync fehlgeschlagen (HTTP $code).")
+                // Keine internen Datenbank-, Tabellen- oder Serverdetails offenlegen.
+                throw IllegalStateException("Die Familiendaten konnten nicht synchronisiert werden. Bitte versuche es erneut.")
             }
             raw
         } finally {
