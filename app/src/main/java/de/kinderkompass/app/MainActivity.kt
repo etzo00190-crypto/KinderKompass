@@ -57,19 +57,19 @@ private object LocalStore {
     private const val DOCUMENTS = "documents"
     private const val DELETED = "deleted_records"
 
-    fun loadTasks(context: Context, scope: String = "guest"): List<TaskItem> = read(context, scopedKey(scope, TASKS) { o ->
+    fun loadTasks(context: Context, scope: String = "guest"): List<TaskItem> = read(context, scopedKey(scope, TASKS)) { o ->
         TaskItem(o.optString("id"), o.optString("title"), o.optString("due"), o.optString("assignedTo"), o.optBoolean("done"), o.optString("assignedToId").takeIf { it.isNotBlank() })
     }
 
-    fun loadEvents(context: Context, scope: String = "guest"): List<CalendarEntry> = read(context, scopedKey(scope, EVENTS) { o ->
+    fun loadEvents(context: Context, scope: String = "guest"): List<CalendarEntry> = read(context, scopedKey(scope, EVENTS)) { o ->
         CalendarEntry(o.optString("id"), o.optString("title"), o.optString("date"), o.optString("note"))
     }
 
-    fun loadDocuments(context: Context, scope: String = "guest"): List<DocumentItem> = read(context, scopedKey(scope, DOCUMENTS) { o ->
+    fun loadDocuments(context: Context, scope: String = "guest"): List<DocumentItem> = read(context, scopedKey(scope, DOCUMENTS)) { o ->
         DocumentItem(o.optString("id"), o.optString("title"), o.optString("note"), o.optString("previousNote"), o.optString("changeSummary"))
     }
 
-    fun loadDeleted(context: Context, scope: String = "guest"): List<DeletedRecord> = read(context, scopedKey(scope, DELETED) { o -> DeletedRecord(o.optString("type"), o.optString("id")) }
+    fun loadDeleted(context: Context, scope: String = "guest"): List<DeletedRecord> = read(context, scopedKey(scope, DELETED)) { o -> DeletedRecord(o.optString("type"), o.optString("id")) }
 
     fun save(context: Context, tasks: List<TaskItem>, events: List<CalendarEntry>, documents: List<DocumentItem>, deleted: List<DeletedRecord>, scope: String = "guest") {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
