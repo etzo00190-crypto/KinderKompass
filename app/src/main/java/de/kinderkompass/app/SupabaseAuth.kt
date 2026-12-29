@@ -349,6 +349,8 @@ internal fun FamilyScreen(
                             scope.launch {
                                 try {
                                     val result = if (isRegistration) SupabaseAuth.signUp(email.trim(), password) else SupabaseAuth.signIn(email.trim(), password)
+                                    // Das Passwort nach jedem erfolgreichen Auth-Aufruf sofort aus dem UI-State entfernen.
+                                    password = ""
                                     message = result.message
                                     if (result.accessToken != null && result.userId != null) onSignedIn(result.email, result.accessToken, result.userId)
                                 } catch (e: Exception) { error = true; message = e.message ?: "Verbindung fehlgeschlagen." }
@@ -362,7 +364,7 @@ internal fun FamilyScreen(
                         if (busy) CircularProgressIndicator(modifier = Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
                         else Text(if (isRegistration) "Kostenlos registrieren" else "Anmelden")
                     }
-                    TextButton(onClick = { isRegistration = !isRegistration; message = null; error = false }) {
+                    TextButton(onClick = { isRegistration = !isRegistration; password = ""; message = null; error = false }) {
                         Text(if (isRegistration) "Ich habe bereits ein Konto – anmelden" else "Noch kein Konto? Jetzt registrieren", color = Turquoise)
                     }
                     message?.let { Text(it, color = if (error) Color(0xFFB3261E) else Turquoise) }
