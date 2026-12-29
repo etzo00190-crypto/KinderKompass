@@ -285,7 +285,7 @@ private fun KinderkompassApp() {
             val eventDate = DateNormalizer.parse(event.date)
             if (event.recurrence != "none" && eventDate != null && eventDate.isBefore(today)) {
                 var nextText = event.date
-                var nextDate = eventDate
+                var nextDate: java.time.LocalDate = eventDate
                 while (!nextDate.isAfter(today)) {
                     nextText = nextRecurringDate(nextText, event.recurrence) ?: break
                     nextDate = DateNormalizer.parse(nextText) ?: break
