@@ -507,8 +507,9 @@ private fun KinderkompassApp() {
                     0 -> HomeScreen(tasks, events, documents)
                     1 -> DocumentsScreen(
                         documents = documents,
+                        children = children,
                         onDelete = { id -> documents.removeAll { it.id == id }; deletedRecords.add(DeletedRecord("document", id)) },
-                        onAdd = { title, note ->
+                        onAdd = { title, note, childId ->
                             val previous = documents.lastOrNull { it.title.trim().equals(title.trim(), ignoreCase = true) }
                             val normalizedNew = normalizeDocumentText(note)
                             val normalizedOld = previous?.let { normalizeDocumentText(it.note) }.orEmpty()
@@ -529,26 +530,27 @@ private fun KinderkompassApp() {
                                         title,
                                         note,
                                         previousNote = previous?.note.orEmpty(),
-                                        changeSummary = if (previous == null) "" else changes.joinToString("\\n").ifBlank { "Der erkannte Dokumenttext wurde geändert." }
+                                        changeSummary = if (previous == null) "" else changes.joinToString("\\n").ifBlank { "Der erkannte Dokumenttext wurde geändert." },
+                                        childId = childId
                                     )
                                 )
                             }
                         },
-                        onApplyHints = { hints ->
-                            hints.dates.forEach { date -> events.add(CalendarEntry(java.util.UUID.randomUUID().toString(), "Termin aus Schreiben", date, "Automatisch erkannt – bitte Angaben prüfen.")) }
+                        onApplyHints = { hints, childId ->
+                            hints.dates.forEach { date -> events.add(CalendarEntry(java.util.UUID.randomUUID().toString(), "Termin aus Schreiben", date, "Automatisch erkannt – bitte Angaben prüfen.", childId)) }
                             hints.actionLines.forEach { line ->
                                 val label = when {
                                     line in hints.urgentLines -> "🔴 Dringend: "
                                     line in hints.paymentLines -> "💶 Zahlung: "
                                     else -> ""
                                 }
-                                tasks.add(TaskItem(java.util.UUID.randomUUID().toString(), label + line, hints.dates.firstOrNull() ?: "", "Noch nicht zugeteilt"))
+                                tasks.add(TaskItem(java.util.UUID.randomUUID().toString(), label + line, hints.dates.firstOrNull() ?: "", "Noch nicht zugeteilt", childId = childId))
                             }
                         }
                     )
-                    2 -> CalendarScreen(events, onAdd = { title, date, note -> events.add(CalendarEntry(java.util.UUID.randomUUID().toString(), title, date, note)) }, onDelete = { id -> events.removeAll { it.id == id }; deletedRecords.add(DeletedRecord("event", id)) })
-                    3 -> TasksScreen(tasks, familyMembers,
-                        onAdd = { title, due, who, whoId -> tasks.add(TaskItem(java.util.UUID.randomUUID().toString(), title, due, who, assignedToId = whoId)) },
+                    2 -> CalendarScreen(events, children, onAdd = { title, date, note, childId -> events.add(CalendarEntry(java.util.UUID.randomUUID().toString(), title, date, note, childId)) }, onDelete = { id -> events.removeAll { it.id == id }; deletedRecords.add(DeletedRecord("event", id)) })
+                    3 -> TasksScreen(tasks, familyMembers, children,
+                        onAdd = { title, due, who, whoId, childId -> tasks.add(TaskItem(java.util.UUID.randomUUID().toString(), title, due, who, assignedToId = whoId, childId = childId)) },
                         onToggle = { id -> val i = tasks.indexOfFirst { it.id == id }; if (i >= 0) tasks[i] = tasks[i].copy(done = !tasks[i].done) },
                         onDelete = { id -> tasks.removeAll { it.id == id }; deletedRecords.add(DeletedRecord("task", id)) })
                     else -> FamilyScreen(
@@ -800,7 +802,44 @@ private fun SummaryCard(title: String, count: String, subtitle: String, icon: an
 }
 
 @Composable
-private fun TasksScreen(tasks: List<TaskItem>, members: List<ParentMember>, onAdd: (String, String, String, String?) -> Unit, onToggle: (String) -> Unit, onDelete: (String) -> Unit) {
+private fun ChildPicker(children: List<ChildProfile>, selectedId: String?, onSelect: (String?) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    val selectedName = children.firstOrNull { it.id == selectedId }?.firstName ?: "Alle Kinder / nicht zugeordnet"
+    Box {
+        OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) { Text("Kind: $selectedName") }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuItem(text = { Text("Alle Kinder / nicht zugeordnet") }, onClick = { onSelect(null); expanded = false })
+            children.filterNot { it.archived }.forEach { child ->
+                DropdownMenuItem(text = { Text(child.firstName) }, onClick = { onSelect(child.id); expanded = false })
+            }
+        }
+    }
+}
+
+@Composable
+private fun CalendarAddDialog(children: List<ChildProfile>, onDismiss: () -> Unit, onSave: (String, String, String, String?) -> Unit) {
+    var title by remember { mutableStateOf("") }
+    var date by remember { mutableStateOf("") }
+    var note by remember { mutableStateOf("") }
+    var childId by remember { mutableStateOf<String?>(null) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Neuer Termin", color = Navy, fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(title, { title = it }, label = { Text("Titel des Termins") }, singleLine = true)
+                OutlinedTextField(date, { date = it }, label = { Text("Datum (z. B. 18.01.2027)") }, singleLine = true)
+                OutlinedTextField(note, { note = it }, label = { Text("Zusätzliche Info (optional)") })
+                ChildPicker(children, childId) { childId = it }
+            }
+        },
+        confirmButton = { TextButton(onClick = { if (title.isNotBlank()) onSave(title.trim(), date.trim(), note.trim(), childId) }, enabled = title.isNotBlank()) { Text("Speichern", color = Turquoise) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } }
+    )
+}
+
+@Composable
+private fun TasksScreen(tasks: List<TaskItem>, members: List<ParentMember>, children: List<ChildProfile>, onAdd: (String, String, String, String?, String?) -> Unit, onToggle: (String) -> Unit, onDelete: (String) -> Unit) {
     var showDialog by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.End) {
@@ -810,20 +849,21 @@ private fun TasksScreen(tasks: List<TaskItem>, members: List<ParentMember>, onAd
         }
         if (tasks.isEmpty()) EmptyState("Noch keine Aufgaben", "Lege eine Aufgabe an und teile sie Mama oder Papa zu.", Icons.Default.CheckCircle)
         else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(tasks) { task -> TaskCard(task, onToggle = { onToggle(task.id) }, onDelete = { onDelete(task.id) }) }
+            items(tasks) { task -> TaskCard(task, onToggle = { onToggle(task.id) }, onDelete = { onDelete(task.id) }, childLabel = children.firstOrNull { it.id == task.childId }?.firstName) }
         }
     }
-    if (showDialog) TaskAddDialog(members = members, onDismiss = { showDialog = false }) { name, date, member ->
-        onAdd(name, date, member?.label ?: "Noch nicht zugeteilt", member?.id)
+    if (showDialog) TaskAddDialog(members = members, children = children, onDismiss = { showDialog = false }) { name, date, member, childId ->
+        onAdd(name, date, member?.label ?: "Noch nicht zugeteilt", member?.id, childId)
         showDialog = false
     }
 }
 
 @Composable
-private fun TaskAddDialog(members: List<ParentMember>, onDismiss: () -> Unit, onSave: (String, String, ParentMember?) -> Unit) {
+private fun TaskAddDialog(members: List<ParentMember>, children: List<ChildProfile>, onDismiss: () -> Unit, onSave: (String, String, ParentMember?, String?) -> Unit) {
     var title by remember { mutableStateOf("") }
     var due by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf<ParentMember?>(null) }
+    var selectedChildId by remember { mutableStateOf<String?>(null) }
     var expanded by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -832,6 +872,7 @@ private fun TaskAddDialog(members: List<ParentMember>, onDismiss: () -> Unit, on
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(title, { title = it }, label = { Text("Was ist zu erledigen?") }, singleLine = true)
                 OutlinedTextField(due, { due = it }, label = { Text("Bis wann? (z. B. 12.01.)") }, singleLine = true)
+                ChildPicker(children, selectedChildId) { selectedChildId = it }
                 Box {
                     OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) { Text(selected?.label ?: "Nicht zugeteilt") }
                     DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
@@ -842,18 +883,18 @@ private fun TaskAddDialog(members: List<ParentMember>, onDismiss: () -> Unit, on
                 if (members.isEmpty()) Text("Verbinde zuerst beide Elternkonten, um Aufgaben zuzuweisen.", color = Muted, fontSize = 12.sp)
             }
         },
-        confirmButton = { TextButton(onClick = { if (title.isNotBlank()) onSave(title.trim(), due.trim(), selected) }, enabled = title.isNotBlank()) { Text("Speichern", color = Turquoise) } },
+        confirmButton = { TextButton(onClick = { if (title.isNotBlank()) onSave(title.trim(), due.trim(), selected, selectedChildId) }, enabled = title.isNotBlank()) { Text("Speichern", color = Turquoise) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } }
     )
 }
 @Composable
-private fun TaskCard(task: TaskItem, onToggle: () -> Unit, onDelete: () -> Unit) {
+private fun TaskCard(task: TaskItem, onToggle: () -> Unit, onDelete: () -> Unit, childLabel: String? = null) {
     Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Checkbox(checked = task.done, onCheckedChange = { onToggle() }, colors = CheckboxDefaults.colors(checkedColor = Turquoise))
             Column(Modifier.weight(1f)) {
                 Text(task.title, color = Navy, fontWeight = FontWeight.SemiBold)
-                Text(listOf(task.due.takeIf { it.isNotBlank() }, task.assignedTo).filterNotNull().joinToString(" · "), color = Muted, fontSize = 12.sp)
+                Text((listOf(task.due.takeIf { it.isNotBlank() }, task.assignedTo, childLabel?.let { "Kind: $it" })).filterNotNull().joinToString(" · "), color = Muted, fontSize = 12.sp)
             }
             if (task.done) Icon(Icons.Default.CheckCircle, null, tint = Turquoise)
             IconButton(onClick = onDelete) { Icon(Icons.Default.Delete, "Aufgabe löschen", tint = Muted) }
@@ -862,7 +903,7 @@ private fun TaskCard(task: TaskItem, onToggle: () -> Unit, onDelete: () -> Unit)
 }
 
 @Composable
-private fun CalendarScreen(events: List<CalendarEntry>, onAdd: (String, String, String) -> Unit, onDelete: (String) -> Unit) {
+private fun CalendarScreen(events: List<CalendarEntry>, children: List<ChildProfile>, onAdd: (String, String, String, String?) -> Unit, onDelete: (String) -> Unit) {
     var showDialog by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.End) {
@@ -875,8 +916,8 @@ private fun CalendarScreen(events: List<CalendarEntry>, onAdd: (String, String, 
             items(events.sortedBy { it.date }) { event -> EventCard(event) { onDelete(event.id) } }
         }
     }
-    if (showDialog) AddItemDialog(title = "Neuer Termin", firstLabel = "Titel des Termins", secondLabel = "Datum (z. B. 18.01.2027)", thirdLabel = "Zusätzliche Info (optional)", onDismiss = { showDialog = false }, showThird = true) { name, date, note ->
-        onAdd(name, date, note); showDialog = false
+    if (showDialog) CalendarAddDialog(children = children, onDismiss = { showDialog = false }) { name, date, note, childId ->
+        onAdd(name, date, note, childId); showDialog = false
     }
 }
 
@@ -897,11 +938,12 @@ private fun EventCard(event: CalendarEntry, onDelete: () -> Unit) {
 }
 
 @Composable
-private fun DocumentsScreen(documents: List<DocumentItem>, onAdd: (String, String) -> Unit, onDelete: (String) -> Unit, onApplyHints: (DocumentHints) -> Unit) {
+private fun DocumentsScreen(documents: List<DocumentItem>, children: List<ChildProfile>, onAdd: (String, String, String?) -> Unit, onDelete: (String) -> Unit, onApplyHints: (DocumentHints, String?) -> Unit) {
     var showDialog by remember { mutableStateOf(false) }
     var scanning by remember { mutableStateOf(false) }
     var scanMessage by remember { mutableStateOf<String?>(null) }
     var reviewHints by remember { mutableStateOf<DocumentHints?>(null) }
+    var selectedChildId by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
@@ -925,7 +967,7 @@ private fun DocumentsScreen(documents: List<DocumentItem>, onAdd: (String, Strin
                             }
                         }
                         if (extracted.isNotBlank()) {
-                            onAdd(documentDisplayName(context, uri), extracted)
+                            onAdd(documentDisplayName(context, uri), extracted, selectedChildId)
                             combinedHints.add(DocumentHintParser.parse(extracted))
                             successful++
                         } else failed++
@@ -961,7 +1003,7 @@ private fun DocumentsScreen(documents: List<DocumentItem>, onAdd: (String, Strin
                     try {
                         val result = PdfTextExtractor.extract(context, uri)
                         val title = documentDisplayName(context, uri)
-                        onAdd(title, result.text)
+                        onAdd(title, result.text, selectedChildId)
                         combinedHints.add(DocumentHintParser.parse(result.text))
                         pagesRead += result.processedPages
                         successful++
@@ -987,6 +1029,7 @@ private fun DocumentsScreen(documents: List<DocumentItem>, onAdd: (String, Strin
         Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
             Column(Modifier.padding(16.dp)) {
                 Text("Dokumente sammeln", color = Navy, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                ChildPicker(children, selectedChildId) { selectedChildId = it }
                 Spacer(Modifier.height(5.dp))
                 Text("Wähle mehrere Fotos oder PDFs gleichzeitig aus. KinderKomPass liest die Dokumente nacheinander und sammelt erkannte Hinweise.", color = Muted, fontSize = 13.sp)
                 Spacer(Modifier.height(12.dp))
@@ -1013,6 +1056,7 @@ private fun DocumentsScreen(documents: List<DocumentItem>, onAdd: (String, Strin
                 Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp)) {
                         Text(doc.title, color = Navy, fontWeight = FontWeight.Bold)
+                        children.firstOrNull { it.id == doc.childId }?.let { Text("Kind: ${it.firstName}", color = Turquoise, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
                         if (doc.changeSummary.isNotBlank()) {
                             Text("ÄNDERUNG ERKANNT", color = Color(0xFFB26A00), fontWeight = FontWeight.Bold, fontSize = 11.sp)
                             Text(doc.changeSummary, color = Navy, fontSize = 12.sp)
@@ -1050,13 +1094,13 @@ private fun DocumentsScreen(documents: List<DocumentItem>, onAdd: (String, Strin
                 }
             },
             confirmButton = {
-                TextButton(onClick = { onApplyHints(hints); reviewHints = null }) { Text("Vorschläge übernehmen", color = Turquoise) }
+                TextButton(onClick = { onApplyHints(hints, selectedChildId); reviewHints = null }) { Text("Vorschläge übernehmen", color = Turquoise) }
             },
             dismissButton = { TextButton(onClick = { reviewHints = null }) { Text("Nur Dokument speichern") } }
         )
     }
     if (showDialog) AddItemDialog(title = "Hinweis speichern", firstLabel = "Titel", secondLabel = "Inhalt / wichtige Information", onDismiss = { showDialog = false }) { title, note, _ ->
-        onAdd(title, note); showDialog = false
+        onAdd(title, note, selectedChildId); showDialog = false
     }
 }
 
