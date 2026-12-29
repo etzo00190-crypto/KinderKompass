@@ -55,8 +55,8 @@ private fun hasValidatedInternet(context: Context): Boolean {
 }
 
 private data class TabItem(val title: String, val icon: androidx.compose.ui.graphics.vector.ImageVector)
-internal data class TaskItem(val id: String, val title: String, val due: String, val assignedTo: String, val done: Boolean = false, val assignedToId: String? = null, val childId: String? = null)
-internal data class CalendarEntry(val id: String, val title: String, val date: String, val note: String, val childId: String? = null)
+internal data class TaskItem(val id: String, val title: String, val due: String, val assignedTo: String, val done: Boolean = false, val assignedToId: String? = null, val childId: String? = null, val recurrence: String = "none")
+internal data class CalendarEntry(val id: String, val title: String, val date: String, val note: String, val childId: String? = null, val recurrence: String = "none")
 internal data class DocumentItem(val id: String, val title: String, val note: String, val previousNote: String = "", val changeSummary: String = "", val childId: String? = null)
 internal data class DeletedRecord(val type: String, val id: String)
 
@@ -143,11 +143,11 @@ private object LocalStore {
     private const val SYNC_PENDING = "sync_pending"
 
     fun loadTasks(context: Context, scope: String = "guest"): List<TaskItem> = read(context, scopedKey(scope, TASKS)) { o ->
-        TaskItem(o.optString("id"), o.optString("title"), o.optString("due"), o.optString("assignedTo"), o.optBoolean("done"), o.optString("assignedToId").takeIf { it.isNotBlank() }, o.optString("childId").takeIf { it.isNotBlank() })
+        TaskItem(o.optString("id"), o.optString("title"), o.optString("due"), o.optString("assignedTo"), o.optBoolean("done"), o.optString("assignedToId").takeIf { it.isNotBlank() }, o.optString("childId").takeIf { it.isNotBlank() }, o.optString("recurrence", "none"))
     }
 
     fun loadEvents(context: Context, scope: String = "guest"): List<CalendarEntry> = read(context, scopedKey(scope, EVENTS)) { o ->
-        CalendarEntry(o.optString("id"), o.optString("title"), o.optString("date"), o.optString("note"), o.optString("childId").takeIf { it.isNotBlank() })
+        CalendarEntry(o.optString("id"), o.optString("title"), o.optString("date"), o.optString("note"), o.optString("childId").takeIf { it.isNotBlank() }, o.optString("recurrence", "none"))
     }
 
     fun loadDocuments(context: Context, scope: String = "guest"): List<DocumentItem> = read(context, scopedKey(scope, DOCUMENTS)) { o ->
@@ -179,8 +179,8 @@ private object LocalStore {
     fun save(context: Context, tasks: List<TaskItem>, events: List<CalendarEntry>, documents: List<DocumentItem>, deleted: List<DeletedRecord>, scope: String = "guest", children: List<ChildProfile> = emptyList()) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         prefs.edit()
-            .putString(scopedKey(scope, TASKS), JSONArray().apply { tasks.forEach { put(JSONObject().put("id", it.id).put("title", it.title).put("due", it.due).put("assignedTo", it.assignedTo).put("done", it.done).put("assignedToId", it.assignedToId).put("childId", it.childId)) } }.toString())
-            .putString(scopedKey(scope, EVENTS), JSONArray().apply { events.forEach { put(JSONObject().put("id", it.id).put("title", it.title).put("date", it.date).put("note", it.note).put("childId", it.childId)) } }.toString())
+            .putString(scopedKey(scope, TASKS), JSONArray().apply { tasks.forEach { put(JSONObject().put("id", it.id).put("title", it.title).put("due", it.due).put("assignedTo", it.assignedTo).put("done", it.done).put("assignedToId", it.assignedToId).put("childId", it.childId).put("recurrence", it.recurrence)) } }.toString())
+            .putString(scopedKey(scope, EVENTS), JSONArray().apply { events.forEach { put(JSONObject().put("id", it.id).put("title", it.title).put("date", it.date).put("note", it.note).put("childId", it.childId).put("recurrence", it.recurrence)) } }.toString())
             .putString(scopedKey(scope, DOCUMENTS), JSONArray().apply { documents.forEach { put(JSONObject().put("id", it.id).put("title", it.title).put("note", it.note).put("previousNote", it.previousNote).put("changeSummary", it.changeSummary).put("childId", it.childId)) } }.toString())
             .putString(scopedKey(scope, DELETED), JSONArray().apply { deleted.forEach { put(JSONObject().put("type", it.type).put("id", it.id)) } }.toString())
             .putString(scopedKey(scope, CHILDREN), JSONArray().apply { children.forEach { put(JSONObject().put("id", it.id).put("firstName", it.firstName).put("schoolOrDaycare", it.schoolOrDaycare).put("archived", it.archived)) } }.toString())
@@ -552,10 +552,10 @@ private fun KinderkompassApp() {
                             }
                         }
                     )
-                    2 -> CalendarScreen(events, children, onAdd = { title, date, note, childId -> events.add(CalendarEntry(java.util.UUID.randomUUID().toString(), title, date, note, childId)) }, onDelete = { id -> events.removeAll { it.id == id }; deletedRecords.add(DeletedRecord("event", id)) })
+                    2 -> CalendarScreen(events, children, onAdd = { title, date, note, childId, recurrence -> events.add(CalendarEntry(java.util.UUID.randomUUID().toString(), title, date, note, childId, recurrence)) }, onDelete = { id -> events.removeAll { it.id == id }; deletedRecords.add(DeletedRecord("event", id)) })
                     3 -> TasksScreen(tasks, familyMembers, children,
-                        onAdd = { title, due, who, whoId, childId -> tasks.add(TaskItem(java.util.UUID.randomUUID().toString(), title, due, who, assignedToId = whoId, childId = childId)) },
-                        onToggle = { id -> val i = tasks.indexOfFirst { it.id == id }; if (i >= 0) tasks[i] = tasks[i].copy(done = !tasks[i].done) },
+                        onAdd = { title, due, who, whoId, childId, recurrence -> tasks.add(TaskItem(java.util.UUID.randomUUID().toString(), title, due, who, assignedToId = whoId, childId = childId, recurrence = recurrence)) },
+                        onToggle = { id -> val i = tasks.indexOfFirst { it.id == id }; if (i >= 0) { val current = tasks[i]; val markDone = !current.done; tasks[i] = current.copy(done = markDone); if (markDone && current.recurrence != "none") nextRecurringDate(current.due, current.recurrence)?.let { next -> tasks.add(current.copy(id = java.util.UUID.randomUUID().toString(), due = next, done = false)) } } },
                         onDelete = { id -> tasks.removeAll { it.id == id }; deletedRecords.add(DeletedRecord("task", id)) })
                     4 -> ChildOverviewScreen(children, tasks, events, documents)
                     else -> FamilyScreen(
@@ -916,11 +916,13 @@ private fun ChildPicker(children: List<ChildProfile>, selectedId: String?, onSel
 }
 
 @Composable
-private fun CalendarAddDialog(children: List<ChildProfile>, onDismiss: () -> Unit, onSave: (String, String, String, String?) -> Unit) {
+private fun CalendarAddDialog(children: List<ChildProfile>, onDismiss: () -> Unit, onSave: (String, String, String, String?, String) -> Unit) {
     var title by remember { mutableStateOf("") }
     var date by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
     var childId by remember { mutableStateOf<String?>(null) }
+    var recurrence by remember { mutableStateOf("none") }
+    var repeatExpanded by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Neuer Termin", color = Navy, fontWeight = FontWeight.Bold) },
@@ -930,15 +932,16 @@ private fun CalendarAddDialog(children: List<ChildProfile>, onDismiss: () -> Uni
                 OutlinedTextField(date, { date = it }, label = { Text("Datum (z. B. 18.01.2027)") }, singleLine = true)
                 OutlinedTextField(note, { note = it }, label = { Text("Zusätzliche Info (optional)") })
                 ChildPicker(children, childId) { childId = it }
+                Box { OutlinedButton(onClick = { repeatExpanded = true }, modifier = Modifier.fillMaxWidth()) { Text("Wiederholung: ${recurrenceLabel(recurrence)}") }; DropdownMenu(expanded = repeatExpanded, onDismissRequest = { repeatExpanded = false }) { listOf("none", "weekly", "monthly", "yearly").forEach { value -> DropdownMenuItem(text = { Text(recurrenceLabel(value)) }, onClick = { recurrence = value; repeatExpanded = false }) } } }
             }
         },
-        confirmButton = { TextButton(onClick = { if (title.isNotBlank()) onSave(title.trim(), date.trim(), note.trim(), childId) }, enabled = title.isNotBlank()) { Text("Speichern", color = Turquoise) } },
+        confirmButton = { TextButton(onClick = { if (title.isNotBlank()) onSave(title.trim(), date.trim(), note.trim(), childId, recurrence) }, enabled = title.isNotBlank()) { Text("Speichern", color = Turquoise) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } }
     )
 }
 
 @Composable
-private fun TasksScreen(tasks: List<TaskItem>, members: List<ParentMember>, children: List<ChildProfile>, onAdd: (String, String, String, String?, String?) -> Unit, onToggle: (String) -> Unit, onDelete: (String) -> Unit) {
+private fun TasksScreen(tasks: List<TaskItem>, members: List<ParentMember>, children: List<ChildProfile>, onAdd: (String, String, String, String?, String?, String) -> Unit, onToggle: (String) -> Unit, onDelete: (String) -> Unit) {
     var showDialog by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.End) {
@@ -951,18 +954,20 @@ private fun TasksScreen(tasks: List<TaskItem>, members: List<ParentMember>, chil
             items(tasks) { task -> TaskCard(task, onToggle = { onToggle(task.id) }, onDelete = { onDelete(task.id) }, childLabel = children.firstOrNull { it.id == task.childId }?.firstName) }
         }
     }
-    if (showDialog) TaskAddDialog(members = members, children = children, onDismiss = { showDialog = false }) { name, date, member, childId ->
-        onAdd(name, date, member?.label ?: "Noch nicht zugeteilt", member?.id, childId)
+    if (showDialog) TaskAddDialog(members = members, children = children, onDismiss = { showDialog = false }) { name, date, member, childId, recurrence ->
+        onAdd(name, date, member?.label ?: "Noch nicht zugeteilt", member?.id, childId, recurrence)
         showDialog = false
     }
 }
 
 @Composable
-private fun TaskAddDialog(members: List<ParentMember>, children: List<ChildProfile>, onDismiss: () -> Unit, onSave: (String, String, ParentMember?, String?) -> Unit) {
+private fun TaskAddDialog(members: List<ParentMember>, children: List<ChildProfile>, onDismiss: () -> Unit, onSave: (String, String, ParentMember?, String?, String) -> Unit) {
     var title by remember { mutableStateOf("") }
     var due by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf<ParentMember?>(null) }
     var selectedChildId by remember { mutableStateOf<String?>(null) }
+    var recurrence by remember { mutableStateOf("none") }
+    var repeatExpanded by remember { mutableStateOf(false) }
     var expanded by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -980,9 +985,10 @@ private fun TaskAddDialog(members: List<ParentMember>, children: List<ChildProfi
                     }
                 }
                 if (members.isEmpty()) Text("Verbinde zuerst beide Elternkonten, um Aufgaben zuzuweisen.", color = Muted, fontSize = 12.sp)
+                Box { OutlinedButton(onClick = { repeatExpanded = true }, modifier = Modifier.fillMaxWidth()) { Text("Wiederholung: ${recurrenceLabel(recurrence)}") }; DropdownMenu(expanded = repeatExpanded, onDismissRequest = { repeatExpanded = false }) { listOf("none", "weekly", "monthly", "yearly").forEach { value -> DropdownMenuItem(text = { Text(recurrenceLabel(value)) }, onClick = { recurrence = value; repeatExpanded = false }) } } }
             }
         },
-        confirmButton = { TextButton(onClick = { if (title.isNotBlank()) onSave(title.trim(), due.trim(), selected, selectedChildId) }, enabled = title.isNotBlank()) { Text("Speichern", color = Turquoise) } },
+        confirmButton = { TextButton(onClick = { if (title.isNotBlank()) onSave(title.trim(), due.trim(), selected, selectedChildId, recurrence) }, enabled = title.isNotBlank()) { Text("Speichern", color = Turquoise) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } }
     )
 }
@@ -993,7 +999,7 @@ private fun TaskCard(task: TaskItem, onToggle: () -> Unit, onDelete: () -> Unit,
             Checkbox(checked = task.done, onCheckedChange = { onToggle() }, colors = CheckboxDefaults.colors(checkedColor = Turquoise))
             Column(Modifier.weight(1f)) {
                 Text(task.title, color = Navy, fontWeight = FontWeight.SemiBold)
-                Text((listOf(task.due.takeIf { it.isNotBlank() }, task.assignedTo, childLabel?.let { "Kind: $it" })).filterNotNull().joinToString(" · "), color = Muted, fontSize = 12.sp)
+                Text((listOf(task.due.takeIf { it.isNotBlank() }, task.assignedTo, childLabel?.let { "Kind: $it" }, task.recurrence.takeIf { it != "none" }?.let { "Wiederholt: ${recurrenceLabel(it)}" })).filterNotNull().joinToString(" · "), color = Muted, fontSize = 12.sp)
             }
             if (task.done) Icon(Icons.Default.CheckCircle, null, tint = Turquoise)
             IconButton(onClick = onDelete) { Icon(Icons.Default.Delete, "Aufgabe löschen", tint = Muted) }
@@ -1002,7 +1008,7 @@ private fun TaskCard(task: TaskItem, onToggle: () -> Unit, onDelete: () -> Unit,
 }
 
 @Composable
-private fun CalendarScreen(events: List<CalendarEntry>, children: List<ChildProfile>, onAdd: (String, String, String, String?) -> Unit, onDelete: (String) -> Unit) {
+private fun CalendarScreen(events: List<CalendarEntry>, children: List<ChildProfile>, onAdd: (String, String, String, String?, String) -> Unit, onDelete: (String) -> Unit) {
     var showDialog by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.End) {
@@ -1015,8 +1021,8 @@ private fun CalendarScreen(events: List<CalendarEntry>, children: List<ChildProf
             items(events.sortedBy { it.date }) { event -> EventCard(event, onDelete = { onDelete(event.id) }, childLabel = children.firstOrNull { it.id == event.childId }?.firstName) }
         }
     }
-    if (showDialog) CalendarAddDialog(children = children, onDismiss = { showDialog = false }) { name, date, note, childId ->
-        onAdd(name, date, note, childId); showDialog = false
+    if (showDialog) CalendarAddDialog(children = children, onDismiss = { showDialog = false }) { name, date, note, childId, recurrence ->
+        onAdd(name, date, note, childId, recurrence); showDialog = false
     }
 }
 
@@ -1028,7 +1034,7 @@ private fun EventCard(event: CalendarEntry, onDelete: () -> Unit, childLabel: St
             Spacer(Modifier.width(12.dp))
             Column {
                 Text(event.title, color = Navy, fontWeight = FontWeight.Bold)
-                Text(event.date, color = Turquoise, fontWeight = FontWeight.Medium, fontSize = 13.sp)
+                Text(event.date + if (event.recurrence != "none") " · ${recurrenceLabel(event.recurrence)}" else "", color = Turquoise, fontWeight = FontWeight.Medium, fontSize = 13.sp)
                 childLabel?.let { Text("Kind: $it", color = Turquoise, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
                 if (event.note.isNotBlank()) Text(event.note, color = Muted, fontSize = 12.sp)
             }
@@ -1204,6 +1210,14 @@ private fun DocumentsScreen(documents: List<DocumentItem>, children: List<ChildP
     }
 }
 
+
+private fun recurrenceLabel(value: String): String = when (value) { "weekly" -> "Wöchentlich"; "monthly" -> "Monatlich"; "yearly" -> "Jährlich"; else -> "Keine" }
+
+private fun nextRecurringDate(rawDate: String, recurrence: String): String? {
+    val date = DateNormalizer.parse(rawDate) ?: return null
+    val next = when (recurrence) { "weekly" -> date.plusWeeks(1); "monthly" -> date.plusMonths(1); "yearly" -> date.plusYears(1); else -> return null }
+    return next.format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.uuuu"))
+}
 
 private fun normalizeDocumentText(value: String): String =
     value.lowercase()
