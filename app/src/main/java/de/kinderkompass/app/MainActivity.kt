@@ -5,6 +5,8 @@ import android.os.Build
 import android.Manifest
 import androidx.activity.result.contract.ActivityResultContracts
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 
@@ -43,6 +45,14 @@ private val Navy = Color(0xFF142B45)
 private val Turquoise = Color(0xFF20B8AD)
 private val SoftBackground = Color(0xFFF3F7F8)
 private val Muted = Color(0xFF627384)
+
+private fun hasValidatedInternet(context: Context): Boolean {
+    val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+    val network = manager.activeNetwork ?: return false
+    val capabilities = manager.getNetworkCapabilities(network) ?: return false
+    return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+        capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+}
 
 private data class TabItem(val title: String, val icon: androidx.compose.ui.graphics.vector.ImageVector)
 internal data class TaskItem(val id: String, val title: String, val due: String, val assignedTo: String, val done: Boolean = false, val assignedToId: String? = null)
@@ -212,6 +222,7 @@ private fun KinderkompassApp() {
     var userId by remember { mutableStateOf<String?>(null) }
     var familyId by remember { mutableStateOf<String?>(null) }
     var syncReady by remember { mutableStateOf(false) }
+    var isOnline by remember { mutableStateOf(hasValidatedInternet(context)) }
     var syncError by remember { mutableStateOf<String?>(null) }
     var familyRefresh by remember { mutableIntStateOf(0) }
     var familyMembers by remember { mutableStateOf<List<ParentMember>>(emptyList()) }
@@ -235,6 +246,27 @@ private fun KinderkompassApp() {
     var syncedTasks by remember { mutableStateOf(tasks.toList()) }
     var syncedEvents by remember { mutableStateOf(events.toList()) }
     var syncedDocuments by remember { mutableStateOf(documents.toList()) }
+
+    // Netzwerkstatus regelmäßig prüfen. Bei Rückkehr einer validierten Verbindung
+    // werden fehlgeschlagene Ladevorgänge und lokale Warteschlangen automatisch angestoßen.
+    LaunchedEffect(context, accessToken, userId) {
+        var wasOnline = hasValidatedInternet(context)
+        isOnline = wasOnline
+        while (true) {
+            delay(5_000)
+            val onlineNow = hasValidatedInternet(context)
+            isOnline = onlineNow
+            if (onlineNow && !wasOnline && !accessToken.isNullOrBlank() && !userId.isNullOrBlank()) {
+                if (!syncReady || familyId.isNullOrBlank()) {
+                    familyRefresh++
+                } else if (!syncConflictPending && LocalStore.loadSyncPending(context, activeLocalScope)) {
+                    localChangesPending = true
+                    syncRetry++
+                }
+            }
+            wasOnline = onlineNow
+        }
+    }
 
     LaunchedEffect(tasks.toList(), events.toList()) {
         ReminderScheduler.schedule(context, tasks.toList(), events.toList())
@@ -443,8 +475,20 @@ private fun KinderkompassApp() {
                         Text("KINDERKOMPASS", color = Turquoise, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                         Text(tabs[selected].title, color = Navy, fontSize = 28.sp, fontWeight = FontWeight.Bold)
                         if (signedInEmail != null) {
-                            val status = syncError ?: if (localChangesPending) "Änderungen werden synchronisiert …" else if (syncReady && familyId != null) "Mit beiden Elternkonten synchronisiert" else if (!syncReady) "Familiendaten werden geladen …" else "Noch keine Familie verbunden"
-                            Text(status, color = if (syncError != null) MaterialTheme.colorScheme.error else Muted, fontSize = 12.sp)
+                            val status = when {
+                                !isOnline -> "Offline · Änderungen bleiben lokal gespeichert"
+                                syncConflictPending -> "Abgleich erforderlich · Lokale Daten geschützt"
+                                syncError != null -> "Synchronisierung pausiert · erneuter Versuch folgt"
+                                localChangesPending -> "Änderungen werden synchronisiert …"
+                                syncReady && familyId != null -> "Mit beiden Elternkonten synchronisiert"
+                                !syncReady -> "Familiendaten werden geladen …"
+                                else -> "Noch keine Familie verbunden"
+                            }
+                            Text(status, color = when {
+                                !isOnline || syncConflictPending -> Color(0xFFB26A00)
+                                syncError != null -> MaterialTheme.colorScheme.error
+                                else -> Muted
+                            }, fontSize = 12.sp)
                         }
                     }
                 }
