@@ -172,10 +172,11 @@ internal fun FamilyScreen(
                         Divider()
                         Text("Gemeinsame Kinder", color = Navy, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                         Text("Kinderprofile werden für beide Elternkonten gemeinsam gespeichert.", color = Muted, fontSize = 12.sp)
-                        if (children.isEmpty()) {
+                        val activeChildren = children.filterNot { it.archived }
+                        if (activeChildren.isEmpty()) {
                             Text("Noch keine Kinderprofile angelegt.", color = Muted)
                         } else {
-                            children.forEach { child ->
+                            activeChildren.forEach { child ->
                                 Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFF3F7F8)), modifier = Modifier.fillMaxWidth()) {
                                     Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Column(Modifier.weight(1f)) {
@@ -186,6 +187,9 @@ internal fun FamilyScreen(
                                     }
                                 }
                             }
+                        }
+                        children.filter { it.archived }.takeIf { it.isNotEmpty() }?.let { archived ->
+                            Text("Archiviert: " + archived.joinToString(", ") { it.firstName }, color = Muted, fontSize = 12.sp)
                         }
                         OutlinedTextField(
                             value = childName, onValueChange = { childName = it },
