@@ -33,6 +33,30 @@ internal object SupabaseAuth {
     suspend fun signUp(email: String, password: String): AuthResult = request("auth/v1/signup", JSONObject().put("email", email).put("password", password), email, null)
     suspend fun signIn(email: String, password: String): AuthResult = request("auth/v1/token?grant_type=password", JSONObject().put("email", email).put("password", password), email, null)
 
+    suspend fun requestPasswordReset(email: String) = withContext(Dispatchers.IO) {
+        val connection = (URL(BuildConfig.SUPABASE_URL.trimEnd('/') + "/auth/v1/recover").openConnection() as HttpURLConnection)
+        try {
+            connection.requestMethod = "POST"
+            connection.connectTimeout = 15000
+            connection.instanceFollowRedirects = false
+            connection.readTimeout = 15000
+            connection.doOutput = true
+            connection.setRequestProperty("Content-Type", "application/json")
+            connection.setRequestProperty("apikey", BuildConfig.SUPABASE_PUBLISHABLE_KEY)
+            connection.setRequestProperty("Accept", "application/json")
+            connection.outputStream.use { it.write(JSONObject().put("email", email).toString().toByteArray(Charsets.UTF_8)) }
+            val code = connection.responseCode
+            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+            val raw = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            if (code !in 200..299) {
+                val json = try { JSONObject(raw) } catch (_: Exception) { JSONObject() }
+                val error = json.optString("msg").ifBlank { json.optString("message") }
+                    .ifBlank { "Passwort-Zurücksetzung fehlgeschlagen (HTTP $code)." }
+                throw IllegalStateException(error)
+            }
+        } finally { connection.disconnect() }
+    }
+
     suspend fun refreshSession(refreshToken: String, fallbackEmail: String, fallbackUserId: String): AuthResult =
         request("auth/v1/token?grant_type=refresh_token", JSONObject().put("refresh_token", refreshToken), fallbackEmail, fallbackUserId)
 
