@@ -218,7 +218,14 @@ private fun KinderkompassApp() {
                         onAdd = { title, note -> documents.add(DocumentItem(java.util.UUID.randomUUID().toString(), title, note)) },
                         onApplyHints = { hints ->
                             hints.dates.forEach { date -> events.add(CalendarEntry(java.util.UUID.randomUUID().toString(), "Termin aus Schreiben", date, "Automatisch erkannt – bitte Angaben prüfen.")) }
-                            hints.actionLines.forEach { line -> tasks.add(TaskItem(java.util.UUID.randomUUID().toString(), line, hints.dates.firstOrNull() ?: "", "Noch nicht zugeteilt")) }
+                            hints.actionLines.forEach { line ->
+                                val label = when {
+                                    line in hints.urgentLines -> "🔴 Dringend: "
+                                    line in hints.paymentLines -> "💶 Zahlung: "
+                                    else -> ""
+                                }
+                                tasks.add(TaskItem(java.util.UUID.randomUUID().toString(), label + line, hints.dates.firstOrNull() ?: "", "Noch nicht zugeteilt"))
+                            }
                         }
                     )
                     2 -> CalendarScreen(events) { title, date, note -> events.add(CalendarEntry(java.util.UUID.randomUUID().toString(), title, date, note)) }
@@ -556,8 +563,17 @@ private fun DocumentsScreen(documents: List<DocumentItem>, onAdd: (String, Strin
                     Text(if (hints.dates.isEmpty()) "Keine eindeutigen Datumsangaben gefunden." else hints.dates.joinToString("\n"), color = Muted)
                     Text("Geldbeträge", color = Navy, fontWeight = FontWeight.Bold)
                     Text(if (hints.amounts.isEmpty()) "Keine Geldbeträge gefunden." else hints.amounts.joinToString(", "), color = Muted)
-                    Text("Mögliche Aufgaben", color = Navy, fontWeight = FontWeight.Bold)
-                    Text(if (hints.actionLines.isEmpty()) "Keine eindeutigen Aufgaben-Hinweise gefunden." else hints.actionLines.joinToString("\n"), color = Muted)
+                    if (hints.urgentLines.isNotEmpty()) {
+                        Text("🔴 Hohe Priorität / Fristen", color = Color(0xFFB3261E), fontWeight = FontWeight.Bold)
+                        Text(hints.urgentLines.joinToString("\n"), color = Muted)
+                    }
+                    if (hints.paymentLines.isNotEmpty() || hints.amounts.isNotEmpty()) {
+                        Text("💶 Zahlungen", color = Navy, fontWeight = FontWeight.Bold)
+                        Text((hints.paymentLines + hints.amounts).distinct().joinToString("\n"), color = Muted)
+                    }
+                    Text("Weitere mögliche Aufgaben", color = Navy, fontWeight = FontWeight.Bold)
+                    val otherActions = hints.actionLines.filterNot { it in hints.urgentLines || it in hints.paymentLines }
+                    Text(if (otherActions.isEmpty()) "Keine weiteren Aufgaben erkannt." else otherActions.joinToString("\n"), color = Muted)
                     Text("Bitte prüfe alle Angaben im Originaldokument. Die Erkennung kann Fehler enthalten.", color = Muted, fontSize = 12.sp)
                 }
             },
