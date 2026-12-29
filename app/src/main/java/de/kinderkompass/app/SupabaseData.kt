@@ -114,9 +114,10 @@ internal object SupabaseData {
         deletedRecords.groupBy { it.type }.forEach { (type, records) ->
             val table = when (type) { "task" -> "tasks"; "event" -> "events"; "document" -> "documents"; else -> null }
             if (table != null) records.map { it.id }.distinct().chunked(50).forEach { ids ->
-                val encodedIds = ids.joinToString(",")
-                val body = JSONObject().put("deleted_at", java.time.Instant.now().toString()).toString()
-                request("$table?id=in.($encodedIds)&family_id=eq.$familyId", token, "PATCH", body, "return=minimal")
+                ids.forEach { id ->
+                    val body = JSONObject().put("p_table", table).put("p_id", id).put("p_family_id", familyId).toString()
+                    request("rpc/soft_delete_family_record", token, "POST", body)
+                }
             }
         }
     }
