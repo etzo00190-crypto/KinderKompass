@@ -1,6 +1,9 @@
 package de.kinderkompass.app
 
 import android.os.Bundle
+import android.os.Build
+import android.Manifest
+import androidx.activity.result.contract.ActivityResultContracts
 import android.content.Context
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -88,8 +91,12 @@ private object LocalStore {
 }
 
 class MainActivity : ComponentActivity() {
+    private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
         setContent { KinderkompassApp() }
     }
 }
@@ -117,6 +124,10 @@ private fun KinderkompassApp() {
     val tasks = remember { mutableStateListOf<TaskItem>().apply { addAll(LocalStore.loadTasks(context)) } }
     val events = remember { mutableStateListOf<CalendarEntry>().apply { addAll(LocalStore.loadEvents(context)) } }
     val documents = remember { mutableStateListOf<DocumentItem>().apply { addAll(LocalStore.loadDocuments(context)) } }
+
+    LaunchedEffect(tasks.toList(), events.toList()) {
+        ReminderScheduler.schedule(context, tasks.toList(), events.toList())
+    }
 
     LaunchedEffect(tasks.toList(), events.toList(), documents.toList()) {
         LocalStore.save(context, tasks, events, documents)
