@@ -27,11 +27,14 @@ private val Navy = Color(0xFF142B45)
 private val Turquoise = Color(0xFF20B8AD)
 private val Muted = Color(0xFF627384)
 
-private data class AuthResult(val email: String, val accessToken: String?, val userId: String?, val message: String)
+internal data class AuthResult(val email: String, val accessToken: String?, val refreshToken: String?, val userId: String?, val message: String)
 
-private object SupabaseAuth {
-    suspend fun signUp(email: String, password: String): AuthResult = request("auth/v1/signup", email, password)
-    suspend fun signIn(email: String, password: String): AuthResult = request("auth/v1/token?grant_type=password", email, password)
+internal object SupabaseAuth {
+    suspend fun signUp(email: String, password: String): AuthResult = request("auth/v1/signup", JSONObject().put("email", email).put("password", password), email, null)
+    suspend fun signIn(email: String, password: String): AuthResult = request("auth/v1/token?grant_type=password", JSONObject().put("email", email).put("password", password), email, null)
+
+    suspend fun refreshSession(refreshToken: String, fallbackEmail: String, fallbackUserId: String): AuthResult =
+        request("auth/v1/token?grant_type=refresh_token", JSONObject().put("refresh_token", refreshToken), fallbackEmail, fallbackUserId)
 
     suspend fun createFamily(token: String, name: String): String = rpc(
         token, "create_family_with_invite", JSONObject().put("p_name", name)
@@ -81,20 +84,18 @@ private object SupabaseAuth {
         } finally { connection.disconnect() }
     }
 
-    private suspend fun request(path: String, email: String, password: String): AuthResult = withContext(Dispatchers.IO) {
+    private suspend fun request(path: String, body: JSONObject, fallbackEmail: String, fallbackUserId: String?): AuthResult = withContext(Dispatchers.IO) {
         val connection = (URL(BuildConfig.SUPABASE_URL.trimEnd('/') + "/" + path).openConnection() as HttpURLConnection)
         try {
             connection.requestMethod = "POST"
             connection.connectTimeout = 15000
-            // Authentifizierte Anfragen dürfen Zugangstoken nicht über Weiterleitungen weitergeben.
             connection.instanceFollowRedirects = false
             connection.readTimeout = 15000
             connection.doOutput = true
             connection.setRequestProperty("Content-Type", "application/json")
             connection.setRequestProperty("apikey", BuildConfig.SUPABASE_PUBLISHABLE_KEY)
             connection.setRequestProperty("Accept", "application/json")
-            val body = JSONObject().put("email", email).put("password", password).toString()
-            connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+            connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
             val code = connection.responseCode
             val stream = if (code in 200..299) connection.inputStream else connection.errorStream
             val raw = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
@@ -106,9 +107,18 @@ private object SupabaseAuth {
                 throw IllegalStateException(error)
             }
             val token = json.optString("access_token").takeIf { it.isNotBlank() }
-            val returnedEmail = json.optJSONObject("user")?.optString("email")?.takeIf { it.isNotBlank() } ?: email
+            val refresh = json.optString("refresh_token").takeIf { it.isNotBlank() }
+            val user = json.optJSONObject("user")
+            val returnedEmail = user?.optString("email")?.takeIf { it.isNotBlank() } ?: fallbackEmail
+            val returnedUserId = user?.optString("id")?.takeIf { it.isNotBlank() } ?: fallbackUserId
             val confirmationNeeded = token == null
-            AuthResult(returnedEmail, token, json.optJSONObject("user")?.optString("id")?.takeIf { it.isNotBlank() }, if (confirmationNeeded) "Registrierung erfolgreich. Bitte bestätige zuerst deine E-Mail-Adresse und melde dich danach an." else "Du bist angemeldet.")
+            AuthResult(
+                returnedEmail,
+                token,
+                refresh,
+                returnedUserId,
+                if (confirmationNeeded) "Registrierung erfolgreich. Bitte bestätige zuerst deine E-Mail-Adresse und melde dich danach an." else "Du bist angemeldet."
+            )
         } finally { connection.disconnect() }
     }
 }
