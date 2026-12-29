@@ -1012,10 +1012,8 @@ private fun KinderkompassApp() {
                                 refreshToken = refresh
                                 userId = id
                             } else {
-                                signedInEmail = email
-                                accessToken = null
-                                refreshToken = null
-                                userId = null
+                                // Unvollständige Auth-Antwort nicht als Anmeldung anzeigen.
+                                throw IllegalStateException("Die Anmeldung lieferte keine vollständigen Sitzungsdaten. Bitte versuche es erneut.")
                             }
                         },
                         onFamilyChanged = { familyRefresh++ },
