@@ -1132,15 +1132,7 @@ private fun DocumentsScreen(documents: List<DocumentItem>, children: List<ChildP
                 uris.forEachIndexed { index, uri ->
                     scanMessage = "Bild ${index + 1} von ${uris.size} wird gelesen …"
                     try {
-                        val extracted = withContext(Dispatchers.IO) {
-                            val image = InputImage.fromFilePath(context, uri)
-                            val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-                            try {
-                                Tasks.await(recognizer.process(image)).text.trim()
-                            } finally {
-                                recognizer.close()
-                            }
-                        }
+                        val extracted = PhotoTextExtractor.extract(context, uri)
                         if (extracted.isNotBlank()) {
                             onAdd(documentDisplayName(context, uri), extracted, selectedChildId)
                             combinedHints.add(DocumentHintParser.parse(extracted))
@@ -1154,12 +1146,14 @@ private fun DocumentsScreen(documents: List<DocumentItem>, children: List<ChildP
                     reviewHints = DocumentHints(
                         dates = combinedHints.flatMap { it.dates }.distinct(),
                         amounts = combinedHints.flatMap { it.amounts }.distinct(),
-                        actionLines = combinedHints.flatMap { it.actionLines }.distinct()
+                        actionLines = combinedHints.flatMap { it.actionLines }.distinct(),
+                        urgentLines = combinedHints.flatMap { it.urgentLines }.distinct(),
+                        paymentLines = combinedHints.flatMap { it.paymentLines }.distinct()
                     )
                 }
                 scanMessage = "$successful von ${uris.size} Bildern gelesen" +
-                    if (failed > 0) " · $failed fehlgeschlagen" else "" +
-                    if (combinedHints.isNotEmpty()) ". Hinweise bitte prüfen." else "."
+                    (if (failed > 0) " · $failed fehlgeschlagen" else "") +
+                    (if (combinedHints.isNotEmpty()) ". Hinweise bitte prüfen." else ".")
                 scanning = false
             }
         }
@@ -1190,12 +1184,14 @@ private fun DocumentsScreen(documents: List<DocumentItem>, children: List<ChildP
                     reviewHints = DocumentHints(
                         dates = combinedHints.flatMap { it.dates }.distinct(),
                         amounts = combinedHints.flatMap { it.amounts }.distinct(),
-                        actionLines = combinedHints.flatMap { it.actionLines }.distinct()
+                        actionLines = combinedHints.flatMap { it.actionLines }.distinct(),
+                        urgentLines = combinedHints.flatMap { it.urgentLines }.distinct(),
+                        paymentLines = combinedHints.flatMap { it.paymentLines }.distinct()
                     )
                 }
                 scanMessage = "$successful von ${uris.size} PDFs gelesen · $pagesRead Seiten" +
-                    if (failed > 0) " · $failed fehlgeschlagen" else "" +
-                    if (combinedHints.isNotEmpty()) ". Hinweise bitte prüfen." else "."
+                    (if (failed > 0) " · $failed fehlgeschlagen" else "") +
+                    (if (combinedHints.isNotEmpty()) ". Hinweise bitte prüfen." else ".")
                 scanning = false
             }
         }
