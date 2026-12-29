@@ -86,6 +86,7 @@ internal object SupabaseAuth {
     }
 
     suspend fun requestPasswordReset(email: String) = withContext(Dispatchers.IO) {
+        val normalizedEmail = requireEmail(email)
         val connection = (endpoint("auth/v1/recover").openConnection() as HttpURLConnection)
         try {
             connection.requestMethod = "POST"
@@ -96,7 +97,7 @@ internal object SupabaseAuth {
             connection.setRequestProperty("Content-Type", "application/json")
             connection.setRequestProperty("apikey", BuildConfig.SUPABASE_PUBLISHABLE_KEY)
             connection.setRequestProperty("Accept", "application/json")
-            connection.outputStream.use { it.write(JSONObject().put("email", email).toString().toByteArray(Charsets.UTF_8)) }
+            connection.outputStream.use { it.write(JSONObject().put("email", normalizedEmail).toString().toByteArray(Charsets.UTF_8)) }
             val code = connection.responseCode
             val stream = if (code in 200..299) connection.inputStream else connection.errorStream
             val raw = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
