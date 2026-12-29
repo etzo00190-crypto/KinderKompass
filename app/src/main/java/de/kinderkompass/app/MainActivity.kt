@@ -271,6 +271,7 @@ private object LocalStore {
             editor.putString(backupKey(key), encryptValue(safeBackup, key))
         }
         editor.putString(key, encryptValue(value, key))
+        editor.remove(damagedKey(key))
     }
 
     private fun readValue(context: Context, key: String): String? {
@@ -287,7 +288,9 @@ private object LocalStore {
             }
             // Beschädigten Originalwert für eine spätere Diagnose erhalten und
             // ausschließlich nach erfolgreicher Prüfung den letzten Stand wiederherstellen.
-            if (!prefs.edit().putString(damagedKey(key), current).putString(key, backup).commit()) {
+            // Beschädigte Altwerte nicht als Diagnosekopie behalten: Sie könnten
+            // bereits gelöschte Familieninformationen enthalten.
+            if (!prefs.edit().remove(damagedKey(key)).putString(key, backup).commit()) {
                 throw IllegalStateException("Der geprüfte Sicherungsstand konnte nicht wiederhergestellt werden.", currentError)
             }
             return recovered
@@ -395,9 +398,9 @@ private object LocalStore {
                         val item = backupArray.optJSONObject(index) ?: return@mapNotNull null
                         mapper(item)
                     }
-                    val damaged = prefs.getString(key, null)
                     val editor = prefs.edit()
-                    if (damaged != null) editor.putString(damagedKey(key), damaged)
+                    // Keine Diagnosekopie des beschädigten Werts behalten.
+                    editor.remove(damagedKey(key))
                     editor.putString(key, backup)
                     if (!editor.commit()) throw IllegalStateException("Der geprüfte Sicherungsstand konnte nicht wiederhergestellt werden.")
                     return recovered
