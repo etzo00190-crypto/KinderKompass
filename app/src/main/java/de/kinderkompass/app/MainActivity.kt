@@ -1172,6 +1172,7 @@ private fun KinderkompassApp() {
                                     "Datenexport" -> DataExportScreen(tasks, events, documents, children, localChangesPending || syncConflictPending)
                                     "Abo" -> SubscriptionOverviewScreen(
                                         familyId = familyId,
+                                        accessToken = accessToken,
                                         parentCount = familyMembers.size
                                     )
                                 }
@@ -1655,8 +1656,27 @@ private fun DataExportScreen(
 @Composable
 private fun SubscriptionOverviewScreen(
     familyId: String?,
+    accessToken: String?,
     parentCount: Int
 ) {
+    var currentSubscription by remember(familyId) { mutableStateOf<FamilySubscription?>(null) }
+    var subscriptionLoaded by remember(familyId) { mutableStateOf(false) }
+    LaunchedEffect(familyId, accessToken) {
+        currentSubscription = null
+        subscriptionLoaded = false
+        if (!accessToken.isNullOrBlank() && !familyId.isNullOrBlank()) {
+            try {
+                currentSubscription = SupabaseData.loadFamilySubscription(accessToken, familyId)
+                subscriptionLoaded = true
+            } catch (_: Exception) { subscriptionLoaded = false }
+        }
+    }
+    val displayedPlan = when (currentSubscription?.planKey) {
+        "standard" -> "Standard"
+        "pro" -> "Pro"
+        "premium" -> "Premium"
+        else -> "Basis"
+    }
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(20.dp),
@@ -1670,7 +1690,7 @@ private fun SubscriptionOverviewScreen(
                         Spacer(Modifier.width(10.dp))
                         Text("Euer KinderKomPass-Abo", color = Navy, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                     }
-                    Text(if (familyId == null) "Melde dich an und verbinde eine Familie, damit beide Eltern denselben Tarif nutzen können." else "Aktueller Tarif: Basis", color = Navy, fontWeight = FontWeight.SemiBold)
+                    Text(if (familyId == null) "Melde dich an und verbinde eine Familie, damit beide Eltern denselben Tarif nutzen können." else if (!subscriptionLoaded) "Aktueller Tarif: wird geladen …" else "Aktueller Tarif: $displayedPlan", color = Navy, fontWeight = FontWeight.SemiBold)
                     Text(if (familyId == null) "Ein Abo wird immer einer Familie zugeordnet – nicht einzelnen Kindern." else "Ein gemeinsamer Tarif für \${if (parentCount > 0) parentCount else 2} Elternkonten. Ein zweites Elternkonto zahlt nicht extra.", color = Muted, fontSize = 13.sp)
                 }
             }
