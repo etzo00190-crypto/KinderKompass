@@ -3,6 +3,8 @@ package de.kinderkompass.app
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
+import android.content.Intent
+import android.app.PendingIntent
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.work.CoroutineWorker
@@ -89,8 +91,17 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
         val body = "Eine Erinnerung steht an. Öffne die App für weitere Informationen."
         val id = inputData.getInt("id", title.hashCode())
         val manager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val openAppIntent = PendingIntent.getActivity(
+            applicationContext,
+            id,
+            Intent(applicationContext, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
         val notification = NotificationCompat.Builder(applicationContext, "kinderkompass_reminders")
             .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentIntent(openAppIntent)
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
