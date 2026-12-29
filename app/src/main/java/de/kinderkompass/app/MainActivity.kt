@@ -156,9 +156,13 @@ private object LocalStore {
     private val migrationLock = Any()
 
     // AES-256-GCM mit einem nicht exportierbaren Schlüssel im Android Keystore.
-    private fun encryptionKey(): SecretKey {
+    private fun existingEncryptionKey(): SecretKey? {
         val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        (keyStore.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }
+        return keyStore.getKey(KEY_ALIAS, null) as? SecretKey
+    }
+
+    private fun encryptionKeyForWriting(): SecretKey {
+        existingEncryptionKey()?.let { return it }
         val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
         generator.init(
             KeyGenParameterSpec.Builder(
@@ -176,7 +180,7 @@ private object LocalStore {
 
     private fun encryptValue(value: String): String {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.ENCRYPT_MODE, encryptionKey())
+        cipher.init(Cipher.ENCRYPT_MODE, encryptionKeyForWriting())
         val encrypted = cipher.doFinal(value.toByteArray(Charsets.UTF_8))
         val combined = cipher.iv + encrypted
         return ENCRYPTED_PREFIX + Base64.encodeToString(combined, Base64.NO_WRAP)
@@ -190,8 +194,10 @@ private object LocalStore {
         if (combined.size <= 12) throw IllegalStateException("Verschlüsselte lokale Daten sind beschädigt.")
         val iv = combined.copyOfRange(0, 12)
         val encrypted = combined.copyOfRange(12, combined.size)
+        val key = existingEncryptionKey()
+            ?: throw IllegalStateException("Der lokale Sicherheitsschlüssel fehlt. Die verschlüsselten Daten bleiben unverändert erhalten.")
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.DECRYPT_MODE, encryptionKey(), GCMParameterSpec(128, iv))
+        cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, iv))
         return String(cipher.doFinal(encrypted), Charsets.UTF_8)
     }
 
@@ -261,15 +267,16 @@ private object LocalStore {
 
     fun save(context: Context, tasks: List<TaskItem>, events: List<CalendarEntry>, documents: List<DocumentItem>, deleted: List<DeletedRecord>, scope: String = "guest", children: List<ChildProfile> = emptyList()) {
         val prefs = prefs(context)
-        prefs.edit()
+        val saved = prefs.edit()
             .putString(scopedKey(scope, TASKS), encryptValue(JSONArray().apply { tasks.forEach { put(JSONObject().put("id", it.id).put("title", it.title).put("due", it.due).put("assignedTo", it.assignedTo).put("done", it.done).put("assignedToId", it.assignedToId).put("childId", it.childId).put("recurrence", it.recurrence)) } }.toString()))
             .putString(scopedKey(scope, EVENTS), encryptValue(JSONArray().apply { events.forEach { put(JSONObject().put("id", it.id).put("title", it.title).put("date", it.date).put("note", it.note).put("childId", it.childId).put("recurrence", it.recurrence)) } }.toString()))
             .putString(scopedKey(scope, DOCUMENTS), encryptValue(JSONArray().apply { documents.forEach { put(JSONObject().put("id", it.id).put("title", it.title).put("note", it.note).put("previousNote", it.previousNote).put("changeSummary", it.changeSummary).put("childId", it.childId)) } }.toString()))
             .putString(scopedKey(scope, DELETED), encryptValue(JSONArray().apply { deleted.forEach { put(JSONObject().put("type", it.type).put("id", it.id)) } }.toString()))
             .putString(scopedKey(scope, CHILDREN), encryptValue(JSONArray().apply { children.forEach { put(JSONObject().put("id", it.id).put("firstName", it.firstName).put("schoolOrDaycare", it.schoolOrDaycare).put("archived", it.archived)) } }.toString()))
             .putString(scopedKey(scope, SYNC_PENDING), encryptValue(scope.startsWith("family:").toString()))
-            // commit() bestätigt das verschlüsselte Schreiben auf dem Gerät, bevor der Sync weiterläuft.
+            // Erst nach bestätigtem Commit darf die Synchronisierung fortgesetzt werden.
             .commit()
+        if (!saved) throw IllegalStateException("Lokale Daten konnten nicht gespeichert werden. Die Synchronisierung wurde angehalten.")
     }
 
     private fun scopedKey(scope: String, key: String): String = if (scope == "guest") key else "${scope}__$key"
@@ -282,8 +289,11 @@ private object LocalStore {
                 val item = array.optJSONObject(index) ?: return@mapNotNull null
                 mapper(item)
             }
-        } catch (_: Exception) {
-            emptyList()
+        } catch (error: Exception) {
+            throw IllegalStateException(
+                "Lokale Daten konnten nicht gelesen werden. Sie wurden zum Schutz vor Datenverlust nicht zurückgesetzt.",
+                error
+            )
         }
     }
 }
