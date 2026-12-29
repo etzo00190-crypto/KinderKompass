@@ -79,10 +79,10 @@ internal object SupabaseData {
         documents: List<DocumentItem>,
         deletedRecords: List<DeletedRecord>
     ) = syncMutex.withLock {
-        val deletedIds = deletedRecords.map { it.id }.toSet()
+        // Löschungen immer nach Datentyp und ID unterscheiden.\n        // So kann eine theoretisch gleiche UUID in verschiedenen Tabellen nichts blockieren.\n        val deletedKeys = deletedRecords.map { "${it.type}:${it.id}" }.toSet()
         if (tasks.isNotEmpty()) {
             val rows = JSONArray()
-            tasks.filterNot { it.id in deletedIds }.forEach { item ->
+            tasks.filterNot { "task:${it.id}" in deletedKeys }.forEach { item ->
                 val row = JSONObject()
                     .put("id", item.id).put("family_id", familyId)
                     .put("title", item.title).put("is_done", item.done).put("created_by", userId)
@@ -95,7 +95,7 @@ internal object SupabaseData {
         }
         if (events.isNotEmpty()) {
             val rows = JSONArray()
-            events.filterNot { it.id in deletedIds }.forEach { item ->
+            events.filterNot { "event:${it.id}" in deletedKeys }.forEach { item ->
                 val row = JSONObject().put("id", item.id).put("family_id", familyId)
                     .put("title", item.title).put("note", item.note).put("created_by", userId)
                 DateNormalizer.toIsoDate(item.date)?.let { row.put("event_date", it) }
@@ -105,7 +105,7 @@ internal object SupabaseData {
         }
         if (documents.isNotEmpty()) {
             val rows = JSONArray()
-            documents.filterNot { it.id in deletedIds }.forEach { item ->
+            documents.filterNot { "document:${it.id}" in deletedKeys }.forEach { item ->
                 rows.put(JSONObject().put("id", item.id).put("family_id", familyId)
                     .put("title", item.title).put("extracted_text", encodeDocument(item)).put("created_by", userId))
             }
