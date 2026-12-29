@@ -545,17 +545,19 @@ private fun KinderkompassApp() {
     val deletedRecords = remember { mutableStateListOf<DeletedRecord>().apply { addAll(LocalStore.loadDeleted(context, "guest")) } }
     val children = remember { mutableStateListOf<ChildProfile>().apply { addAll(LocalStore.loadChildren(context, "guest")) } }
 
-    // Gespeicherte Sitzung ausschließlich aus dem verschlüsselten lokalen Speicher laden
-    // und den Refresh-Token sofort rotieren, bevor Cloud-Daten geladen werden.
+    // Gespeicherte Sitzung laden. Netzwerkfehler dürfen niemals zur Löschung
+    // des lokal gespeicherten Refresh-Tokens führen: bei Fehlern wird später erneut versucht.
     LaunchedEffect(context) {
-        try {
-            val saved = LocalStore.loadSession(context)
-            if (saved != null) {
+        while (true) {
+            try {
+                val saved = LocalStore.loadSession(context)
+                if (saved == null) break
                 val email = saved.optString("email")
                 val oldRefresh = saved.optString("refreshToken")
                 val id = saved.optString("userId")
                 if (email.isBlank() || oldRefresh.isBlank() || id.isBlank()) {
-                    throw IllegalStateException("Die gespeicherte Sitzung ist unvollständig.")
+                    // Unvollständige Daten nicht automatisch löschen; Anmeldung bleibt gesperrt.
+                    break
                 }
                 val renewed = SupabaseAuth.refreshSession(oldRefresh, email, id)
                 val newAccess = renewed.accessToken ?: throw IllegalStateException("Die Sitzung konnte nicht erneuert werden.")
@@ -566,15 +568,18 @@ private fun KinderkompassApp() {
                 accessToken = newAccess
                 refreshToken = newRefresh
                 userId = renewedId
+                break
+            } catch (_: Exception) {
+                // Verbindung/Server vorübergehend nicht erreichbar: Sitzung sicher behalten.
+                delay(30_000L)
             }
-        } catch (_: Exception) {
-            runCatching { LocalStore.clearSession(context) }
         }
     }
 
-    // Supabase-Sitzungen werden vor Ablauf des Access-Tokens automatisch erneuert.
+    // Supabase-Sitzungen regelmäßig erneuern. Bei Fehlern bleiben Anmeldung und
+    // verschlüsselte Sitzung erhalten; der Vorgang wird nach kurzer Pause wiederholt.
     LaunchedEffect(refreshToken) {
-        val currentRefresh = refreshToken ?: return@LaunchedEffect
+        var currentRefresh = refreshToken ?: return@LaunchedEffect
         while (true) {
             delay(45 * 60 * 1000L)
             try {
@@ -585,21 +590,32 @@ private fun KinderkompassApp() {
                 val newRefresh = renewed.refreshToken ?: throw IllegalStateException("Der neue Sitzungsschlüssel fehlt.")
                 val renewedId = renewed.userId ?: id
                 LocalStore.saveSession(context, renewed.email, newAccess, newRefresh, renewedId)
+                currentRefresh = newRefresh
                 signedInEmail = renewed.email
                 accessToken = newAccess
                 refreshToken = newRefresh
                 userId = renewedId
                 return@LaunchedEffect
             } catch (_: Exception) {
-                runCatching { LocalStore.clearSession(context) }
-                signedInEmail = null
-                accessToken = null
-                refreshToken = null
-                userId = null
-                familyId = null
-                syncReady = false
-                activeLocalScope = "guest"
-                return@LaunchedEffect
+                // Keinen möglicherweise noch gültigen Refresh-Token verwerfen.
+                delay(30_000L)
+                try {
+                    val email = signedInEmail ?: return@LaunchedEffect
+                    val id = userId ?: return@LaunchedEffect
+                    val renewed = SupabaseAuth.refreshSession(currentRefresh, email, id)
+                    val newAccess = renewed.accessToken ?: throw IllegalStateException("Die Sitzung konnte nicht erneuert werden.")
+                    val newRefresh = renewed.refreshToken ?: throw IllegalStateException("Der neue Sitzungsschlüssel fehlt.")
+                    val renewedId = renewed.userId ?: id
+                    LocalStore.saveSession(context, renewed.email, newAccess, newRefresh, renewedId)
+                    currentRefresh = newRefresh
+                    signedInEmail = renewed.email
+                    accessToken = newAccess
+                    refreshToken = newRefresh
+                    userId = renewedId
+                    return@LaunchedEffect
+                } catch (_: Exception) {
+                    // Der nächste reguläre Durchlauf versucht es erneut.
+                }
             }
         }
     }
