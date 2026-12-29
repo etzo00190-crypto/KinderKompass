@@ -360,6 +360,31 @@ private object LocalStore {
                 mapper(item)
             }
         } catch (error: Exception) {
+            // Auch formal gültiger Ciphertext kann einen beschädigten JSON-Inhalt enthalten.
+            // In diesem Fall den letzten Sicherungsstand unabhängig prüfen und wiederherstellen.
+            val prefs = prefs(context)
+            val backup = prefs.getString(backupKey(key), null)
+            if (backup != null) {
+                try {
+                    val backupRaw = decryptValue(backup, key)
+                    val backupArray = JSONArray(backupRaw)
+                    val recovered = (0 until backupArray.length()).mapNotNull { index ->
+                        val item = backupArray.optJSONObject(index) ?: return@mapNotNull null
+                        mapper(item)
+                    }
+                    val damaged = prefs.getString(key, null)
+                    val editor = prefs.edit()
+                    if (damaged != null) editor.putString(damagedKey(key), damaged)
+                    editor.putString(key, backup)
+                    if (!editor.commit()) throw IllegalStateException("Der geprüfte Sicherungsstand konnte nicht wiederhergestellt werden.")
+                    return recovered
+                } catch (recoveryError: Exception) {
+                    throw IllegalStateException(
+                        "Lokale Daten konnten nicht gelesen werden. Der Sicherungsstand war ebenfalls nicht vollständig lesbar; die gespeicherten Daten wurden nicht gelöscht.",
+                        error
+                    )
+                }
+            }
             throw IllegalStateException(
                 "Lokale Daten konnten nicht gelesen werden. Sie wurden zum Schutz vor Datenverlust nicht zurückgesetzt.",
                 error
