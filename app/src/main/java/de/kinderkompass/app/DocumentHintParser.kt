@@ -36,6 +36,10 @@ internal object DocumentHintParser {
         "kontoinhaber", "iban", "verwendungszweck"
     )
 
+    fun datesInLine(line: String): List<String> = datePatterns
+        .flatMap { pattern -> pattern.findAll(line).map { it.value.trim().replace(Regex("(?i)^am\\s+"), "") }.toList() }
+        .distinct()
+
     fun parse(text: String): DocumentHints {
         val normalized = text
             .replace('\u00A0', ' ')
