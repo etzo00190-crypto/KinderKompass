@@ -19,7 +19,10 @@ internal data class FamilySnapshot(
     val deletedRecords: List<DeletedRecord>
 )
 
+internal class FamilyRecordConflict(message: String) : IllegalStateException(message)
+
 internal object SupabaseData {
+    private val revisions = mutableMapOf<String, Int>()
     // Verhindert überlappende Cloud-Lese- und Schreibvorgänge.
     private val syncMutex = Mutex()
 
@@ -48,6 +51,12 @@ internal object SupabaseData {
             for (i in 0 until deletedRows.length()) deletedRows.optJSONObject(i)?.optString("id")?.takeIf { it.isNotBlank() }?.let { deletedRecords.add(DeletedRecord(type, it)) }
         }
 
+        synchronized(revisions) {
+            revisions.keys.removeAll { it.startsWith("$familyId:") }
+            for (i in 0 until taskRows.length()) taskRows.optJSONObject(i)?.let { revisions["$familyId:task:${it.optString("id")}"] = it.optInt("revision", 1) }
+            for (i in 0 until eventRows.length()) eventRows.optJSONObject(i)?.let { revisions["$familyId:event:${it.optString("id")}"] = it.optInt("revision", 1) }
+            for (i in 0 until documentRows.length()) documentRows.optJSONObject(i)?.let { revisions["$familyId:document:${it.optString("id")}"] = it.optInt("revision", 1) }
+        }
         val tasks = (0 until taskRows.length()).mapNotNull { i ->
             taskRows.optJSONObject(i)?.let { row ->
                 run {
@@ -79,39 +88,36 @@ internal object SupabaseData {
         documents: List<DocumentItem>,
         deletedRecords: List<DeletedRecord>
     ) = syncMutex.withLock {
-        // Löschungen immer nach Datentyp und ID unterscheiden.
-        // So kann eine theoretisch gleiche UUID in verschiedenen Tabellen nichts blockieren.
+        // Jede Änderung wird mit der zuletzt geladenen Revision gespeichert.
+        // Neue Datensätze verwenden Revision 0; vorhandene Datensätze müssen exakt passen.
         val deletedKeys = deletedRecords.map { "${it.type}:${it.id}" }.toSet()
-        if (tasks.isNotEmpty()) {
-            val rows = JSONArray()
-            tasks.filterNot { "task:${it.id}" in deletedKeys }.forEach { item ->
-                val row = JSONObject()
-                    .put("id", item.id).put("family_id", familyId)
-                    .put("title", item.title).put("is_done", item.done).put("created_by", userId)
-                if (item.assignedToId.isNullOrBlank()) row.put("assigned_to", JSONObject.NULL)
-                else row.put("assigned_to", item.assignedToId)
-                DateNormalizer.toIsoDate(item.due)?.let { row.put("due_date", it) }
-                rows.put(row)
+        suspend fun save(table: String, type: String, id: String, record: JSONObject) {
+            val key = "$familyId:$type:$id"
+            val expected = synchronized(revisions) { revisions[key] ?: 0 }
+            val body = JSONObject().put("p_table", table).put("p_id", id)
+                .put("p_family_id", familyId).put("p_expected_revision", expected)
+                .put("p_record", record).toString()
+            val result = JSONObject(request("rpc/save_family_record", token, "POST", body))
+            if (result.optString("status") == "conflict") {
+                val latest = result.optInt("revision", -1)
+                throw FamilyRecordConflict("Konflikt erkannt: Ein anderer Elternteil hat diesen Eintrag inzwischen geändert. Bitte lade die Familiendaten neu. (Aktuelle Version: $latest)")
             }
-            request("tasks?on_conflict=id", token, "POST", rows.toString(), "resolution=merge-duplicates,return=minimal")
+            synchronized(revisions) { revisions[key] = result.optInt("revision", expected + 1) }
         }
-        if (events.isNotEmpty()) {
-            val rows = JSONArray()
-            events.filterNot { "event:${it.id}" in deletedKeys }.forEach { item ->
-                val row = JSONObject().put("id", item.id).put("family_id", familyId)
-                    .put("title", item.title).put("note", item.note).put("created_by", userId)
-                DateNormalizer.toIsoDate(item.date)?.let { row.put("event_date", it) }
-                rows.put(row)
-            }
-            request("events?on_conflict=id", token, "POST", rows.toString(), "resolution=merge-duplicates,return=minimal")
+        tasks.filterNot { "task:${it.id}" in deletedKeys }.forEach { item ->
+            val row = JSONObject().put("title", item.title).put("is_done", item.done)
+            if (item.assignedToId.isNullOrBlank()) row.put("assigned_to", JSONObject.NULL) else row.put("assigned_to", item.assignedToId)
+            DateNormalizer.toIsoDate(item.due)?.let { row.put("due_date", it) }
+            save("tasks", "task", item.id, row)
         }
-        if (documents.isNotEmpty()) {
-            val rows = JSONArray()
-            documents.filterNot { "document:${it.id}" in deletedKeys }.forEach { item ->
-                rows.put(JSONObject().put("id", item.id).put("family_id", familyId)
-                    .put("title", item.title).put("extracted_text", encodeDocument(item)).put("created_by", userId))
-            }
-            request("documents?on_conflict=id", token, "POST", rows.toString(), "resolution=merge-duplicates,return=minimal")
+        events.filterNot { "event:${it.id}" in deletedKeys }.forEach { item ->
+            val row = JSONObject().put("title", item.title).put("note", item.note)
+            DateNormalizer.toIsoDate(item.date)?.let { row.put("event_date", it) }
+            save("events", "event", item.id, row)
+        }
+        documents.filterNot { "document:${it.id}" in deletedKeys }.forEach { item ->
+            val row = JSONObject().put("title", item.title).put("extracted_text", encodeDocument(item))
+            save("documents", "document", item.id, row)
         }
         deletedRecords.groupBy { it.type }.forEach { (type, records) ->
             val table = when (type) { "task" -> "tasks"; "event" -> "events"; "document" -> "documents"; else -> null }
