@@ -498,7 +498,7 @@ private fun DocumentsScreen(documents: List<DocumentItem>, onAdd: (String, Strin
                             }
                         }
                         if (extracted.isNotBlank()) {
-                            onAdd("Erkanntes Schreiben ${index + 1}", extracted)
+                            onAdd(documentDisplayName(context, uri), extracted)
                             combinedHints.add(DocumentHintParser.parse(extracted))
                             successful++
                         } else failed++
@@ -533,7 +533,7 @@ private fun DocumentsScreen(documents: List<DocumentItem>, onAdd: (String, Strin
                     scanMessage = "PDF ${index + 1} von ${uris.size} wird gelesen …"
                     try {
                         val result = PdfTextExtractor.extract(context, uri)
-                        val title = pdfDisplayName(context, uri)
+                        val title = documentDisplayName(context, uri)
                         onAdd(title, result.text)
                         combinedHints.add(DocumentHintParser.parse(result.text))
                         pagesRead += result.processedPages
@@ -639,7 +639,7 @@ private fun normalizeDocumentText(value: String): String =
         .replace(Regex("[^\\p{L}\\p{N}€,.]"), "")
         .trim()
 
-private fun pdfDisplayName(context: Context, uri: android.net.Uri): String {
+private fun documentDisplayName(context: Context, uri: android.net.Uri): String {
     return try {
         context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
             val column = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
