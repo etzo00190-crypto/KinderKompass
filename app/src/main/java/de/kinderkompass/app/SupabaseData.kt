@@ -178,6 +178,8 @@ internal object SupabaseData {
         try {
             connection.requestMethod = method
             connection.connectTimeout = 15000
+            // Authentifizierte Anfragen dürfen Zugangstoken nicht über Weiterleitungen weitergeben.
+            connection.instanceFollowRedirects = false
             connection.readTimeout = 15000
             connection.setRequestProperty("apikey", BuildConfig.SUPABASE_PUBLISHABLE_KEY)
             connection.setRequestProperty("Authorization", "Bearer $token")
