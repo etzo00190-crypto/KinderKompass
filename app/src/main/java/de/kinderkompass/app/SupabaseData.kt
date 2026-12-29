@@ -154,8 +154,19 @@ internal object SupabaseData {
 
     suspend fun addChild(token: String, familyId: String, firstName: String, schoolOrDaycare: String) {
         requireUuid(familyId, "Familie")
-        val body = JSONObject().put("p_first_name", firstName.trim())
-            .put("p_school_or_daycare", schoolOrDaycare.trim()).toString()
+        val normalizedName = firstName.trim()
+        val normalizedSchool = schoolOrDaycare.trim()
+        require(normalizedName.isNotEmpty() && normalizedName.length <= 80) {
+            "Der Vorname muss zwischen 1 und 80 Zeichen enthalten."
+        }
+        require(normalizedSchool.length <= 120) {
+            "Kita oder Schule darf höchstens 120 Zeichen enthalten."
+        }
+        require(normalizedName.none { it.isISOControl() } && normalizedSchool.none { it.isISOControl() }) {
+            "Die Eingabe enthält ungültige Steuerzeichen."
+        }
+        val body = JSONObject().put("p_first_name", normalizedName)
+            .put("p_school_or_daycare", normalizedSchool).toString()
         request("rpc/create_family_child", token, "POST", body)
     }
 
