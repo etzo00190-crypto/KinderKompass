@@ -1316,6 +1316,13 @@ private fun ChildOverviewScreen(children: List<ChildProfile>, tasks: List<TaskIt
 
 @Composable
 private fun HomeScreen(tasks: List<TaskItem>, events: List<CalendarEntry>, documents: List<DocumentItem>) {
+    val today = java.time.LocalDate.now()
+    val upcomingEvents = events.mapNotNull { event ->
+        DateNormalizer.parse(event.date)?.takeIf { !it.isBefore(today) }?.let { it to event }
+    }.sortedBy { it.first }.map { it.second }
+    val priorityTasks = tasks.filter { !it.done }.sortedWith(
+        compareBy<TaskItem> { DateNormalizer.parse(it.due) ?: java.time.LocalDate.MAX }
+    )
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
             Card(colors = CardDefaults.cardColors(containerColor = Navy), modifier = Modifier.fillMaxWidth()) {
@@ -1337,13 +1344,13 @@ private fun HomeScreen(tasks: List<TaskItem>, events: List<CalendarEntry>, docum
             }
         }
         item { Text("Dein Überblick", color = Navy, fontSize = 19.sp, fontWeight = FontWeight.Bold) }
-        item { SummaryCard("Nächste Termine", events.size.toString(), "eingetragene Termine", Icons.Default.CalendarMonth) }
-        item { SummaryCard("Offene Aufgaben", tasks.count { !it.done }.toString(), "noch zu erledigen", Icons.Default.CheckCircle) }
+        item { SummaryCard("Nächste Termine", upcomingEvents.size.toString(), "heute und in der Zukunft", Icons.Default.CalendarMonth) }
+        item { SummaryCard("Offene Aufgaben", priorityTasks.size.toString(), "noch zu erledigen", Icons.Default.CheckCircle) }
         item { SummaryCard("Dokumente", documents.size.toString(), "gespeicherte Notizen und Hinweise", Icons.Default.Folder) }
-        if (events.isNotEmpty()) item { Text("Zuletzt eingetragene Termine", color = Navy, fontWeight = FontWeight.Bold) }
-        items(events.takeLast(3).reversed()) { EventCard(it, onDelete = {}) }
-        if (tasks.any { !it.done }) item { Text("Offene Aufgaben", color = Navy, fontWeight = FontWeight.Bold) }
-        items(tasks.filter { !it.done }.take(3)) { TaskCard(it, onToggle = {}, onDelete = {}) }
+        if (upcomingEvents.isNotEmpty()) item { Text("Als Nächstes", color = Navy, fontWeight = FontWeight.Bold) }
+        items(upcomingEvents.take(3)) { EventCard(it, onDelete = {}) }
+        if (priorityTasks.isNotEmpty()) item { Text("Offene Aufgaben – zuerst die dringendsten", color = Navy, fontWeight = FontWeight.Bold) }
+        items(priorityTasks.take(3)) { TaskCard(it, onToggle = {}, onDelete = {}) }
     }
 }
 
