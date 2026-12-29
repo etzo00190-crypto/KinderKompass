@@ -156,7 +156,9 @@ private object LocalStore {
     private const val AUTH_SESSION = "auth_session"
     private const val KEY_ALIAS = "KinderKomPassLocalDataKeyV1"
     private const val MIGRATED = "__encrypted_v1"
-    private const val ENCRYPTED_PREFIX = "enc:v1:"
+    private const val ENCRYPTION_VERSION = "__encryption_version"
+    private const val ENCRYPTED_PREFIX_V1 = "enc:v1:"
+    private const val ENCRYPTED_PREFIX = "enc:v2:"
     private val migrationLock = Any()
 
     // AES-256-GCM mit einem nicht exportierbaren Schlüssel im Android Keystore.
@@ -182,27 +184,35 @@ private object LocalStore {
         return generator.generateKey()
     }
 
-    private fun encryptValue(value: String): String {
+    // Jeder Datensatz ist zusätzlich an seinen Prefs-Schlüssel gebunden (AEAD-AAD).
+    private fun encryptValue(value: String, storageKey: String): String {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, encryptionKeyForWriting())
+        cipher.updateAAD(storageKey.toByteArray(Charsets.UTF_8))
         val encrypted = cipher.doFinal(value.toByteArray(Charsets.UTF_8))
-        val combined = cipher.iv + encrypted
-        return ENCRYPTED_PREFIX + Base64.encodeToString(combined, Base64.NO_WRAP)
+        return ENCRYPTED_PREFIX + Base64.encodeToString(cipher.iv + encrypted, Base64.NO_WRAP)
     }
 
-    private fun decryptValue(value: String): String {
-        if (!value.startsWith(ENCRYPTED_PREFIX)) {
-            throw IllegalStateException("Lokale Daten sind noch nicht verschlüsselt.")
-        }
-        val combined = Base64.decode(value.removePrefix(ENCRYPTED_PREFIX), Base64.NO_WRAP)
+    private fun decryptLegacyValue(value: String): String {
+        val combined = Base64.decode(value.removePrefix(ENCRYPTED_PREFIX_V1), Base64.NO_WRAP)
         if (combined.size <= 12) throw IllegalStateException("Verschlüsselte lokale Daten sind beschädigt.")
-        val iv = combined.copyOfRange(0, 12)
-        val encrypted = combined.copyOfRange(12, combined.size)
         val key = existingEncryptionKey()
             ?: throw IllegalStateException("Der lokale Sicherheitsschlüssel fehlt. Die verschlüsselten Daten bleiben unverändert erhalten.")
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, iv))
-        return String(cipher.doFinal(encrypted), Charsets.UTF_8)
+        cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, combined.copyOfRange(0, 12)))
+        return String(cipher.doFinal(combined.copyOfRange(12, combined.size)), Charsets.UTF_8)
+    }
+
+    private fun decryptValue(value: String, storageKey: String): String {
+        if (!value.startsWith(ENCRYPTED_PREFIX)) throw IllegalStateException("Lokale Daten sind nicht im aktuellen Sicherheitsformat verschlüsselt.")
+        val combined = Base64.decode(value.removePrefix(ENCRYPTED_PREFIX), Base64.NO_WRAP)
+        if (combined.size <= 12) throw IllegalStateException("Verschlüsselte lokale Daten sind beschädigt.")
+        val key = existingEncryptionKey()
+            ?: throw IllegalStateException("Der lokale Sicherheitsschlüssel fehlt. Die verschlüsselten Daten bleiben unverändert erhalten.")
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, combined.copyOfRange(0, 12)))
+        cipher.updateAAD(storageKey.toByteArray(Charsets.UTF_8))
+        return String(cipher.doFinal(combined.copyOfRange(12, combined.size)), Charsets.UTF_8)
     }
 
     // Bestehende Klartextdaten werden beim ersten Zugriff verschlüsselt übernommen.
@@ -210,31 +220,34 @@ private object LocalStore {
     private fun prefs(context: Context): SharedPreferences {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         synchronized(migrationLock) {
-            if (!prefs.getBoolean(MIGRATED, false)) {
+            if (prefs.getInt(ENCRYPTION_VERSION, 1) < 2) {
                 val editor = prefs.edit()
                 prefs.all.forEach { (key, value) ->
-                    if (key == MIGRATED) return@forEach
+                    if (key == MIGRATED || key == ENCRYPTION_VERSION) return@forEach
                     val plain = when (value) {
-                        is String -> if (value.startsWith(ENCRYPTED_PREFIX)) null else value
+                        is String -> when {
+                            value.startsWith(ENCRYPTED_PREFIX) -> null
+                            value.startsWith(ENCRYPTED_PREFIX_V1) -> decryptLegacyValue(value)
+                            else -> value
+                        }
                         is Boolean -> value.toString()
                         else -> null
                     }
-                    if (plain != null) editor.putString(key, encryptValue(plain))
+                    if (plain != null) editor.putString(key, encryptValue(plain, key))
                 }
                 editor.putBoolean(MIGRATED, true)
-                if (!editor.commit()) {
-                    throw IllegalStateException("Lokale Daten konnten nicht sicher gespeichert werden.")
-                }
+                editor.putInt(ENCRYPTION_VERSION, 2)
+                if (!editor.commit()) throw IllegalStateException("Lokale Daten konnten nicht sicher gespeichert werden.")
             }
         }
         return prefs
     }
 
     private fun readValue(context: Context, key: String): String? =
-        prefs(context).getString(key, null)?.let(::decryptValue)
+        prefs(context).getString(key, null)?.let { decryptValue(it, key) }
 
     private fun writeValue(context: Context, key: String, value: String) {
-        if (!prefs(context).edit().putString(key, encryptValue(value)).commit()) {
+        if (!prefs(context).edit().putString(key, encryptValue(value, key)).commit()) {
             throw IllegalStateException("Lokale Daten konnten nicht sicher gespeichert werden.")
         }
     }
@@ -287,12 +300,12 @@ private object LocalStore {
     fun save(context: Context, tasks: List<TaskItem>, events: List<CalendarEntry>, documents: List<DocumentItem>, deleted: List<DeletedRecord>, scope: String = "guest", children: List<ChildProfile> = emptyList()) {
         val prefs = prefs(context)
         val saved = prefs.edit()
-            .putString(scopedKey(scope, TASKS), encryptValue(JSONArray().apply { tasks.forEach { put(JSONObject().put("id", it.id).put("title", it.title).put("due", it.due).put("assignedTo", it.assignedTo).put("done", it.done).put("assignedToId", it.assignedToId).put("childId", it.childId).put("recurrence", it.recurrence)) } }.toString()))
-            .putString(scopedKey(scope, EVENTS), encryptValue(JSONArray().apply { events.forEach { put(JSONObject().put("id", it.id).put("title", it.title).put("date", it.date).put("note", it.note).put("childId", it.childId).put("recurrence", it.recurrence)) } }.toString()))
-            .putString(scopedKey(scope, DOCUMENTS), encryptValue(JSONArray().apply { documents.forEach { put(JSONObject().put("id", it.id).put("title", it.title).put("note", it.note).put("previousNote", it.previousNote).put("changeSummary", it.changeSummary).put("childId", it.childId)) } }.toString()))
-            .putString(scopedKey(scope, DELETED), encryptValue(JSONArray().apply { deleted.forEach { put(JSONObject().put("type", it.type).put("id", it.id)) } }.toString()))
-            .putString(scopedKey(scope, CHILDREN), encryptValue(JSONArray().apply { children.forEach { put(JSONObject().put("id", it.id).put("firstName", it.firstName).put("schoolOrDaycare", it.schoolOrDaycare).put("archived", it.archived)) } }.toString()))
-            .putString(scopedKey(scope, SYNC_PENDING), encryptValue(scope.startsWith("family:").toString()))
+            .putString(scopedKey(scope, TASKS), encryptValue(JSONArray().apply { tasks.forEach { put(JSONObject().put("id", it.id).put("title", it.title).put("due", it.due).put("assignedTo", it.assignedTo).put("done", it.done).put("assignedToId", it.assignedToId).put("childId", it.childId).put("recurrence", it.recurrence)) } }.toString(), scopedKey(scope, TASKS)))
+            .putString(scopedKey(scope, EVENTS), encryptValue(JSONArray().apply { events.forEach { put(JSONObject().put("id", it.id).put("title", it.title).put("date", it.date).put("note", it.note).put("childId", it.childId).put("recurrence", it.recurrence)) } }.toString(), scopedKey(scope, EVENTS)))
+            .putString(scopedKey(scope, DOCUMENTS), encryptValue(JSONArray().apply { documents.forEach { put(JSONObject().put("id", it.id).put("title", it.title).put("note", it.note).put("previousNote", it.previousNote).put("changeSummary", it.changeSummary).put("childId", it.childId)) } }.toString(), scopedKey(scope, DOCUMENTS)))
+            .putString(scopedKey(scope, DELETED), encryptValue(JSONArray().apply { deleted.forEach { put(JSONObject().put("type", it.type).put("id", it.id)) } }.toString(), scopedKey(scope, DELETED)))
+            .putString(scopedKey(scope, CHILDREN), encryptValue(JSONArray().apply { children.forEach { put(JSONObject().put("id", it.id).put("firstName", it.firstName).put("schoolOrDaycare", it.schoolOrDaycare).put("archived", it.archived)) } }.toString(), scopedKey(scope, CHILDREN)))
+            .putString(scopedKey(scope, SYNC_PENDING), encryptValue(scope.startsWith("family:").toString(), scopedKey(scope, SYNC_PENDING)))
             // Erst nach bestätigtem Commit darf die Synchronisierung fortgesetzt werden.
             .commit()
         if (!saved) throw IllegalStateException("Lokale Daten konnten nicht gespeichert werden. Die Synchronisierung wurde angehalten.")
