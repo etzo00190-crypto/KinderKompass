@@ -1013,11 +1013,12 @@ private fun KinderkompassApp() {
                         onFamilyChanged = { familyRefresh++ },
                         canLeaveFamily = syncReady && !localChangesPending && !syncConflictPending,
                         onSignOut = {
+                            // Erst die Sitzung dauerhaft löschen; UI-Zustand nur danach zurücksetzen.
+                            LocalStore.clearSession(context)
                             signedInEmail = null
                             accessToken = null
                             refreshToken = null
                             userId = null
-                            LocalStore.clearSession(context)
                             familyId = null
                             familyMembers = emptyList()
                             children.clear()
