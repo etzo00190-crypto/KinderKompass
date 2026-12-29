@@ -134,28 +134,48 @@ private fun KinderkompassApp() {
     val events = remember { mutableStateListOf<CalendarEntry>().apply { addAll(LocalStore.loadEvents(context, "guest")) } }
     val documents = remember { mutableStateListOf<DocumentItem>().apply { addAll(LocalStore.loadDocuments(context, "guest")) } }
     val deletedRecords = remember { mutableStateListOf<DeletedRecord>().apply { addAll(LocalStore.loadDeleted(context, "guest")) } }
+    // Referenzstand der letzten bestätigten Cloud-/Lokalsynchronisierung.
+    // Nur Abweichungen davon werden hochgeladen.
+    var syncedTasks by remember { mutableStateOf(tasks.toList()) }
+    var syncedEvents by remember { mutableStateOf(events.toList()) }
+    var syncedDocuments by remember { mutableStateOf(documents.toList()) }
 
     LaunchedEffect(tasks.toList(), events.toList()) {
         ReminderScheduler.schedule(context, tasks.toList(), events.toList())
     }
 
-    LaunchedEffect(tasks.toList(), events.toList(), documents.toList(), deletedRecords.toList(), syncRetry) {
+    LaunchedEffect(tasks.toList(), events.toList(), documents.toList(), deletedRecords.toList(), syncRetry, syncReady, familyId) {
         LocalStore.save(context, tasks, events, documents, deletedRecords, activeLocalScope)
         if (syncReady && accessToken != null && familyId != null && userId != null) {
-            localChangesPending = true
-            // Kurze Sammelphase: schnelle Änderungen werden in einem gemeinsamen Upload gebündelt.
+            // Kurze Sammelphase: schnelle Änderungen werden gemeinsam übertragen.
             delay(600)
             val taskSnapshot = tasks.toList()
             val eventSnapshot = events.toList()
             val documentSnapshot = documents.toList()
-            // Nur die Löschmarkierungen dieses Uploads quittieren. Neue Löschungen,
-            // die während der Synchronisierung entstehen, bleiben dadurch erhalten.
             val deletedSnapshot = deletedRecords.toList()
+            val deletedTaskIds = deletedSnapshot.filter { it.type == "task" }.map { it.id }.toSet()
+            val deletedEventIds = deletedSnapshot.filter { it.type == "event" }.map { it.id }.toSet()
+            val deletedDocumentIds = deletedSnapshot.filter { it.type == "document" }.map { it.id }.toSet()
+
+            // Keine vollständigen Listen hochladen: unveränderte alte Datensätze
+            // dürfen neuere Änderungen des anderen Elternteils nicht überschreiben.
+            val changedTasks = taskSnapshot.filter { item -> syncedTasks.none { it.id == item.id && it == item } && item.id !in deletedTaskIds }
+            val changedEvents = eventSnapshot.filter { item -> syncedEvents.none { it.id == item.id && it == item } && item.id !in deletedEventIds }
+            val changedDocuments = documentSnapshot.filter { item -> syncedDocuments.none { it.id == item.id && it == item } && item.id !in deletedDocumentIds }
             try {
-                SupabaseData.pushAll(accessToken!!, familyId!!, userId!!, taskSnapshot, eventSnapshot, documentSnapshot, deletedSnapshot)
+                if (changedTasks.isNotEmpty() || changedEvents.isNotEmpty() || changedDocuments.isNotEmpty() || deletedSnapshot.isNotEmpty()) {
+                    SupabaseData.pushAll(accessToken!!, familyId!!, userId!!, changedTasks, changedEvents, changedDocuments, deletedSnapshot)
+                }
+
+                syncedTasks = syncedTasks.filterNot { old -> old.id in deletedTaskIds || changedTasks.any { it.id == old.id } } + changedTasks
+                syncedEvents = syncedEvents.filterNot { old -> old.id in deletedEventIds || changedEvents.any { it.id == old.id } } + changedEvents
+                syncedDocuments = syncedDocuments.filterNot { old -> old.id in deletedDocumentIds || changedDocuments.any { it.id == old.id } } + changedDocuments
                 deletedRecords.removeAll { it in deletedSnapshot }
                 syncError = null
-                localChangesPending = deletedRecords.isNotEmpty()
+                localChangesPending = tasks.toList() != syncedTasks ||
+                    events.toList() != syncedEvents ||
+                    documents.toList() != syncedDocuments ||
+                    deletedRecords.isNotEmpty()
             } catch (error: Exception) {
                 syncError = error.message ?: "Synchronisierung fehlgeschlagen."
                 // Lokale Änderungen behalten und den Upload nach kurzer Pause erneut versuchen.
@@ -181,6 +201,9 @@ private fun KinderkompassApp() {
                             tasks.clear(); tasks.addAll(snapshot.tasks)
                             events.clear(); events.addAll(snapshot.events)
                             documents.clear(); documents.addAll(snapshot.documents)
+                            syncedTasks = snapshot.tasks
+                            syncedEvents = snapshot.events
+                            syncedDocuments = snapshot.documents
                             syncError = null
                         }
                     } catch (error: Exception) {
@@ -216,6 +239,9 @@ private fun KinderkompassApp() {
                     tasks.clear(); tasks.addAll(snapshot.tasks)
                     events.clear(); events.addAll(snapshot.events)
                     documents.clear(); documents.addAll(snapshot.documents)
+                    syncedTasks = snapshot.tasks
+                    syncedEvents = snapshot.events
+                    syncedDocuments = snapshot.documents
                     // Lokale, noch nicht bestätigte Löschmarkierungen dieser Familie bleiben erhalten.
                     deletedRecords.clear()
                     deletedRecords.addAll((snapshot.deletedRecords + LocalStore.loadDeleted(context, scope)).distinct())
@@ -228,6 +254,9 @@ private fun KinderkompassApp() {
                     events.clear(); events.addAll(LocalStore.loadEvents(context, scope))
                     documents.clear(); documents.addAll(LocalStore.loadDocuments(context, scope))
                     deletedRecords.clear(); deletedRecords.addAll(LocalStore.loadDeleted(context, scope))
+                    syncedTasks = tasks.toList()
+                    syncedEvents = events.toList()
+                    syncedDocuments = documents.toList()
                 }
                 syncReady = true
             } catch (error: Exception) {
@@ -330,6 +359,9 @@ private fun KinderkompassApp() {
                             events.clear(); events.addAll(LocalStore.loadEvents(context, "guest"))
                             documents.clear(); documents.addAll(LocalStore.loadDocuments(context, "guest"))
                             deletedRecords.clear(); deletedRecords.addAll(LocalStore.loadDeleted(context, "guest"))
+                            syncedTasks = tasks.toList()
+                            syncedEvents = events.toList()
+                            syncedDocuments = documents.toList()
                         }
                     )
                 }
