@@ -141,12 +141,8 @@ internal object SupabaseData {
     }
 
     suspend fun archiveChild(token: String, familyId: String, childId: String) {
-        val filter = "children?id=eq.$childId&family_id=eq.$familyId"
-        val timestamp = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", java.util.Locale.US).apply {
-            timeZone = java.util.TimeZone.getTimeZone("UTC")
-        }.format(java.util.Date())
-        val body = JSONObject().put("archived_at", timestamp).toString()
-        request(filter, token, "PATCH", body, "return=minimal")
+        val body = JSONObject().put("p_child_id", childId).toString()
+        request("rpc/archive_family_child", token, "POST", body)
     }
 
     private const val DOCUMENT_MARKER = "KINDERKOMPASS_DOC_V1:"
