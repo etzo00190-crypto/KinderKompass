@@ -141,7 +141,7 @@ private fun KinderkompassApp() {
     var conflictCloudTasks by remember { mutableStateOf<List<TaskItem>>(emptyList()) }
     var conflictCloudEvents by remember { mutableStateOf<List<CalendarEntry>>(emptyList()) }
     var conflictCloudDocuments by remember { mutableStateOf<List<DocumentItem>>(emptyList()) }
-    var conflictCloudDeleted by remember { mutableStateOf<List<DeletedRecord>>(emptyList())
+    var conflictCloudDeleted by remember { mutableStateOf<List<DeletedRecord>>(emptyList()) }
     var syncRetry by remember { mutableIntStateOf(0) }
     var activeLocalScope by remember { mutableStateOf("guest") }
     val context = LocalContext.current
