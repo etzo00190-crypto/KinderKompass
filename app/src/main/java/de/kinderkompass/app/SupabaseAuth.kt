@@ -42,6 +42,14 @@ internal object SupabaseAuth {
         return value
     }
 
+    private fun requireFamilyName(value: String): String {
+        val normalized = value.trim()
+        require(normalized.isNotEmpty() && normalized.length <= 100) {
+            "Der Familienname muss zwischen 1 und 100 Zeichen enthalten."
+        }
+        return normalized
+    }
+
     // Zugangsdaten und Sitzungstoken duerfen ausschliesslich ueber TLS uebertragen werden.
     private fun endpoint(path: String): URL {
         val base = URL(BuildConfig.SUPABASE_URL.trimEnd('/') + "/")
@@ -81,7 +89,7 @@ internal object SupabaseAuth {
         request("auth/v1/token?grant_type=refresh_token", JSONObject().put("refresh_token", refreshToken), fallbackEmail, fallbackUserId)
 
     suspend fun createFamily(token: String, name: String): String = rpc(
-        token, "create_family_with_invite", JSONObject().put("p_name", name)
+        token, "create_family_with_invite", JSONObject().put("p_name", requireFamilyName(name))
     ).let { raw ->
         val rows = JSONArray(raw)
         rows.optJSONObject(0)?.optString("invite_code")
@@ -90,7 +98,7 @@ internal object SupabaseAuth {
     }
 
     suspend fun joinFamily(token: String, code: String): String = requireUuid(
-        rpc(token, "join_family_with_invite", JSONObject().put("p_code", code)).trim().trim('"'),
+        rpc(token, "join_family_with_invite", JSONObject().put("p_code", requireInviteCode(code))).trim().trim('"'),
         "Familie"
     )
 
@@ -305,7 +313,7 @@ internal fun FamilyScreen(
                         }
                         Divider()
                         OutlinedTextField(
-                            value = inviteCode, onValueChange = { inviteCode = it.uppercase().filter { ch -> ch.isLetterOrDigit() }.take(10) },
+                            value = inviteCode, onValueChange = { inviteCode = it.uppercase().filter { ch -> ch in 'A'..'Z' || ch in '0'..'9' }.take(10) },
                             label = { Text("Einladungscode eingeben") }, singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
