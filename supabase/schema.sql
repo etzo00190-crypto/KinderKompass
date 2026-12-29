@@ -560,3 +560,28 @@ drop trigger if exists delete_empty_family_after_member_removal on public.family
 create trigger delete_empty_family_after_member_removal
 after delete on public.family_members
 for each row execute function public.delete_empty_family_after_member_removal();
+
+
+-- Protect shared records from permanent client-side deletion.
+do $$
+declare
+  policy_row record;
+begin
+  for policy_row in
+    select schemaname, tablename, policyname
+    from pg_policies
+    where schemaname = 'public'
+      and tablename in ('tasks', 'events', 'documents')
+      and cmd = 'DELETE'
+  loop
+    execute format(
+      'drop policy if exists %I on public.%I',
+      policy_row.policyname,
+      policy_row.tablename
+    );
+  end loop;
+end;
+$$;
+
+revoke all on function public.soft_delete_family_record(text, uuid, uuid) from public;
+grant execute on function public.soft_delete_family_record(text, uuid, uuid) to authenticated;
