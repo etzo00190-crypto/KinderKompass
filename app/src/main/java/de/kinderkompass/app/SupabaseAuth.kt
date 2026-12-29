@@ -45,6 +45,10 @@ private object SupabaseAuth {
         token, "join_family_with_invite", JSONObject().put("p_code", code)
     ).trim().trim('"')
 
+    suspend fun leaveFamily(token: String) {
+        rpc(token, "leave_family", JSONObject())
+    }
+
     suspend fun createFamilyInvite(token: String): String {
         val rows = JSONArray(rpc(token, "create_family_invite", JSONObject()))
         return rows.optJSONObject(0)?.optString("invite_code")
@@ -116,6 +120,7 @@ internal fun FamilyScreen(
     onArchiveChild: (String) -> Unit,
     onSignedIn: (String, String?, String) -> Unit,
     onFamilyChanged: () -> Unit,
+    canLeaveFamily: Boolean,
     onSignOut: () -> Unit
 ) {
     var isRegistration by remember { mutableStateOf(false) }
@@ -130,6 +135,7 @@ internal fun FamilyScreen(
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf(false) }
+    var showLeaveConfirmation by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     if (signedInEmail != null) {
@@ -263,6 +269,50 @@ internal fun FamilyScreen(
                     }
                     if (busy) CircularProgressIndicator(modifier = Modifier.size(22.dp), color = Turquoise)
                     message?.let { Text(it, color = if (error) Color(0xFFB3261E) else Turquoise) }
+                    if (familyId != null) {
+                        Divider()
+                        Text("Familienverbindung", color = Navy, fontWeight = FontWeight.SemiBold)
+                        Text("Du kannst die gemeinsame Familie verlassen. Wenn du der letzte Elternteil bist, werden die zugehörigen Familiendaten dabei endgültig gelöscht.", color = Muted, fontSize = 12.sp)
+                        OutlinedButton(
+                            onClick = { showLeaveConfirmation = true },
+                            enabled = !busy && canLeaveFamily && !accessToken.isNullOrBlank(),
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Familie verlassen", color = Color(0xFFB3261E)) }
+                        if (!canLeaveFamily) {
+                            Text("Bitte warte, bis alle Änderungen synchronisiert sind und kein Konflikt offen ist.", color = Muted, fontSize = 12.sp)
+                        }
+                    }
+                    if (showLeaveConfirmation) {
+                        AlertDialog(
+                            onDismissRequest = { if (!busy) showLeaveConfirmation = false },
+                            title = { Text("Familie wirklich verlassen?") },
+                            text = { Text("Dein Elternkonto wird aus der Familie entfernt. Bleibt der andere Elternteil verbunden, bleiben Familie und gemeinsame Daten erhalten. Bist du der letzte Elternteil, wird die Familie samt zugehöriger Daten gelöscht. Diese Aktion kann nicht rückgängig gemacht werden.") },
+                            confirmButton = {
+                                TextButton(
+                                    onClick = {
+                                        showLeaveConfirmation = false
+                                        busy = true; message = null; error = false
+                                        scope.launch {
+                                            try {
+                                                SupabaseAuth.leaveFamily(accessToken.orEmpty())
+                                                message = "Familienverbindung wurde beendet."
+                                                familyConnected = false
+                                                createdInviteCode = null
+                                                onFamilyChanged()
+                                            } catch (e: Exception) {
+                                                error = true
+                                                message = e.message ?: "Familie konnte nicht verlassen werden."
+                                            } finally { busy = false }
+                                        }
+                                    },
+                                    enabled = !busy && canLeaveFamily
+                                ) { Text("Endgültig verlassen", color = Color(0xFFB3261E)) }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { showLeaveConfirmation = false }, enabled = !busy) { Text("Abbrechen") }
+                            }
+                        )
+                    }
                     Button(onClick = onSignOut, colors = ButtonDefaults.buttonColors(containerColor = Navy)) { Text("Abmelden") }
                 }
             }
