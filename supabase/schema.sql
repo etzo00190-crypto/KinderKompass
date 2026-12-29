@@ -33,6 +33,7 @@ create table if not exists public.tasks (
   title text not null,
   due_date date,
   assigned_to uuid references auth.users(id) on delete set null,
+  child_id uuid,
   is_done boolean not null default false,
   created_by uuid not null references auth.users(id) on delete cascade,
   created_at timestamptz not null default now()
@@ -44,6 +45,7 @@ create table if not exists public.events (
   title text not null,
   event_date date,
   note text not null default '',
+  child_id uuid,
   created_by uuid not null references auth.users(id) on delete cascade,
   created_at timestamptz not null default now()
 );
@@ -54,6 +56,7 @@ create table if not exists public.documents (
   title text not null,
   extracted_text text not null default '',
   storage_path text,
+  child_id uuid,
   created_by uuid not null references auth.users(id) on delete cascade,
   created_at timestamptz not null default now()
 );
@@ -316,3 +319,16 @@ end;
 $$;
 revoke all on function public.create_family_child(text, text) from public;
 grant execute on function public.create_family_child(text, text) to authenticated;
+
+-- A family record can only reference a child belonging to the same family.
+alter table public.children
+  add constraint children_family_id_id_unique unique (family_id, id);
+alter table public.tasks
+  add constraint tasks_child_same_family_fk
+  foreign key (family_id, child_id) references public.children(family_id, id) on delete set null;
+alter table public.events
+  add constraint events_child_same_family_fk
+  foreign key (family_id, child_id) references public.children(family_id, id) on delete set null;
+alter table public.documents
+  add constraint documents_child_same_family_fk
+  foreign key (family_id, child_id) references public.children(family_id, id) on delete set null;
