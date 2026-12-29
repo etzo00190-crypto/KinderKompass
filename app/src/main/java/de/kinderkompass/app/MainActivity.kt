@@ -133,8 +133,13 @@ private fun KinderkompassApp() {
         LocalStore.save(context, tasks, events, documents)
         if (syncReady && accessToken != null && familyId != null && userId != null) {
             localChangesPending = true
+            // Kurze Sammelphase: schnelle Änderungen werden in einem gemeinsamen Upload gebündelt.
+            delay(600)
+            val taskSnapshot = tasks.toList()
+            val eventSnapshot = events.toList()
+            val documentSnapshot = documents.toList()
             try {
-                SupabaseData.pushAll(accessToken!!, familyId!!, userId!!, tasks, events, documents)
+                SupabaseData.pushAll(accessToken!!, familyId!!, userId!!, taskSnapshot, eventSnapshot, documentSnapshot)
                 syncError = null
                 localChangesPending = false
             } catch (error: Exception) {
