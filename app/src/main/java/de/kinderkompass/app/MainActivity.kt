@@ -204,6 +204,8 @@ private fun KinderkompassApp() {
                     tasks.clear(); tasks.addAll(snapshot.tasks)
                     events.clear(); events.addAll(snapshot.events)
                     documents.clear(); documents.addAll(snapshot.documents)
+                    // Nach erfolgreichem Cloud-Laden ist der lokale Stand wieder abgeglichen.
+                    localChangesPending = false
                     familyId = fid
                 }
                 syncReady = true
@@ -294,7 +296,15 @@ private fun KinderkompassApp() {
                         accessToken = accessToken,
                         onSignedIn = { email, token, id -> signedInEmail = email; accessToken = token; userId = id },
                         onFamilyChanged = { familyRefresh++ },
-                        onSignOut = { signedInEmail = null; accessToken = null; userId = null; familyId = null; syncReady = false }
+                        onSignOut = {
+                            signedInEmail = null
+                            accessToken = null
+                            userId = null
+                            familyId = null
+                            familyMembers = emptyList()
+                            localChangesPending = false
+                            syncReady = false
+                        }
                     )
                 }
             }
