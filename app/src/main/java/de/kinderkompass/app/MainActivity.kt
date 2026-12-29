@@ -247,11 +247,28 @@ private object LocalStore {
     private fun damagedKey(key: String) = "__damaged_value_v1__:$key"
 
     // Vor jedem Überschreiben wird der bisherige, erfolgreich geprüfte Ciphertext gesichert.
+    // Bei Listen werden aus der Sicherung bereits gelöschte Einträge entfernt, damit
+    // eine spätere Wiederherstellung keine bewusst gelöschten Familieninformationen zurückbringt.
     private fun putWithBackup(editor: SharedPreferences.Editor, prefs: SharedPreferences, key: String, value: String) {
         val previous = prefs.getString(key, null)
         if (previous != null) {
-            decryptValue(previous, key) // Niemals einen bereits unlesbaren Datensatz überschreiben.
-            editor.putString(backupKey(key), previous)
+            val previousPlain = decryptValue(previous, key) // Niemals einen unlesbaren Datensatz überschreiben.
+            val safeBackup = try {
+                val oldArray = JSONArray(previousPlain)
+                val newArray = JSONArray(value)
+                val retainedIds = (0 until newArray.length())
+                    .mapNotNull { newArray.optJSONObject(it)?.optString("id")?.takeIf(String::isNotBlank) }
+                    .toSet()
+                JSONArray().apply {
+                    for (index in 0 until oldArray.length()) {
+                        val item = oldArray.optJSONObject(index) ?: continue
+                        if (item.optString("id") in retainedIds) put(item)
+                    }
+                }.toString()
+            } catch (_: Exception) {
+                previousPlain
+            }
+            editor.putString(backupKey(key), encryptValue(safeBackup, key))
         }
         editor.putString(key, encryptValue(value, key))
     }
