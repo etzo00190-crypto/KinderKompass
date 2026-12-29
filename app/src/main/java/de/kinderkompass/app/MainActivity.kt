@@ -83,6 +83,7 @@ private fun buildConflictDetails(
                 field("Fällig am", local.due.ifBlank { "Kein Datum" }, cloud.due.ifBlank { "Kein Datum" })
                 field("Zuständig", local.assignedTo, cloud.assignedTo)
                 field("Erledigt", if (local.done) "Ja" else "Nein", if (cloud.done) "Ja" else "Nein")
+                field("Kind-ID", local.childId.orEmpty(), cloud.childId.orEmpty())
                 if (size > start) add(start, "AUFGABE · ${local.title}")
             }
         }
@@ -100,6 +101,7 @@ private fun buildConflictDetails(
                 field("Titel", local.title, cloud.title)
                 field("Datum", local.date, cloud.date)
                 field("Notiz", local.note.ifBlank { "Keine Notiz" }, cloud.note.ifBlank { "Keine Notiz" })
+                field("Kind-ID", local.childId.orEmpty(), cloud.childId.orEmpty())
                 if (size > start) add(start, "TERMIN · ${local.title}")
             }
         }
@@ -116,6 +118,7 @@ private fun buildConflictDetails(
                 val start = size
                 field("Titel", local.title, cloud.title)
                 field("Inhalt", local.note.take(240), cloud.note.take(240))
+                field("Kind-ID", local.childId.orEmpty(), cloud.childId.orEmpty())
                 if (size > start) add(start, "DOKUMENT · ${local.title}")
             }
         }
@@ -913,7 +916,7 @@ private fun CalendarScreen(events: List<CalendarEntry>, children: List<ChildProf
         }
         if (events.isEmpty()) EmptyState("Dein Kalender ist noch leer", "Trage Elternabende, Ausflüge, Feste und Fristen ein.", Icons.Default.CalendarMonth)
         else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(events.sortedBy { it.date }) { event -> EventCard(event) { onDelete(event.id) } }
+            items(events.sortedBy { it.date }) { event -> EventCard(event, onDelete = { onDelete(event.id) }, childLabel = children.firstOrNull { it.id == event.childId }?.firstName) }
         }
     }
     if (showDialog) CalendarAddDialog(children = children, onDismiss = { showDialog = false }) { name, date, note, childId ->
@@ -922,7 +925,7 @@ private fun CalendarScreen(events: List<CalendarEntry>, children: List<ChildProf
 }
 
 @Composable
-private fun EventCard(event: CalendarEntry, onDelete: () -> Unit) {
+private fun EventCard(event: CalendarEntry, onDelete: () -> Unit, childLabel: String? = null) {
     Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Default.Event, null, tint = Turquoise, modifier = Modifier.size(28.dp))
@@ -930,6 +933,7 @@ private fun EventCard(event: CalendarEntry, onDelete: () -> Unit) {
             Column {
                 Text(event.title, color = Navy, fontWeight = FontWeight.Bold)
                 Text(event.date, color = Turquoise, fontWeight = FontWeight.Medium, fontSize = 13.sp)
+                childLabel?.let { Text("Kind: $it", color = Turquoise, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
                 if (event.note.isNotBlank()) Text(event.note, color = Muted, fontSize = 12.sp)
             }
             IconButton(onClick = onDelete) { Icon(Icons.Default.Delete, "Termin löschen", tint = Muted) }
