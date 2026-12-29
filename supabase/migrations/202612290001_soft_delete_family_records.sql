@@ -17,12 +17,19 @@ create or replace function public.soft_delete_family_record(
 )
 returns void
 language plpgsql
-security invoker
-set search_path = public
+security definer
+set search_path = public, auth
 as $$
 begin
     if p_table not in ('tasks', 'events', 'documents') then
         raise exception 'Unsupported family record table';
+    end if;
+
+    if not exists (
+        select 1 from public.family_members
+        where family_id = p_family_id and user_id = auth.uid()
+    ) then
+        raise exception 'Not a member of this family';
     end if;
 
     execute format(
