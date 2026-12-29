@@ -181,9 +181,15 @@ private fun KinderkompassApp() {
                     deletedRecords.isNotEmpty()
             } catch (error: Exception) {
                 syncError = error.message ?: "Synchronisierung fehlgeschlagen."
-                // Lokale Änderungen behalten und den Upload nach kurzer Pause erneut versuchen.
-                delay(5_000)
-                syncRetry++
+                if (error is FamilyRecordConflict) {
+                    // Konflikte nicht blind erneut senden: lokale Fassung bleibt erhalten,
+                    // bis die Eltern den aktuellen Cloud-Stand neu geladen haben.
+                    localChangesPending = false
+                } else {
+                    // Lokale Änderungen behalten und den Upload nach kurzer Pause erneut versuchen.
+                    delay(5_000)
+                    syncRetry++
+                }
             }
         }
     }
