@@ -165,6 +165,7 @@ private object LocalStore {
             .putString(scopedKey(scope, EVENTS), JSONArray().apply { events.forEach { put(JSONObject().put("id", it.id).put("title", it.title).put("date", it.date).put("note", it.note)) } }.toString())
             .putString(scopedKey(scope, DOCUMENTS), JSONArray().apply { documents.forEach { put(JSONObject().put("id", it.id).put("title", it.title).put("note", it.note).put("previousNote", it.previousNote).put("changeSummary", it.changeSummary)) } }.toString())
             .putString(scopedKey(scope, DELETED), JSONArray().apply { deleted.forEach { put(JSONObject().put("type", it.type).put("id", it.id)) } }.toString())
+            .putBoolean(scopedKey(scope, SYNC_PENDING), scope.startsWith("family:"))
             // commit() bestätigt das Schreiben auf dem Gerät, bevor der Sync weiterläuft.
             .commit()
     }
@@ -391,7 +392,7 @@ private fun KinderkompassApp() {
                     tasks.removeAll { it.id in removedTasks }
                     events.removeAll { it.id in removedEvents }
                     documents.removeAll { it.id in removedDocuments }
-                    if (!syncConflictPending) {
+                    if (!syncConflictPending && !hasOfflineChanges) {
                         syncedTasks = tasks.toList()
                         syncedEvents = events.toList()
                         syncedDocuments = documents.toList()
