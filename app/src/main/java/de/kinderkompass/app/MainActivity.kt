@@ -1062,7 +1062,8 @@ private fun KinderkompassApp() {
                                 onChildren = { moreSection = "Kinder" },
                                 onStatistics = { moreSection = "Statistik" },
                                 onSecurity = { moreSection = "Sicherheit" },
-                                onDataExport = { moreSection = "Datenexport" }
+                                onDataExport = { moreSection = "Datenexport" },
+                                onSubscription = { moreSection = "Abo" }
                             )
                         } else {
                             Column(Modifier.fillMaxSize()) {
@@ -1169,6 +1170,10 @@ private fun KinderkompassApp() {
                                     "Statistik" -> StatisticsScreen(tasks, events, documents, children)
                                     "Sicherheit" -> AppLockSettingsScreen(context)
                                     "Datenexport" -> DataExportScreen(tasks, events, documents, children, localChangesPending || syncConflictPending)
+                                    "Abo" -> SubscriptionOverviewScreen(
+                                        familyId = familyId,
+                                        parentCount = familyMembers.size
+                                    )
                                 }
                             }
                         }
@@ -1648,12 +1653,67 @@ private fun DataExportScreen(
 }
 
 @Composable
+private fun SubscriptionOverviewScreen(
+    familyId: String?,
+    parentCount: Int
+) {
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.Star, contentDescription = null, tint = Turquoise, modifier = Modifier.size(30.dp))
+                        Spacer(Modifier.width(10.dp))
+                        Text("Euer KinderKomPass-Abo", color = Navy, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Text(if (familyId == null) "Melde dich an und verbinde eine Familie, damit beide Eltern denselben Tarif nutzen können." else "Aktueller Tarif: Basis", color = Navy, fontWeight = FontWeight.SemiBold)
+                    Text(if (familyId == null) "Ein Abo wird immer einer Familie zugeordnet – nicht einzelnen Kindern." else "Ein gemeinsamer Tarif für \${if (parentCount > 0) parentCount else 2} Elternkonten. Ein zweites Elternkonto zahlt nicht extra.", color = Muted, fontSize = 13.sp)
+                }
+            }
+        }
+        item { SubscriptionPlanCard("Basis", "Kostenlos", "Grundfunktionen für eure Familienorganisation", listOf("Aufgaben und Kalender", "Grundlegende Erinnerungen", "Dokumente und Texterkennung", "Dezente Werbung am unteren Rand")) }
+        item { SubscriptionPlanCard("Standard", "Preis folgt", "Mehr Platz für eure Familienunterlagen", listOf("Erweiterter Dokumentumfang", "Mehr Texterkennungen", "Werbefrei")) }
+        item { SubscriptionPlanCard("Pro", "Preis folgt", "Mehr Überblick für den Familienalltag", listOf("Erweiterte Dokumentauswertung", "Gemeinsame Aufgabenverteilung", "Mehr Erinnerungs- und Organisationsfunktionen", "Werbefrei")) }
+        item { SubscriptionPlanCard("Premium", "Preis folgt", "Der umfangreichste Funktionsumfang", listOf("Erweiterte intelligente Dokumentanalyse", "Zusammenfassungen und Vorschläge", "Erweiterte Export- und Komfortfunktionen", "Werbefrei")) }
+        item {
+            Text("Die kostenpflichtigen Tarife sind noch nicht buchbar. Preise, genaue Funktionsgrenzen und Google-Play-Zahlungen werden vor der Freischaltung festgelegt. Es wird noch nichts berechnet.", color = Muted, fontSize = 12.sp)
+        }
+    }
+}
+
+@Composable
+private fun SubscriptionPlanCard(name: String, price: String, description: String, features: List<String>) {
+    Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(name, color = Navy, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.weight(1f))
+                Text(price, color = Turquoise, fontWeight = FontWeight.Bold)
+            }
+            Text(description, color = Muted, fontSize = 13.sp)
+            features.forEach { feature ->
+                Row(verticalAlignment = Alignment.Top) {
+                    Icon(Icons.Default.CheckCircleOutline, contentDescription = null, tint = Turquoise, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(feature, color = Navy, fontSize = 13.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun MoreHubScreen(
     onDocuments: () -> Unit,
     onChildren: () -> Unit,
     onStatistics: () -> Unit,
     onSecurity: () -> Unit,
-    onDataExport: () -> Unit
+    onDataExport: () -> Unit,
+    onSubscription: () -> Unit
 ) {
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -1670,6 +1730,7 @@ private fun MoreHubScreen(
         item { MoreMenuCard("Statistik", "Aufgaben, Termine und Familienübersicht", Icons.Default.BarChart, onStatistics) }
         item { MoreMenuCard("Sicherheit", "App-Sperre und Privatsphäre", Icons.Default.Lock, onSecurity) }
         item { MoreMenuCard("Datenexport", "Eure Familieninformationen als Datei sichern", Icons.Default.FileDownload, onDataExport) }
+        item { MoreMenuCard("Abo & Tarife", "Gemeinsamer Tarif für beide Elternkonten", Icons.Default.Star, onSubscription) }
     }
 }
 
