@@ -134,6 +134,7 @@ private object LocalStore {
     private const val TASKS = "tasks"
     private const val EVENTS = "events"
     private const val DOCUMENTS = "documents"
+    private const val CHILDREN = "children"
     private const val DELETED = "deleted_records"
     private const val SYNC_CONFLICT = "sync_conflict_pending"
     private const val SYNC_PENDING = "sync_pending"
@@ -148,6 +149,10 @@ private object LocalStore {
 
     fun loadDocuments(context: Context, scope: String = "guest"): List<DocumentItem> = read(context, scopedKey(scope, DOCUMENTS)) { o ->
         DocumentItem(o.optString("id"), o.optString("title"), o.optString("note"), o.optString("previousNote"), o.optString("changeSummary"))
+    }
+
+    fun loadChildren(context: Context, scope: String = "guest"): List<ChildProfile> = read(context, scopedKey(scope, CHILDREN)) { o ->
+        ChildProfile(o.optString("id"), o.optString("firstName"), o.optString("schoolOrDaycare"), o.optBoolean("archived"))
     }
 
     fun loadDeleted(context: Context, scope: String = "guest"): List<DeletedRecord> = read(context, scopedKey(scope, DELETED)) { o -> DeletedRecord(o.optString("type"), o.optString("id")) }
@@ -168,13 +173,14 @@ private object LocalStore {
             .putBoolean(scopedKey(scope, SYNC_PENDING), pending).commit()
     }
 
-    fun save(context: Context, tasks: List<TaskItem>, events: List<CalendarEntry>, documents: List<DocumentItem>, deleted: List<DeletedRecord>, scope: String = "guest") {
+    fun save(context: Context, tasks: List<TaskItem>, events: List<CalendarEntry>, documents: List<DocumentItem>, deleted: List<DeletedRecord>, scope: String = "guest", children: List<ChildProfile> = emptyList()) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         prefs.edit()
             .putString(scopedKey(scope, TASKS), JSONArray().apply { tasks.forEach { put(JSONObject().put("id", it.id).put("title", it.title).put("due", it.due).put("assignedTo", it.assignedTo).put("done", it.done).put("assignedToId", it.assignedToId)) } }.toString())
             .putString(scopedKey(scope, EVENTS), JSONArray().apply { events.forEach { put(JSONObject().put("id", it.id).put("title", it.title).put("date", it.date).put("note", it.note)) } }.toString())
             .putString(scopedKey(scope, DOCUMENTS), JSONArray().apply { documents.forEach { put(JSONObject().put("id", it.id).put("title", it.title).put("note", it.note).put("previousNote", it.previousNote).put("changeSummary", it.changeSummary)) } }.toString())
             .putString(scopedKey(scope, DELETED), JSONArray().apply { deleted.forEach { put(JSONObject().put("type", it.type).put("id", it.id)) } }.toString())
+            .putString(scopedKey(scope, CHILDREN), JSONArray().apply { children.forEach { put(JSONObject().put("id", it.id).put("firstName", it.firstName).put("schoolOrDaycare", it.schoolOrDaycare).put("archived", it.archived)) } }.toString())
             .putBoolean(scopedKey(scope, SYNC_PENDING), scope.startsWith("family:"))
             // commit() bestätigt das Schreiben auf dem Gerät, bevor der Sync weiterläuft.
             .commit()
@@ -241,6 +247,7 @@ private fun KinderkompassApp() {
     val events = remember { mutableStateListOf<CalendarEntry>().apply { addAll(LocalStore.loadEvents(context, "guest")) } }
     val documents = remember { mutableStateListOf<DocumentItem>().apply { addAll(LocalStore.loadDocuments(context, "guest")) } }
     val deletedRecords = remember { mutableStateListOf<DeletedRecord>().apply { addAll(LocalStore.loadDeleted(context, "guest")) } }
+    val children = remember { mutableStateListOf<ChildProfile>().apply { addAll(LocalStore.loadChildren(context, "guest")) } }
     // Referenzstand der letzten bestätigten Cloud-/Lokalsynchronisierung.
     // Nur Abweichungen davon werden hochgeladen.
     var syncedTasks by remember { mutableStateOf(tasks.toList()) }
@@ -272,8 +279,8 @@ private fun KinderkompassApp() {
         ReminderScheduler.schedule(context, tasks.toList(), events.toList())
     }
 
-    LaunchedEffect(tasks.toList(), events.toList(), documents.toList(), deletedRecords.toList(), syncRetry, syncReady, familyId, syncConflictPending) {
-        LocalStore.save(context, tasks, events, documents, deletedRecords, activeLocalScope)
+    LaunchedEffect(tasks.toList(), events.toList(), documents.toList(), deletedRecords.toList(), children.toList(), syncRetry, syncReady, familyId, syncConflictPending) {
+        LocalStore.save(context, tasks, events, documents, deletedRecords, activeLocalScope, children)
         if (syncReady && !syncConflictPending && accessToken != null && familyId != null && userId != null) {
             localChangesPending = true
             LocalStore.saveSyncPending(context, activeLocalScope, true)
@@ -353,6 +360,7 @@ private fun KinderkompassApp() {
                         val snapshot = SupabaseData.loadAll(token, fid, uid)
                         if (!localChangesPending) {
                             familyMembers = snapshot.members
+                            children.clear(); children.addAll(snapshot.children)
                             tasks.clear(); tasks.addAll(snapshot.tasks)
                             events.clear(); events.addAll(snapshot.events)
                             documents.clear(); documents.addAll(snapshot.documents)
@@ -384,6 +392,7 @@ private fun KinderkompassApp() {
             events.clear()
             documents.clear()
             deletedRecords.clear()
+            children.clear()
             localChangesPending = false
             try {
                 val fid = SupabaseData.findFamily(token, uid)
@@ -394,6 +403,7 @@ private fun KinderkompassApp() {
                     syncConflictPending = LocalStore.loadSyncConflict(context, scope)
                     val hasOfflineChanges = LocalStore.loadSyncPending(context, scope)
                     familyMembers = snapshot.members
+                    children.clear(); children.addAll(snapshot.children)
                     if (syncConflictPending || hasOfflineChanges) {
                         // Bei einem offenen Konflikt lokale Fassungen laden und Cloud-Stand nur zum Vergleich vormerken.
                         tasks.clear(); tasks.addAll(LocalStore.loadTasks(context, scope))
@@ -437,6 +447,7 @@ private fun KinderkompassApp() {
                     tasks.clear(); tasks.addAll(LocalStore.loadTasks(context, scope))
                     events.clear(); events.addAll(LocalStore.loadEvents(context, scope))
                     documents.clear(); documents.addAll(LocalStore.loadDocuments(context, scope))
+                    children.clear(); children.addAll(LocalStore.loadChildren(context, scope))
                     deletedRecords.clear(); deletedRecords.addAll(LocalStore.loadDeleted(context, scope))
                     syncedTasks = tasks.toList()
                     syncedEvents = events.toList()
@@ -545,6 +556,35 @@ private fun KinderkompassApp() {
                         accessToken = accessToken,
                         familyId = familyId,
                         familyMembers = familyMembers,
+                        children = children,
+                        onAddChild = { firstName, school ->
+                            val token = accessToken
+                            val fid = familyId
+                            if (!token.isNullOrBlank() && !fid.isNullOrBlank() &&
+                                children.none { !it.archived && it.firstName.equals(firstName.trim(), ignoreCase = true) && it.schoolOrDaycare.equals(school.trim(), ignoreCase = true) }) {
+                                conflictScope.launch {
+                                    try {
+                                        SupabaseData.addChild(token, fid, firstName, school)
+                                        val refreshed = SupabaseData.loadAll(token, fid, userId.orEmpty())
+                                        children.clear(); children.addAll(refreshed.children)
+                                        syncError = null
+                                    } catch (e: Exception) { syncError = e.message ?: "Kind konnte nicht gespeichert werden." }
+                                }
+                            }
+                        },
+                        onArchiveChild = { childId ->
+                            val token = accessToken
+                            val fid = familyId
+                            if (!token.isNullOrBlank() && !fid.isNullOrBlank()) {
+                                conflictScope.launch {
+                                    try {
+                                        SupabaseData.archiveChild(token, fid, childId)
+                                        children.removeAll { it.id == childId }
+                                        syncError = null
+                                    } catch (e: Exception) { syncError = e.message ?: "Kind konnte nicht archiviert werden." }
+                                }
+                            }
+                        },
                         onSignedIn = { email, token, id -> signedInEmail = email; accessToken = token; userId = id },
                         onFamilyChanged = { familyRefresh++ },
                         onSignOut = {
@@ -553,6 +593,7 @@ private fun KinderkompassApp() {
                             userId = null
                             familyId = null
                             familyMembers = emptyList()
+                            children.clear()
                             localChangesPending = false
                             syncReady = false
                             activeLocalScope = "guest"
@@ -560,6 +601,7 @@ private fun KinderkompassApp() {
                             events.clear(); events.addAll(LocalStore.loadEvents(context, "guest"))
                             documents.clear(); documents.addAll(LocalStore.loadDocuments(context, "guest"))
                             deletedRecords.clear(); deletedRecords.addAll(LocalStore.loadDeleted(context, "guest"))
+                            children.clear(); children.addAll(LocalStore.loadChildren(context, "guest"))
                             syncedTasks = tasks.toList()
                             syncedEvents = events.toList()
                             syncedDocuments = documents.toList()
@@ -641,6 +683,7 @@ private fun KinderkompassApp() {
                                     conflictCloudDocuments = latestCloud.documents
                                     conflictCloudDeleted = latestCloud.deletedRecords
                                     familyMembers = latestCloud.members
+                                    children.clear(); children.addAll(latestCloud.children)
                                     syncedTasks = latestCloud.tasks
                                     syncedEvents = latestCloud.events
                                     syncedDocuments = latestCloud.documents
