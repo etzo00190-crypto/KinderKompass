@@ -32,6 +32,9 @@ import org.json.JSONArray
 import org.json.JSONObject
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import com.google.android.gms.tasks.Tasks
 
 private val Navy = Color(0xFF142B45)
 private val Turquoise = Color(0xFF20B8AD)
@@ -431,58 +434,82 @@ private fun DocumentsScreen(documents: List<DocumentItem>, onAdd: (String, Strin
     var reviewHints by remember { mutableStateOf<DocumentHints?>(null) }
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
-    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri != null) {
+    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
+        if (uris.isNotEmpty()) {
             scanning = true
-            scanMessage = "Foto wird gelesen …"
-            try {
-                val image = InputImage.fromFilePath(context, uri)
-                val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-                recognizer.process(image)
-                    .addOnSuccessListener { result ->
-                        val extracted = result.text.trim()
-                        if (extracted.isNotBlank()) {
-                            onAdd("Erkanntes Schreiben", extracted)
-                            reviewHints = DocumentHintParser.parse(extracted)
-                            scanMessage = "Text erkannt. Prüfe jetzt die gefundenen Hinweise."
-                        } else {
-                            scanMessage = "Kein lesbarer Text gefunden. Bitte ein schärferes Foto wählen."
+            scanMessage = "${uris.size} Bild(er) werden gelesen …"
+            coroutineScope.launch {
+                val combinedHints = mutableListOf<DocumentHints>()
+                var successful = 0
+                var failed = 0
+                uris.forEachIndexed { index, uri ->
+                    scanMessage = "Bild ${index + 1} von ${uris.size} wird gelesen …"
+                    try {
+                        val extracted = withContext(Dispatchers.IO) {
+                            val image = InputImage.fromFilePath(context, uri)
+                            val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+                            try {
+                                Tasks.await(recognizer.process(image)).text.trim()
+                            } finally {
+                                recognizer.close()
+                            }
                         }
-                        scanning = false
-                        recognizer.close()
+                        if (extracted.isNotBlank()) {
+                            onAdd("Erkanntes Schreiben ${index + 1}", extracted)
+                            combinedHints.add(DocumentHintParser.parse(extracted))
+                            successful++
+                        } else failed++
+                    } catch (_: Exception) {
+                        failed++
                     }
-                    .addOnFailureListener {
-                        scanMessage = "Texterkennung fehlgeschlagen. Bitte erneut versuchen."
-                        scanning = false
-                        recognizer.close()
-                    }
-            } catch (_: Exception) {
+                }
+                if (combinedHints.isNotEmpty()) {
+                    reviewHints = DocumentHints(
+                        dates = combinedHints.flatMap { it.dates }.distinct(),
+                        amounts = combinedHints.flatMap { it.amounts }.distinct(),
+                        actionLines = combinedHints.flatMap { it.actionLines }.distinct()
+                    )
+                }
+                scanMessage = "$successful von ${uris.size} Bildern gelesen" +
+                    if (failed > 0) " · $failed fehlgeschlagen" else "" +
+                    if (combinedHints.isNotEmpty()) ". Hinweise bitte prüfen." else "."
                 scanning = false
-                scanMessage = "Das Foto konnte nicht geöffnet werden."
             }
         }
     }
-    val pdfPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
+    val pdfPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) {
             scanning = true
-            scanMessage = "PDF-Seiten werden gelesen …"
+            scanMessage = "${uris.size} PDF(s) werden gelesen …"
             coroutineScope.launch {
-                try {
-                    val result = PdfTextExtractor.extract(context, uri)
-                    val title = pdfDisplayName(context, uri)
-                    onAdd(title, result.text)
-                    reviewHints = DocumentHintParser.parse(result.text)
-                    scanMessage = if (result.processedPages < result.totalPages) {
-                        "PDF gelesen: ${result.processedPages} von ${result.totalPages} Seiten. Prüfe die erkannten Hinweise."
-                    } else {
-                        "PDF mit ${result.processedPages} Seiten gelesen. Prüfe jetzt die gefundenen Hinweise."
+                val combinedHints = mutableListOf<DocumentHints>()
+                var successful = 0
+                var failed = 0
+                var pagesRead = 0
+                uris.forEachIndexed { index, uri ->
+                    scanMessage = "PDF ${index + 1} von ${uris.size} wird gelesen …"
+                    try {
+                        val result = PdfTextExtractor.extract(context, uri)
+                        val title = pdfDisplayName(context, uri)
+                        onAdd(title, result.text)
+                        combinedHints.add(DocumentHintParser.parse(result.text))
+                        pagesRead += result.processedPages
+                        successful++
+                    } catch (_: Exception) {
+                        failed++
                     }
-                } catch (error: Exception) {
-                    scanMessage = error.message?.takeIf { it.isNotBlank() }
-                        ?: "Das PDF konnte nicht gelesen werden. Bitte eine andere Datei wählen."
-                } finally {
-                    scanning = false
                 }
+                if (combinedHints.isNotEmpty()) {
+                    reviewHints = DocumentHints(
+                        dates = combinedHints.flatMap { it.dates }.distinct(),
+                        amounts = combinedHints.flatMap { it.amounts }.distinct(),
+                        actionLines = combinedHints.flatMap { it.actionLines }.distinct()
+                    )
+                }
+                scanMessage = "$successful von ${uris.size} PDFs gelesen · $pagesRead Seiten" +
+                    if (failed > 0) " · $failed fehlgeschlagen" else "" +
+                    if (combinedHints.isNotEmpty()) ". Hinweise bitte prüfen." else "."
+                scanning = false
             }
         }
     }
@@ -491,10 +518,10 @@ private fun DocumentsScreen(documents: List<DocumentItem>, onAdd: (String, Strin
             Column(Modifier.padding(16.dp)) {
                 Text("Dokumente sammeln", color = Navy, fontWeight = FontWeight.Bold, fontSize = 17.sp)
                 Spacer(Modifier.height(5.dp))
-                Text("Fotografiere, wähle ein Bild oder importiere ein PDF. KinderKompass liest den Text automatisch aus.", color = Muted, fontSize = 13.sp)
+                Text("Wähle mehrere Fotos oder PDFs gleichzeitig aus. KinderKomPass liest die Dokumente nacheinander und sammelt erkannte Hinweise.", color = Muted, fontSize = 13.sp)
                 Spacer(Modifier.height(12.dp))
                 Button(onClick = { imagePicker.launch("image/*") }, enabled = !scanning, colors = ButtonDefaults.buttonColors(containerColor = Turquoise), modifier = Modifier.fillMaxWidth()) {
-                    Icon(Icons.Default.CameraAlt, null); Spacer(Modifier.width(6.dp)); Text(if (scanning) "Wird gelesen …" else "Foto auswählen und Text erkennen")
+                    Icon(Icons.Default.CameraAlt, null); Spacer(Modifier.width(6.dp)); Text(if (scanning) "Wird gelesen …" else "Mehrere Fotos auswählen")
                 }
                 OutlinedButton(
                     onClick = { pdfPicker.launch(arrayOf("application/pdf")) },
@@ -502,7 +529,7 @@ private fun DocumentsScreen(documents: List<DocumentItem>, onAdd: (String, Strin
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Icon(Icons.Default.PictureAsPdf, null); Spacer(Modifier.width(6.dp))
-                    Text(if (scanning) "PDF wird gelesen …" else "PDF auswählen und Text erkennen")
+                    Text(if (scanning) "PDF wird gelesen …" else "Mehrere PDFs auswählen")
                 }
                 OutlinedButton(onClick = { showDialog = true }, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Default.Add, null); Spacer(Modifier.width(6.dp)); Text("Hinweis manuell speichern")
