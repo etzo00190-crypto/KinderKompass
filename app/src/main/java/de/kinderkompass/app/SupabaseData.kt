@@ -142,7 +142,10 @@ internal object SupabaseData {
 
     suspend fun archiveChild(token: String, familyId: String, childId: String) {
         val filter = "children?id=eq.$childId&family_id=eq.$familyId"
-        val body = JSONObject().put("archived_at", java.time.Instant.now().toString()).toString()
+        val timestamp = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", java.util.Locale.US).apply {
+            timeZone = java.util.TimeZone.getTimeZone("UTC")
+        }.format(java.util.Date())
+        val body = JSONObject().put("archived_at", timestamp).toString()
         request(filter, token, "PATCH", body, "return=minimal")
     }
 
