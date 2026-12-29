@@ -1197,7 +1197,16 @@ private fun KinderkompassApp() {
                                     syncError = "Cloud-Versionen konnten nicht aktualisiert werden. Deine lokale Fassung bleibt geschützt. ${refreshError.message ?: ""}"
                                 }
                             }
-                @Composable
+                        }
+                    }) { Text("Lokale Fassung behalten", color = Navy) }
+                }
+            )
+        }
+    }
+}
+
+
+@Composable
 private fun KinderKompassLogo(modifier: Modifier = Modifier) {
     Image(
         painter = painterResource(id = R.drawable.ic_launcher_original),
@@ -1205,10 +1214,6 @@ private fun KinderKompassLogo(modifier: Modifier = Modifier) {
         modifier = modifier,
         contentScale = ContentScale.Fit
     )
-}
-nit * .012f)
-        drawLine(Turquoise, Offset(w * .51f, h * .865f), Offset(w * .59f, h * .865f), strokeWidth = unit * .012f)
-    }
 }
 
 @Composable
