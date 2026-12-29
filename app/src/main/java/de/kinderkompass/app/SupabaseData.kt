@@ -86,7 +86,7 @@ internal object SupabaseData {
         }
         val documents = (0 until documentRows.length()).mapNotNull { i ->
             documentRows.optJSONObject(i)?.let { row ->
-                decodeDocument(row.optString("id"), row.optString("title"), row.optString("extracted_text"), row.optString("child_id").takeIf { it.isNotBlank() && it != "null" })
+                decodeDocument(row.optString("id"), row.optString("title"), row.optString("extracted_text"), row.optString("child_id").takeIf { it.isNotBlank() && it != "null" }, row.optString("storage_path").takeIf { it.isNotBlank() && it != "null" })
             }
         }
         val children = (0 until childRows.length()).mapNotNull { i -> childRows.optJSONObject(i)?.let { row -> requireUuid(row.optString("id"), "Kind"); ChildProfile(row.optString("id"), row.optString("first_name"), row.optString("school_or_daycare"), !row.isNull("archived_at")) } }
@@ -137,7 +137,7 @@ internal object SupabaseData {
         }
         documents.filterNot { "document:${it.id}" in deletedKeys }.forEach { item ->
             item.childId?.let { requireUuid(it, "Kind") }
-            val row = JSONObject().put("title", item.title).put("extracted_text", encodeDocument(item)).put("child_id", item.childId ?: JSONObject.NULL)
+            val row = JSONObject().put("title", item.title).put("extracted_text", encodeDocument(item)).put("storage_path", item.storagePath ?: JSONObject.NULL).put("child_id", item.childId ?: JSONObject.NULL)
             save("documents", "document", item.id, row)
         }
         deletedRecords.groupBy { it.type }.forEach { (type, records) ->
@@ -150,6 +150,63 @@ internal object SupabaseData {
                 }
             }
         }
+    }
+
+
+    suspend fun uploadOriginalDocument(
+        token: String, familyId: String, documentId: String, bytes: ByteArray, mimeType: String
+    ): String = withContext(Dispatchers.IO) {
+        requireUuid(familyId, "Familie")
+        requireUuid(documentId, "Dokument")
+        require(bytes.isNotEmpty() && bytes.size <= 20 * 1024 * 1024) { "Die Datei muss kleiner als 20 MB sein." }
+        val extension = when (mimeType.lowercase()) {
+            "application/pdf" -> "pdf"
+            "image/jpeg" -> "jpg"
+            "image/png" -> "png"
+            "image/webp" -> "webp"
+            else -> throw IllegalArgumentException("Dieses Dateiformat wird nicht unterstützt.")
+        }
+        val path = "$familyId/$documentId.$extension"
+        val base = URL(BuildConfig.SUPABASE_URL.trimEnd('/') + "/")
+        require(base.protocol.equals("https", true) && BuildConfig.SUPABASE_PUBLISHABLE_KEY.isNotBlank())
+        val connection = URL(base, "storage/v1/object/family-documents/$path").openConnection() as HttpURLConnection
+        try {
+            connection.requestMethod = "POST"
+            connection.connectTimeout = 20000
+            connection.readTimeout = 30000
+            connection.instanceFollowRedirects = false
+            connection.doOutput = true
+            connection.setRequestProperty("apikey", BuildConfig.SUPABASE_PUBLISHABLE_KEY)
+            connection.setRequestProperty("Authorization", "Bearer $token")
+            connection.setRequestProperty("Content-Type", mimeType)
+            connection.setRequestProperty("x-upsert", "true")
+            connection.outputStream.use { it.write(bytes) }
+            val code = connection.responseCode
+            if (code !in 200..299) throw IllegalStateException("Das Originaldokument konnte nicht sicher gespeichert werden.")
+            path
+        } finally { connection.disconnect() }
+    }
+
+    suspend fun createDocumentSignedUrl(token: String, storagePath: String): String = withContext(Dispatchers.IO) {
+        require(storagePath.matches(Regex("^[0-9a-fA-F-]{36}/[0-9a-fA-F-]{36}\\.(pdf|jpg|png|webp)$"))) {
+            "Ungültiger Dokumentpfad."
+        }
+        val base = URL(BuildConfig.SUPABASE_URL.trimEnd('/') + "/")
+        val connection = URL(base, "storage/v1/object/sign/family-documents/$storagePath").openConnection() as HttpURLConnection
+        try {
+            connection.requestMethod = "POST"
+            connection.connectTimeout = 15000
+            connection.readTimeout = 15000
+            connection.doOutput = true
+            connection.setRequestProperty("apikey", BuildConfig.SUPABASE_PUBLISHABLE_KEY)
+            connection.setRequestProperty("Authorization", "Bearer $token")
+            connection.setRequestProperty("Content-Type", "application/json")
+            connection.outputStream.use { it.write("{\"expiresIn\":300}".toByteArray(Charsets.UTF_8)) }
+            val code = connection.responseCode
+            if (code !in 200..299) throw IllegalStateException("Das Originaldokument kann gerade nicht geöffnet werden.")
+            val signed = JSONObject(connection.inputStream.bufferedReader().use { it.readText() }).optString("signedURL")
+            if (signed.startsWith("https://")) signed else URL(base, signed.trimStart('/')).toString()
+        } finally { connection.disconnect() }
     }
 
     suspend fun addChild(token: String, familyId: String, firstName: String, schoolOrDaycare: String) {
@@ -193,11 +250,11 @@ internal object SupabaseData {
             .put("changeSummary", item.changeSummary)
             .toString()
 
-    private fun decodeDocument(id: String, title: String, storedText: String, childId: String? = null): DocumentItem {
-        if (!storedText.startsWith(DOCUMENT_MARKER)) return DocumentItem(id, title, storedText, childId = childId)
+    private fun decodeDocument(id: String, title: String, storedText: String, childId: String? = null, storagePath: String? = null): DocumentItem {
+        if (!storedText.startsWith(DOCUMENT_MARKER)) return DocumentItem(id, title, storedText, childId = childId, storagePath = storagePath)
         return try {
             val payload = JSONObject(storedText.removePrefix(DOCUMENT_MARKER))
-            DocumentItem(id, title, payload.optString("note"), payload.optString("previousNote"), payload.optString("changeSummary"), childId)
+            DocumentItem(id, title, payload.optString("note"), payload.optString("previousNote"), payload.optString("changeSummary"), childId, storagePath)
         } catch (_: Exception) {
             DocumentItem(id, title, storedText, childId = childId)
         }
