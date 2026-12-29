@@ -29,6 +29,7 @@ import androidx.core.content.ContextCompat
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -45,6 +46,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.shape.RoundedCornerShape
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlinx.coroutines.delay
@@ -53,10 +55,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.google.android.gms.tasks.Tasks
 
-private val Navy = Color(0xFF142B45)
-private val Turquoise = Color(0xFF20B8AD)
-private val SoftBackground = Color(0xFFF3F7F8)
-private val Muted = Color(0xFF627384)
+private val Navy = Color(0xFF34483D)
+private val Turquoise = Color(0xFF789783)
+private val SoftBackground = Color(0xFFF7F5ED)
+private val Muted = Color(0xFF6B786E)
+private val PaleGreen = Color(0xFFDCE9DE)
+private val Sand = Color(0xFFE9DCC9)
 
 private fun hasValidatedInternet(context: Context): Boolean {
     val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
@@ -522,14 +526,13 @@ class MainActivity : FragmentActivity() {
 private fun KinderkompassApp() {
     val tabs = listOf(
         TabItem("Start", Icons.Default.Home),
-        TabItem("Dokumente", Icons.Default.Folder),
-        TabItem("Kalender", Icons.Default.CalendarMonth),
         TabItem("Aufgaben", Icons.Default.CheckCircle),
-        TabItem("Kinder", Icons.Default.Face),
+        TabItem("Kalender", Icons.Default.CalendarMonth),
         TabItem("Familie", Icons.Default.People),
-        TabItem("Sicherheit", Icons.Default.Lock)
+        TabItem("Mehr", Icons.Default.Menu)
     )
     var selected by remember { mutableIntStateOf(0) }
+    var moreSection by remember { mutableStateOf("Übersicht") }
     var signedInEmail by remember { mutableStateOf<String?>(null) }
     var accessToken by remember { mutableStateOf<String?>(null) }
     var refreshToken by remember { mutableStateOf<String?>(null) }
@@ -864,15 +867,43 @@ private fun KinderkompassApp() {
         }
     }
 
-    MaterialTheme(colorScheme = lightColorScheme(primary = Navy, secondary = Turquoise, background = SoftBackground, surface = Color.White)) {
+    MaterialTheme(
+        colorScheme = lightColorScheme(
+            primary = Turquoise,
+            secondary = Navy,
+            background = SoftBackground,
+            surface = Color.White,
+            onPrimary = Color.White,
+            onSurface = Navy
+        ),
+        shapes = MaterialTheme.shapes.copy(
+            small = RoundedCornerShape(14.dp),
+            medium = RoundedCornerShape(20.dp),
+            large = RoundedCornerShape(26.dp)
+        )
+    ) {
         Scaffold(
             containerColor = SoftBackground,
             bottomBar = {
-                NavigationBar(containerColor = Color.White) {
+                NavigationBar(
+                    containerColor = Color.White,
+                    contentColor = Navy,
+                    tonalElevation = 8.dp
+                ) {
                     tabs.forEachIndexed { index, tab ->
-                        NavigationBarItem(selected = selected == index, onClick = { selected = index },
+                        NavigationBarItem(
+                            selected = selected == index,
+                            onClick = { selected = index },
                             icon = { Icon(tab.icon, contentDescription = tab.title) },
-                            label = { Text(tab.title, fontSize = 10.sp) })
+                            label = { Text(tab.title, fontSize = 10.sp, fontWeight = if (selected == index) FontWeight.Bold else FontWeight.Medium) },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = Navy,
+                                selectedTextColor = Navy,
+                                indicatorColor = PaleGreen,
+                                unselectedIconColor = Muted,
+                                unselectedTextColor = Muted
+                            )
+                        )
                     }
                 }
             }
@@ -883,7 +914,7 @@ private fun KinderkompassApp() {
                     Spacer(Modifier.width(13.dp))
                     Column(Modifier.weight(1f)) {
                         Text("KINDERKOMPASS", color = Turquoise, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-                        Text(tabs[selected].title, color = Navy, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                        Text(if (selected == 4) moreSection else tabs[selected].title, color = Navy, fontSize = 28.sp, fontWeight = FontWeight.Bold)
                         if (signedInEmail != null) {
                             val status = when {
                                 !isOnline -> "Offline · Änderungen bleiben lokal gespeichert"
@@ -904,69 +935,34 @@ private fun KinderkompassApp() {
                 }
                 when (selected) {
                     0 -> HomeScreen(tasks, events, documents)
-                    1 -> DocumentsScreen(
-                        documents = documents,
-                        children = children,
-                        onDelete = { id -> documents.removeAll { it.id == id }; deletedRecords.add(DeletedRecord("document", id)) },
-                        onAdd = { title, note, childId ->
-                            val previous = documents.lastOrNull { it.title.trim().equals(title.trim(), ignoreCase = true) }
-                            val normalizedNew = normalizeDocumentText(note)
-                            val normalizedOld = previous?.let { normalizeDocumentText(it.note) }.orEmpty()
-                            if (previous == null || normalizedNew != normalizedOld) {
-                                val oldHints = previous?.let { DocumentHintParser.parse(it.note) }
-                                val newHints = DocumentHintParser.parse(note)
-                                val changes = mutableListOf<String>()
-                                if (oldHints != null && oldHints.dates != newHints.dates) {
-                                    changes.add("Termine: ${oldHints.dates.joinToString(", ").ifBlank { "keine" }} → ${newHints.dates.joinToString(", ").ifBlank { "keine" }}")
+                    1 -> TasksScreen(
+                        tasks, familyMembers, children,
+                        onAdd = { title, due, who, whoId, childId, recurrence ->
+                            tasks.add(TaskItem(java.util.UUID.randomUUID().toString(), title, due, who, assignedToId = whoId, childId = childId, recurrence = recurrence))
+                        },
+                        onToggle = { id ->
+                            val i = tasks.indexOfFirst { it.id == id }
+                            if (i >= 0) {
+                                val current = tasks[i]
+                                val markDone = !current.done
+                                tasks[i] = current.copy(done = markDone)
+                                if (markDone && current.recurrence != "none") {
+                                    nextRecurringDate(current.due, current.recurrence)?.let { next ->
+                                        tasks.add(current.copy(id = java.util.UUID.randomUUID().toString(), due = next, done = false))
+                                    }
                                 }
-                                if (oldHints != null && oldHints.amounts != newHints.amounts) {
-                                    changes.add("Beträge: ${oldHints.amounts.joinToString(", ").ifBlank { "keine" }} → ${newHints.amounts.joinToString(", ").ifBlank { "keine" }}")
-                                }
-                                if (oldHints != null && oldHints.actionLines != newHints.actionLines) changes.add("Aufgaben- oder Fristtexte wurden geändert.")
-                                documents.add(
-                                    DocumentItem(
-                                        java.util.UUID.randomUUID().toString(),
-                                        title,
-                                        note,
-                                        previousNote = previous?.note.orEmpty(),
-                                        changeSummary = if (previous == null) "" else changes.joinToString("\\n").ifBlank { "Der erkannte Dokumenttext wurde geändert." },
-                                        childId = childId
-                                    )
-                                )
                             }
                         },
-                        onApplyHints = { hints, childId ->
-                            hints.dates.forEach { date -> events.add(CalendarEntry(java.util.UUID.randomUUID().toString(), "Termin aus Schreiben", date, "Automatisch erkannt – bitte Angaben prüfen.", childId)) }
-                            hints.actionLines.forEach { line ->
-                                val label = when {
-                                    line in hints.urgentLines -> "🔴 Dringend: "
-                                    line in hints.paymentLines -> "💶 Zahlung: "
-                                    else -> ""
-                                }
-                                tasks.add(TaskItem(java.util.UUID.randomUUID().toString(), label + line, hints.dates.firstOrNull() ?: "", "Noch nicht zugeteilt", childId = childId))
-                            }
-                        }
+                        onDelete = { id -> tasks.removeAll { it.id == id }; deletedRecords.add(DeletedRecord("task", id)) }
                     )
-                    2 -> CalendarScreen(events, children, onAdd = { title, date, note, childId, recurrence -> events.add(CalendarEntry(java.util.UUID.randomUUID().toString(), title, date, note, childId, recurrence)) }, onDelete = { id -> events.removeAll { it.id == id }; deletedRecords.add(DeletedRecord("event", id)) })
-                    3 -> TasksScreen(tasks, familyMembers, children,
-                        onAdd = { title, due, who, whoId, childId, recurrence -> tasks.add(TaskItem(java.util.UUID.randomUUID().toString(), title, due, who, assignedToId = whoId, childId = childId, recurrence = recurrence)) },
-                        onToggle = { id -> val i = tasks.indexOfFirst { it.id == id }; if (i >= 0) { val current = tasks[i]; val markDone = !current.done; tasks[i] = current.copy(done = markDone); if (markDone && current.recurrence != "none") nextRecurringDate(current.due, current.recurrence)?.let { next -> tasks.add(current.copy(id = java.util.UUID.randomUUID().toString(), due = next, done = false)) } } },
-                        onDelete = { id -> tasks.removeAll { it.id == id }; deletedRecords.add(DeletedRecord("task", id)) })
-                    4 -> ChildOverviewScreen(children, tasks, events, documents, onRestoreChild = { childId ->
-                         val token = accessToken
-                         val fid = familyId
-                         if (!token.isNullOrBlank() && !fid.isNullOrBlank()) {
-                             conflictScope.launch {
-                                 try {
-                                     SupabaseData.restoreChild(token, fid, childId)
-                                     val refreshed = SupabaseData.loadAll(token, fid, userId.orEmpty())
-                                     children.clear(); children.addAll(refreshed.children)
-                                     syncError = null
-                                 } catch (e: Exception) { syncError = e.message ?: "Kinderprofil konnte nicht wiederhergestellt werden." }
-                             }
-                         }
-                     })
-                    5 -> FamilyScreen(
+                    2 -> CalendarScreen(
+                        events, children,
+                        onAdd = { title, date, note, childId, recurrence ->
+                            events.add(CalendarEntry(java.util.UUID.randomUUID().toString(), title, date, note, childId, recurrence))
+                        },
+                        onDelete = { id -> events.removeAll { it.id == id }; deletedRecords.add(DeletedRecord("event", id)) }
+                    )
+                    3 -> FamilyScreen(
                         signedInEmail = signedInEmail,
                         accessToken = accessToken,
                         familyId = familyId,
@@ -1002,24 +998,19 @@ private fun KinderkompassApp() {
                             }
                         },
                         onSignedIn = { email, token, refresh, id ->
-                            // Eine Sitzung erst übernehmen, wenn alle Pflichtfelder gültig
-                            // und die verschlüsselte Speicherung erfolgreich abgeschlossen ist.
-                            if (!email.isBlank() && !token.isNullOrBlank() &&
-                                !refresh.isNullOrBlank() && id.isNotBlank()) {
+                            if (!email.isBlank() && !token.isNullOrBlank() && !refresh.isNullOrBlank() && id.isNotBlank()) {
                                 LocalStore.saveSession(context, email, token, refresh, id)
                                 signedInEmail = email
                                 accessToken = token
                                 refreshToken = refresh
                                 userId = id
                             } else {
-                                // Unvollständige Auth-Antwort nicht als Anmeldung anzeigen.
                                 throw IllegalStateException("Die Anmeldung lieferte keine vollständigen Sitzungsdaten. Bitte versuche es erneut.")
                             }
                         },
                         onFamilyChanged = { familyRefresh++ },
                         canLeaveFamily = syncReady && !localChangesPending && !syncConflictPending,
                         onSignOut = {
-                            // Erst die Sitzung dauerhaft löschen; UI-Zustand nur danach zurücksetzen.
                             LocalStore.clearSession(context)
                             signedInEmail = null
                             accessToken = null
@@ -1041,7 +1032,77 @@ private fun KinderkompassApp() {
                             syncedDocuments = documents.toList()
                         }
                     )
-                    6 -> AppLockSettingsScreen(context)
+                    4 -> {
+                        if (moreSection == "Übersicht") {
+                            MoreHubScreen(
+                                onDocuments = { moreSection = "Dokumente" },
+                                onChildren = { moreSection = "Kinder" },
+                                onStatistics = { moreSection = "Statistik" },
+                                onSecurity = { moreSection = "Sicherheit" }
+                            )
+                        } else {
+                            Column(Modifier.fillMaxSize()) {
+                                TextButton(onClick = { moreSection = "Übersicht" }, modifier = Modifier.padding(horizontal = 16.dp)) {
+                                    Icon(Icons.Default.ArrowBack, contentDescription = null)
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Zurück zu Mehr")
+                                }
+                                when (moreSection) {
+                                    "Dokumente" -> DocumentsScreen(
+                                        documents = documents,
+                                        children = children,
+                                        onDelete = { id -> documents.removeAll { it.id == id }; deletedRecords.add(DeletedRecord("document", id)) },
+                                        onAdd = { title, note, childId ->
+                                            val previous = documents.lastOrNull { it.title.trim().equals(title.trim(), ignoreCase = true) }
+                                            val normalizedNew = normalizeDocumentText(note)
+                                            val normalizedOld = previous?.let { normalizeDocumentText(it.note) }.orEmpty()
+                                            if (previous == null || normalizedNew != normalizedOld) {
+                                                val oldHints = previous?.let { DocumentHintParser.parse(it.note) }
+                                                val newHints = DocumentHintParser.parse(note)
+                                                val changes = mutableListOf<String>()
+                                                if (oldHints != null && oldHints.dates != newHints.dates) changes.add("Termine: ${oldHints.dates.joinToString(", ").ifBlank { "keine" }} → ${newHints.dates.joinToString(", ").ifBlank { "keine" }}")
+                                                if (oldHints != null && oldHints.amounts != newHints.amounts) changes.add("Beträge: ${oldHints.amounts.joinToString(", ").ifBlank { "keine" }} → ${newHints.amounts.joinToString(", ").ifBlank { "keine" }}")
+                                                if (oldHints != null && oldHints.actionLines != newHints.actionLines) changes.add("Aufgaben- oder Fristtexte wurden geändert.")
+                                                documents.add(DocumentItem(
+                                                    java.util.UUID.randomUUID().toString(), title, note,
+                                                    previousNote = previous?.note.orEmpty(),
+                                                    changeSummary = if (previous == null) "" else changes.joinToString("\\n").ifBlank { "Der erkannte Dokumenttext wurde geändert." },
+                                                    childId = childId
+                                                ))
+                                            }
+                                        },
+                                        onApplyHints = { hints, childId ->
+                                            hints.dates.forEach { date -> events.add(CalendarEntry(java.util.UUID.randomUUID().toString(), "Termin aus Schreiben", date, "Automatisch erkannt – bitte Angaben prüfen.", childId)) }
+                                            hints.actionLines.forEach { line ->
+                                                val label = when {
+                                                    line in hints.urgentLines -> "🔴 Dringend: "
+                                                    line in hints.paymentLines -> "💶 Zahlung: "
+                                                    else -> ""
+                                                }
+                                                tasks.add(TaskItem(java.util.UUID.randomUUID().toString(), label + line, hints.dates.firstOrNull() ?: "", "Noch nicht zugeteilt", childId = childId))
+                                            }
+                                        }
+                                    )
+                                    "Kinder" -> ChildOverviewScreen(children, tasks, events, documents, onRestoreChild = { childId ->
+                                        val token = accessToken
+                                        val fid = familyId
+                                        if (!token.isNullOrBlank() && !fid.isNullOrBlank()) {
+                                            conflictScope.launch {
+                                                try {
+                                                    SupabaseData.restoreChild(token, fid, childId)
+                                                    val refreshed = SupabaseData.loadAll(token, fid, userId.orEmpty())
+                                                    children.clear(); children.addAll(refreshed.children)
+                                                    syncError = null
+                                                } catch (e: Exception) { syncError = e.message ?: "Kinderprofil konnte nicht wiederhergestellt werden." }
+                                            }
+                                        }
+                                    })
+                                    "Statistik" -> StatisticsScreen(tasks, events, documents, children)
+                                    "Sicherheit" -> AppLockSettingsScreen(context)
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -1150,7 +1211,7 @@ private fun KinderKompassLogo(modifier: Modifier = Modifier) {
         val unit = minOf(w, h)
         val cx = w / 2f
         val cy = h / 2f
-        drawCircle(Color(0xFFE9F8F6), radius = unit * .49f, center = Offset(cx, cy))
+        drawCircle(PaleGreen, radius = unit * .49f, center = Offset(cx, cy))
         drawCircle(Turquoise, radius = unit * .455f, center = Offset(cx, cy), style = Stroke(width = unit * .035f))
         // Kompassnadel und kleiner Richtungsstern
         val needle = Path().apply {
@@ -1331,6 +1392,95 @@ private fun SummaryCard(title: String, count: String, subtitle: String, icon: an
             }
             Text(count, color = Navy, fontSize = 24.sp, fontWeight = FontWeight.Bold)
         }
+    }
+}
+
+@Composable
+private fun MoreHubScreen(
+    onDocuments: () -> Unit,
+    onChildren: () -> Unit,
+    onStatistics: () -> Unit,
+    onSecurity: () -> Unit
+) {
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Text("Weitere Bereiche", color = Navy, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(4.dp))
+            Text("Alles rund um eure Familienorganisation an einem Ort.", color = Muted, fontSize = 14.sp)
+        }
+        item { MoreMenuCard("Dokumente", "Briefe, PDFs und erkannte Hinweise", Icons.Default.Folder, onDocuments) }
+        item { MoreMenuCard("Kinder", "Profile und zugeordnete Einträge", Icons.Default.Face, onChildren) }
+        item { MoreMenuCard("Statistik", "Aufgaben, Termine und Familienübersicht", Icons.Default.BarChart, onStatistics) }
+        item { MoreMenuCard("Sicherheit", "App-Sperre und Privatsphäre", Icons.Default.Lock, onSecurity) }
+    }
+}
+
+@Composable
+private fun MoreMenuCard(
+    title: String,
+    description: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    onClick: () -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier.size(46.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                    drawCircle(PaleGreen)
+                }
+                Icon(icon, contentDescription = null, tint = Navy)
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(title, color = Navy, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+                Text(description, color = Muted, fontSize = 12.sp)
+            }
+            Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Turquoise)
+        }
+    }
+}
+
+@Composable
+private fun StatisticsScreen(
+    tasks: List<TaskItem>,
+    events: List<CalendarEntry>,
+    documents: List<DocumentItem>,
+    children: List<ChildProfile>
+) {
+    val completed = tasks.count { it.done }
+    val open = tasks.count { !it.done }
+    val overdue = tasks.count { task ->
+        !task.done && DateNormalizer.parse(task.due)?.isBefore(java.time.LocalDate.now()) == true
+    }
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Text("Euer Familienüberblick", color = Navy, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text("Ein kompakter Überblick über eure Organisation.", color = Muted, fontSize = 13.sp)
+        }
+        item { SummaryCard("Offene Aufgaben", open.toString(), "noch zu erledigen", Icons.Default.CheckCircle) }
+        item { SummaryCard("Erledigte Aufgaben", completed.toString(), "bereits abgeschlossen", Icons.Default.TaskAlt) }
+        item { SummaryCard("Überfällige Aufgaben", overdue.toString(), "bitte im Blick behalten", Icons.Default.Schedule) }
+        item { SummaryCard("Termine", events.size.toString(), "im Familienkalender", Icons.Default.CalendarMonth) }
+        item { SummaryCard("Dokumente", documents.size.toString(), "gespeicherte Schreiben", Icons.Default.Folder) }
+        item { SummaryCard("Kinderprofile", children.count { !it.archived }.toString(), "aktive Profile", Icons.Default.Face) }
     }
 }
 
