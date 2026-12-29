@@ -168,9 +168,11 @@ private fun KinderkompassApp() {
                     SupabaseData.pushAll(accessToken!!, familyId!!, userId!!, changedTasks, changedEvents, changedDocuments, deletedSnapshot)
                 }
 
-                syncedTasks = syncedTasks.filterNot { old -> old.id in deletedTaskIds || changedTasks.any { it.id == old.id } } + changedTasks
-                syncedEvents = syncedEvents.filterNot { old -> old.id in deletedEventIds || changedEvents.any { it.id == old.id } } + changedEvents
-                syncedDocuments = syncedDocuments.filterNot { old -> old.id in deletedDocumentIds || changedDocuments.any { it.id == old.id } } + changedDocuments
+                // Den exakten lokalen Snapshot als neue Basis übernehmen und Reihenfolge erhalten.
+                // Änderungen, die während des Uploads dazukommen, bleiben dadurch als Differenz sichtbar.
+                syncedTasks = taskSnapshot.filterNot { it.id in deletedTaskIds }
+                syncedEvents = eventSnapshot.filterNot { it.id in deletedEventIds }
+                syncedDocuments = documentSnapshot.filterNot { it.id in deletedDocumentIds }
                 deletedRecords.removeAll { it in deletedSnapshot }
                 syncError = null
                 localChangesPending = tasks.toList() != syncedTasks ||
