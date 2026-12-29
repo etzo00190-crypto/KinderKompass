@@ -124,10 +124,9 @@ internal object SupabaseAuth {
             val raw = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
             val json = try { JSONObject(raw) } catch (_: Exception) { JSONObject() }
             if (code !in 200..299) {
-                val error = json.optString("msg").ifBlank { json.optString("message") }
-                    .ifBlank { json.optString("error_description") }
-                    .ifBlank { "Anmeldung fehlgeschlagen (HTTP $code)." }
-                throw IllegalStateException(error)
+                // Keine konto- oder serverbezogenen Auth-Details an die Oberfläche geben.
+                // So verrät die Fehlermeldung auch nicht, ob eine E-Mail registriert ist.
+                throw IllegalStateException("Anmeldung oder Registrierung konnte nicht abgeschlossen werden. Bitte prüfe deine Eingaben und versuche es erneut.")
             }
             val token = json.optString("access_token").takeIf { it.isNotBlank() }
             val refresh = json.optString("refresh_token").takeIf { it.isNotBlank() }
