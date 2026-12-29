@@ -47,7 +47,7 @@ private val Muted = Color(0xFF627384)
 private data class TabItem(val title: String, val icon: androidx.compose.ui.graphics.vector.ImageVector)
 internal data class TaskItem(val id: String, val title: String, val due: String, val assignedTo: String, val done: Boolean = false, val assignedToId: String? = null)
 internal data class CalendarEntry(val id: String, val title: String, val date: String, val note: String)
-internal data class DocumentItem(val id: String, val title: String, val note: String)
+internal data class DocumentItem(val id: String, val title: String, val note: String, val previousNote: String = "", val changeSummary: String = "")
 
 private object LocalStore {
     private const val PREFS = "kinderkompass_local_data"
@@ -64,7 +64,7 @@ private object LocalStore {
     }
 
     fun loadDocuments(context: Context): List<DocumentItem> = read(context, DOCUMENTS) { o ->
-        DocumentItem(o.optString("id"), o.optString("title"), o.optString("note"))
+        DocumentItem(o.optString("id"), o.optString("title"), o.optString("note"), o.optString("previousNote"), o.optString("changeSummary"))
     }
 
     fun save(context: Context, tasks: List<TaskItem>, events: List<CalendarEntry>, documents: List<DocumentItem>) {
@@ -72,7 +72,7 @@ private object LocalStore {
         prefs.edit()
             .putString(TASKS, JSONArray().apply { tasks.forEach { put(JSONObject().put("id", it.id).put("title", it.title).put("due", it.due).put("assignedTo", it.assignedTo).put("done", it.done).put("assignedToId", it.assignedToId)) } }.toString())
             .putString(EVENTS, JSONArray().apply { events.forEach { put(JSONObject().put("id", it.id).put("title", it.title).put("date", it.date).put("note", it.note)) } }.toString())
-            .putString(DOCUMENTS, JSONArray().apply { documents.forEach { put(JSONObject().put("id", it.id).put("title", it.title).put("note", it.note)) } }.toString())
+            .putString(DOCUMENTS, JSONArray().apply { documents.forEach { put(JSONObject().put("id", it.id).put("title", it.title).put("note", it.note).put("previousNote", it.previousNote).put("changeSummary", it.changeSummary)) } }.toString())
             .apply()
     }
 
@@ -226,7 +226,32 @@ private fun KinderkompassApp() {
                     0 -> HomeScreen(tasks, events, documents)
                     1 -> DocumentsScreen(
                         documents = documents,
-                        onAdd = { title, note -> documents.add(DocumentItem(java.util.UUID.randomUUID().toString(), title, note)) },
+                        onAdd = { title, note ->
+                            val previous = documents.lastOrNull { it.title.trim().equals(title.trim(), ignoreCase = true) }
+                            val normalizedNew = normalizeDocumentText(note)
+                            val normalizedOld = previous?.let { normalizeDocumentText(it.note) }.orEmpty()
+                            if (previous == null || normalizedNew != normalizedOld) {
+                                val oldHints = previous?.let { DocumentHintParser.parse(it.note) }
+                                val newHints = DocumentHintParser.parse(note)
+                                val changes = mutableListOf<String>()
+                                if (oldHints != null && oldHints.dates != newHints.dates) {
+                                    changes.add("Termine: ${oldHints.dates.joinToString(", ").ifBlank { "keine" }} → ${newHints.dates.joinToString(", ").ifBlank { "keine" }}")
+                                }
+                                if (oldHints != null && oldHints.amounts != newHints.amounts) {
+                                    changes.add("Beträge: ${oldHints.amounts.joinToString(", ").ifBlank { "keine" }} → ${newHints.amounts.joinToString(", ").ifBlank { "keine" }}")
+                                }
+                                if (oldHints != null && oldHints.actionLines != newHints.actionLines) changes.add("Aufgaben- oder Fristtexte wurden geändert.")
+                                documents.add(
+                                    DocumentItem(
+                                        java.util.UUID.randomUUID().toString(),
+                                        title,
+                                        note,
+                                        previousNote = previous?.note.orEmpty(),
+                                        changeSummary = if (previous == null) "" else changes.joinToString("\\n").ifBlank { "Der erkannte Dokumenttext wurde geändert." }
+                                    )
+                                )
+                            }
+                        },
                         onApplyHints = { hints ->
                             hints.dates.forEach { date -> events.add(CalendarEntry(java.util.UUID.randomUUID().toString(), "Termin aus Schreiben", date, "Automatisch erkannt – bitte Angaben prüfen.")) }
                             hints.actionLines.forEach { line ->
@@ -559,7 +584,15 @@ private fun DocumentsScreen(documents: List<DocumentItem>, onAdd: (String, Strin
         else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             items(documents) { doc ->
                 Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp)) { Text(doc.title, color = Navy, fontWeight = FontWeight.Bold); Text(doc.note, color = Muted, fontSize = 13.sp) }
+                    Column(Modifier.padding(16.dp)) {
+                        Text(doc.title, color = Navy, fontWeight = FontWeight.Bold)
+                        if (doc.changeSummary.isNotBlank()) {
+                            Text("ÄNDERUNG ERKANNT", color = Color(0xFFB26A00), fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                            Text(doc.changeSummary, color = Navy, fontSize = 12.sp)
+                            Text("Vorherige Fassung bleibt gespeichert.", color = Muted, fontSize = 11.sp)
+                        }
+                        Text(doc.note, color = Muted, fontSize = 13.sp, maxLines = 8)
+                    }
                 }
             }
         }
@@ -599,6 +632,12 @@ private fun DocumentsScreen(documents: List<DocumentItem>, onAdd: (String, Strin
     }
 }
 
+
+private fun normalizeDocumentText(value: String): String =
+    value.lowercase()
+        .replace(Regex("\\s+"), " ")
+        .replace(Regex("[^\\p{L}\\p{N}€,.]"), "")
+        .trim()
 
 private fun pdfDisplayName(context: Context, uri: android.net.Uri): String {
     return try {
