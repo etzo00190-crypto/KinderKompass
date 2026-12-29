@@ -280,6 +280,20 @@ private fun KinderkompassApp() {
     }
 
     LaunchedEffect(tasks.toList(), events.toList()) {
+        val today = java.time.LocalDate.now()
+        events.toList().forEach { event ->
+            val eventDate = DateNormalizer.parse(event.date)
+            if (event.recurrence != "none" && eventDate != null && eventDate.isBefore(today)) {
+                var nextText = event.date
+                var nextDate = eventDate
+                while (!nextDate.isAfter(today)) {
+                    nextText = nextRecurringDate(nextText, event.recurrence) ?: break
+                    nextDate = DateNormalizer.parse(nextText) ?: break
+                }
+                val index = events.indexOfFirst { it.id == event.id }
+                if (index >= 0 && nextDate.isAfter(today)) events[index] = event.copy(date = nextText)
+            }
+        }
         ReminderScheduler.schedule(context, tasks.toList(), events.toList())
     }
 
