@@ -216,8 +216,8 @@ private fun KinderkompassApp() {
                     Column(Modifier.weight(1f)) {
                         Text("KINDERKOMPASS", color = Turquoise, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                         Text(tabs[selected].title, color = Navy, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                        if (signedInEmail != null && selected == 4) {
-                            val status = syncError ?: if (syncReady && familyId != null) "Familiendaten synchronisiert" else if (!syncReady) "Familiendaten werden geladen …" else "Noch keine Familie verbunden"
+                        if (signedInEmail != null) {
+                            val status = syncError ?: if (localChangesPending) "Änderungen werden synchronisiert …" else if (syncReady && familyId != null) "Mit beiden Elternkonten synchronisiert" else if (!syncReady) "Familiendaten werden geladen …" else "Noch keine Familie verbunden"
                             Text(status, color = if (syncError != null) MaterialTheme.colorScheme.error else Muted, fontSize = 12.sp)
                         }
                     }
