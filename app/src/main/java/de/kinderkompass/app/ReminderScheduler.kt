@@ -15,17 +15,26 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 internal object ReminderScheduler {
     private const val CHANNEL_ID = "kinderkompass_reminders"
     private const val REMINDER_TAG = "kinderkompass_scheduled_reminder"
+    private val scheduleMutex = Mutex()
 
-    internal fun schedule(context: Context, tasks: List<TaskItem>, events: List<CalendarEntry>) {
-        createChannel(context)
-        // Alte Zeitpläne vollständig entfernen, damit Änderungen und Erledigungen gelten.
-        WorkManager.getInstance(context).cancelAllWorkByTag(REMINDER_TAG)
+    internal suspend fun schedule(context: Context, tasks: List<TaskItem>, events: List<CalendarEntry>) =
+        scheduleMutex.withLock {
+            withContext(Dispatchers.IO) {
+                createChannel(context)
+                val manager = WorkManager.getInstance(context)
+                // Erst das bestätigte Löschen abwarten, dann neue Erinnerungen einplanen.
+                // So kann ein verzögerter Abbruch nicht die gerade neu angelegten Jobs löschen.
+                manager.cancelAllWorkByTag(REMINDER_TAG).result.get()
 
-        tasks.filter { !it.done && it.due.isNotBlank() }.forEach { task ->
+                tasks.filter { !it.done && it.due.isNotBlank() }.forEach { task ->
             val payment = task.title.contains("zahlung", ignoreCase = true) ||
                 task.title.contains("bezahlen", ignoreCase = true) ||
                 task.title.contains("überweisen", ignoreCase = true)
@@ -41,11 +50,12 @@ internal object ReminderScheduler {
             }
         }
 
-        events.filter { it.date.isNotBlank() }.forEach { event ->
-            enqueue(context, "event_${event.id}_1", event.date, 1L)
-            enqueue(context, "event_${event.id}_0", event.date, 0L)
+                events.filter { it.date.isNotBlank() }.forEach { event ->
+                    enqueue(context, "event_${event.id}_1", event.date, 1L)
+                    enqueue(context, "event_${event.id}_0", event.date, 0L)
+                }
+            }
         }
-    }
 
     private fun enqueue(context: Context, uniqueName: String, rawDate: String, daysBefore: Long) {
         val date = DateNormalizer.parse(rawDate) ?: return
@@ -59,7 +69,7 @@ internal object ReminderScheduler {
             .setInputData(workDataOf("id" to uniqueName.hashCode()))
             .addTag(REMINDER_TAG)
             .build()
-        WorkManager.getInstance(context).enqueueUniqueWork(uniqueName, ExistingWorkPolicy.REPLACE, request)
+        WorkManager.getInstance(context).enqueueUniqueWork(uniqueName, ExistingWorkPolicy.REPLACE, request).result.get()
     }
 
     private fun createChannel(context: Context) {
