@@ -584,7 +584,8 @@ private fun KinderkompassApp() {
                                 conflictScope.launch {
                                     try {
                                         SupabaseData.archiveChild(token, fid, childId)
-                                        children.removeAll { it.id == childId }
+                                        val refreshed = SupabaseData.loadAll(token, fid, userId.orEmpty())
+                                        children.clear(); children.addAll(refreshed.children)
                                         syncError = null
                                     } catch (e: Exception) { syncError = e.message ?: "Kind konnte nicht archiviert werden." }
                                 }
