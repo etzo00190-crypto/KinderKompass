@@ -23,6 +23,7 @@ create table if not exists public.children (
   family_id uuid not null references public.families(id) on delete cascade,
   first_name text not null,
   school_or_daycare text not null default '',
+  archived_at timestamptz,
   created_at timestamptz not null default now()
 );
 
