@@ -222,7 +222,7 @@ private fun KinderkompassApp() {
     var userId by remember { mutableStateOf<String?>(null) }
     var familyId by remember { mutableStateOf<String?>(null) }
     var syncReady by remember { mutableStateOf(false) }
-    var isOnline by remember { mutableStateOf(hasValidatedInternet(context)) }
+    var isOnline by remember { mutableStateOf(false) }
     var syncError by remember { mutableStateOf<String?>(null) }
     var familyRefresh by remember { mutableIntStateOf(0) }
     var familyMembers by remember { mutableStateOf<List<ParentMember>>(emptyList()) }
