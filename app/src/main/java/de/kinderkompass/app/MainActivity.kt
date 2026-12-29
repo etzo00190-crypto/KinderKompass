@@ -137,6 +137,11 @@ private fun KinderkompassApp() {
     var familyMembers by remember { mutableStateOf<List<ParentMember>>(emptyList()) }
     var localChangesPending by remember { mutableStateOf(false) }
     var syncConflictPending by remember { mutableStateOf(false) }
+    var showConflictDialog by remember { mutableStateOf(false) }
+    var conflictCloudTasks by remember { mutableStateOf<List<TaskItem>>(emptyList()) }
+    var conflictCloudEvents by remember { mutableStateOf<List<CalendarEntry>>(emptyList()) }
+    var conflictCloudDocuments by remember { mutableStateOf<List<DocumentItem>>(emptyList()) }
+    var conflictCloudDeleted by remember { mutableStateOf<List<DeletedRecord>>(emptyList())
     var syncRetry by remember { mutableIntStateOf(0) }
     var activeLocalScope by remember { mutableStateOf("guest") }
     val context = LocalContext.current
@@ -197,6 +202,19 @@ private fun KinderkompassApp() {
                     localChangesPending = false
                     syncConflictPending = true
                     LocalStore.saveSyncConflict(context, activeLocalScope, true)
+                    try {
+                        val cloud = SupabaseData.loadAll(accessToken!!, familyId!!, userId!!)
+                        conflictCloudTasks = cloud.tasks
+                        conflictCloudEvents = cloud.events
+                        conflictCloudDocuments = cloud.documents
+                        conflictCloudDeleted = cloud.deletedRecords
+                        syncedTasks = cloud.tasks
+                        syncedEvents = cloud.events
+                        syncedDocuments = cloud.documents
+                        showConflictDialog = true
+                    } catch (loadError: Exception) {
+                        syncError = "Konflikt erkannt. Cloud-Stand konnte noch nicht geladen werden: ${loadError.message ?: "Netzwerkfehler"}"
+                    }
                 } else {
                     // Lokale Änderungen behalten und den Upload nach kurzer Pause erneut versuchen.
                     delay(5_000)
@@ -259,9 +277,24 @@ private fun KinderkompassApp() {
                     activeLocalScope = scope
                     syncConflictPending = LocalStore.loadSyncConflict(context, scope)
                     familyMembers = snapshot.members
-                    tasks.clear(); tasks.addAll(snapshot.tasks)
-                    events.clear(); events.addAll(snapshot.events)
-                    documents.clear(); documents.addAll(snapshot.documents)
+                    if (syncConflictPending) {
+                        // Bei einem offenen Konflikt lokale Fassungen laden und Cloud-Stand nur zum Vergleich vormerken.
+                        tasks.clear(); tasks.addAll(LocalStore.loadTasks(context, scope))
+                        events.clear(); events.addAll(LocalStore.loadEvents(context, scope))
+                        documents.clear(); documents.addAll(LocalStore.loadDocuments(context, scope))
+                        conflictCloudTasks = snapshot.tasks
+                        conflictCloudEvents = snapshot.events
+                        conflictCloudDocuments = snapshot.documents
+                        conflictCloudDeleted = snapshot.deletedRecords
+                        syncedTasks = snapshot.tasks
+                        syncedEvents = snapshot.events
+                        syncedDocuments = snapshot.documents
+                        showConflictDialog = true
+                    } else {
+                        tasks.clear(); tasks.addAll(snapshot.tasks)
+                        events.clear(); events.addAll(snapshot.events)
+                        documents.clear(); documents.addAll(snapshot.documents)
+                    }
                     // Lokale, noch nicht bestätigte Löschmarkierungen dieser Familie bleiben erhalten.
                     deletedRecords.clear()
                     deletedRecords.addAll((snapshot.deletedRecords + LocalStore.loadDeleted(context, scope)).distinct())
@@ -271,9 +304,11 @@ private fun KinderkompassApp() {
                     tasks.removeAll { it.id in removedTasks }
                     events.removeAll { it.id in removedEvents }
                     documents.removeAll { it.id in removedDocuments }
-                    syncedTasks = tasks.toList()
-                    syncedEvents = events.toList()
-                    syncedDocuments = documents.toList()
+                    if (!syncConflictPending) {
+                        syncedTasks = tasks.toList()
+                        syncedEvents = events.toList()
+                        syncedDocuments = documents.toList()
+                    }
                     familyId = fid
                 } else {
                     // Konten ohne Familie erhalten einen eigenen lokalen Datenbereich.
@@ -395,6 +430,50 @@ private fun KinderkompassApp() {
                     )
                 }
             }
+        }
+
+        if (showConflictDialog) {
+            AlertDialog(
+                onDismissRequest = { },
+                title = { Text("Änderungskonflikt", color = Navy, fontWeight = FontWeight.Bold) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Ein Eintrag wurde auf diesem Gerät und in der Familien-Cloud unterschiedlich geändert.", color = Muted)
+                        Text("Lokale Fassung: \${tasks.size} Aufgaben, \${events.size} Termine, \${documents.size} Dokumente", color = Navy, fontWeight = FontWeight.SemiBold)
+                        Text("Cloud-Fassung: \${conflictCloudTasks.size} Aufgaben, \${conflictCloudEvents.size} Termine, \${conflictCloudDocuments.size} Dokumente", color = Navy, fontWeight = FontWeight.SemiBold)
+                        Text("Wähle, welche Fassung für die Familie gelten soll. Die andere Fassung wird dabei ersetzt.", color = Muted, fontSize = 12.sp)
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        tasks.clear(); tasks.addAll(conflictCloudTasks)
+                        events.clear(); events.addAll(conflictCloudEvents)
+                        documents.clear(); documents.addAll(conflictCloudDocuments)
+                        deletedRecords.clear(); deletedRecords.addAll(conflictCloudDeleted)
+                        syncedTasks = conflictCloudTasks
+                        syncedEvents = conflictCloudEvents
+                        syncedDocuments = conflictCloudDocuments
+                        syncConflictPending = false
+                        LocalStore.saveSyncConflict(context, activeLocalScope, false)
+                        showConflictDialog = false
+                        localChangesPending = false
+                        syncError = null
+                    }) { Text("Cloud-Fassung übernehmen", color = Turquoise) }
+                },
+                dismissButton = {
+                    TextButton(onClick = {
+                        syncedTasks = conflictCloudTasks
+                        syncedEvents = conflictCloudEvents
+                        syncedDocuments = conflictCloudDocuments
+                        syncConflictPending = false
+                        LocalStore.saveSyncConflict(context, activeLocalScope, false)
+                        showConflictDialog = false
+                        localChangesPending = true
+                        syncError = null
+                        syncRetry++
+                    }) { Text("Lokale Fassung behalten", color = Navy) }
+                }
+            )
         }
     }
 }
