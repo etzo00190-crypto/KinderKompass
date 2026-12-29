@@ -336,8 +336,16 @@ private object LocalStore {
 
     fun saveSession(context: Context, email: String, accessToken: String, refreshToken: String, userId: String) {
         val session = JSONObject().put("email", email).put("accessToken", accessToken)
-            .put("refreshToken", refreshToken).put("userId", userId)
-        writeValue(context, AUTH_SESSION, session.toString())
+            .put("refreshToken", refreshToken).put("userId", userId).toString()
+        // Refresh-Tokens werden rotiert und sind danach nicht mehr als Sicherungskopie
+        // sinnvoll. Sitzung direkt verschlüsselt speichern und alte Token-Kopien entfernen.
+        val editor = prefs(context).edit()
+            .putString(AUTH_SESSION, encryptValue(session, AUTH_SESSION))
+            .remove(backupKey(AUTH_SESSION))
+            .remove(damagedKey(AUTH_SESSION))
+        if (!editor.commit()) {
+            throw IllegalStateException("Die verschlüsselte Sitzung konnte nicht sicher gespeichert werden.")
+        }
     }
 
     fun loadSession(context: Context): JSONObject? =
