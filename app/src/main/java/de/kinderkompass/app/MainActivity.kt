@@ -571,7 +571,20 @@ private fun KinderkompassApp() {
                         onAdd = { title, due, who, whoId, childId, recurrence -> tasks.add(TaskItem(java.util.UUID.randomUUID().toString(), title, due, who, assignedToId = whoId, childId = childId, recurrence = recurrence)) },
                         onToggle = { id -> val i = tasks.indexOfFirst { it.id == id }; if (i >= 0) { val current = tasks[i]; val markDone = !current.done; tasks[i] = current.copy(done = markDone); if (markDone && current.recurrence != "none") nextRecurringDate(current.due, current.recurrence)?.let { next -> tasks.add(current.copy(id = java.util.UUID.randomUUID().toString(), due = next, done = false)) } } },
                         onDelete = { id -> tasks.removeAll { it.id == id }; deletedRecords.add(DeletedRecord("task", id)) })
-                    4 -> ChildOverviewScreen(children, tasks, events, documents)
+                    4 -> ChildOverviewScreen(children, tasks, events, documents, onRestoreChild = { childId ->
+                         val token = accessToken
+                         val fid = familyId
+                         if (!token.isNullOrBlank() && !fid.isNullOrBlank()) {
+                             conflictScope.launch {
+                                 try {
+                                     SupabaseData.restoreChild(token, fid, childId)
+                                     val refreshed = SupabaseData.loadAll(token, fid, userId.orEmpty())
+                                     children.clear(); children.addAll(refreshed.children)
+                                     syncError = null
+                                 } catch (e: Exception) { syncError = e.message ?: "Kinderprofil konnte nicht wiederhergestellt werden." }
+                             }
+                         }
+                     })
                     else -> FamilyScreen(
                         signedInEmail = signedInEmail,
                         accessToken = accessToken,
@@ -775,7 +788,7 @@ private fun KinderKompassLogo(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun ChildOverviewScreen(children: List<ChildProfile>, tasks: List<TaskItem>, events: List<CalendarEntry>, documents: List<DocumentItem>) {
+private fun ChildOverviewScreen(children: List<ChildProfile>, tasks: List<TaskItem>, events: List<CalendarEntry>, documents: List<DocumentItem>, onRestoreChild: (String) -> Unit) {
     val activeChildren = children.filterNot { it.archived }
     val archivedChildren = children.filter { it.archived }
     val unassignedTasks = tasks.filter { it.childId == null }
@@ -858,8 +871,15 @@ private fun ChildOverviewScreen(children: List<ChildProfile>, tasks: List<TaskIt
                 val linkedCount = tasks.count { it.childId == child.id } + events.count { it.childId == child.id } + documents.count { it.childId == child.id }
                 Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(14.dp)) {
-                        Text(child.firstName, color = Navy, fontWeight = FontWeight.SemiBold)
-                        Text("$linkedCount verknüpfte Einträge · Archiviert", color = Muted, fontSize = 12.sp)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(child.firstName, color = Navy, fontWeight = FontWeight.SemiBold)
+                                Text("$linkedCount verknüpfte Einträge · Archiviert", color = Muted, fontSize = 12.sp)
+                            }
+                            TextButton(onClick = { onRestoreChild(child.id) }) {
+                                Text("Wiederherstellen", color = Turquoise)
+                            }
+                        }
                     }
                 }
             }
