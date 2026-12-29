@@ -705,6 +705,14 @@ private fun KinderkompassApp() {
                 if (changedTasks.isNotEmpty() || changedEvents.isNotEmpty() || changedDocuments.isNotEmpty() || deletedSnapshot.isNotEmpty()) {
                     SupabaseData.pushAll(accessToken!!, familyId!!, userId!!, changedTasks, changedEvents, changedDocuments, deletedSnapshot)
                 }
+                // Originaldateien erst nach bestätigter Datenbank-Löschung entfernen.
+                val deletedDocumentPaths = syncedDocuments
+                    .filter { it.id in deletedDocumentIds }
+                    .mapNotNull { it.storagePath }
+                    .distinct()
+                deletedDocumentPaths.forEach { path ->
+                    SupabaseData.deleteOriginalDocument(accessToken!!, path)
+                }
 
                 // Den exakten lokalen Snapshot als neue Basis übernehmen und Reihenfolge erhalten.
                 // Änderungen, die während des Uploads dazukommen, bleiben dadurch als Differenz sichtbar.
