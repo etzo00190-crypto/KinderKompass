@@ -13,8 +13,7 @@ drop policy if exists "children members can update" on public.children;
 
 create policy "children members can select" on public.children
 for select to authenticated using (public.is_family_member(family_id));
-create policy "children members can insert" on public.children
-for insert to authenticated with check (public.is_family_member(family_id));
+drop policy if exists "children members can insert" on public.children;
 create policy "children members can update" on public.children
 for update to authenticated using (public.is_family_member(family_id))
 with check (public.is_family_member(family_id));
@@ -22,10 +21,6 @@ with check (public.is_family_member(family_id));
 
 -- Serialize child creation and prevent duplicate active profiles for the same
 -- first name and institution within one family.
-create unique index if not exists children_active_name_school_uidx
-  on public.children (family_id, lower(trim(first_name)), lower(trim(school_or_daycare)))
-  where archived_at is null;
-
 create or replace function public.create_family_child(
   p_first_name text,
   p_school_or_daycare text default ''
