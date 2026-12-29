@@ -243,13 +243,45 @@ private object LocalStore {
         return prefs
     }
 
-    private fun readValue(context: Context, key: String): String? =
-        prefs(context).getString(key, null)?.let { decryptValue(it, key) }
+    private fun backupKey(key: String) = "__safe_backup_v1__:$key"
+    private fun damagedKey(key: String) = "__damaged_value_v1__:$key"
+
+    // Vor jedem Überschreiben wird der bisherige, erfolgreich geprüfte Ciphertext gesichert.
+    private fun putWithBackup(editor: SharedPreferences.Editor, prefs: SharedPreferences, key: String, value: String) {
+        val previous = prefs.getString(key, null)
+        if (previous != null) {
+            decryptValue(previous, key) // Niemals einen bereits unlesbaren Datensatz überschreiben.
+            editor.putString(backupKey(key), previous)
+        }
+        editor.putString(key, encryptValue(value, key))
+    }
+
+    private fun readValue(context: Context, key: String): String? {
+        val prefs = prefs(context)
+        val current = prefs.getString(key, null) ?: return null
+        try {
+            return decryptValue(current, key)
+        } catch (currentError: Exception) {
+            val backup = prefs.getString(backupKey(key), null) ?: throw currentError
+            val recovered = try {
+                decryptValue(backup, key)
+            } catch (_: Exception) {
+                throw currentError
+            }
+            // Beschädigten Originalwert für eine spätere Diagnose erhalten und
+            // ausschließlich nach erfolgreicher Prüfung den letzten Stand wiederherstellen.
+            if (!prefs.edit().putString(damagedKey(key), current).putString(key, backup).commit()) {
+                throw IllegalStateException("Der geprüfte Sicherungsstand konnte nicht wiederhergestellt werden.", currentError)
+            }
+            return recovered
+        }
+    }
 
     private fun writeValue(context: Context, key: String, value: String) {
-        if (!prefs(context).edit().putString(key, encryptValue(value, key)).commit()) {
-            throw IllegalStateException("Lokale Daten konnten nicht sicher gespeichert werden.")
-        }
+        val prefs = prefs(context)
+        val editor = prefs.edit()
+        putWithBackup(editor, prefs, key, value)
+        if (!editor.commit()) throw IllegalStateException("Lokale Daten konnten nicht sicher gespeichert werden.")
     }
 
     fun loadTasks(context: Context, scope: String = "guest"): List<TaskItem> = read(context, scopedKey(scope, TASKS)) { o ->
@@ -299,15 +331,21 @@ private object LocalStore {
 
     fun save(context: Context, tasks: List<TaskItem>, events: List<CalendarEntry>, documents: List<DocumentItem>, deleted: List<DeletedRecord>, scope: String = "guest", children: List<ChildProfile> = emptyList()) {
         val prefs = prefs(context)
-        val saved = prefs.edit()
-            .putString(scopedKey(scope, TASKS), encryptValue(JSONArray().apply { tasks.forEach { put(JSONObject().put("id", it.id).put("title", it.title).put("due", it.due).put("assignedTo", it.assignedTo).put("done", it.done).put("assignedToId", it.assignedToId).put("childId", it.childId).put("recurrence", it.recurrence)) } }.toString(), scopedKey(scope, TASKS)))
-            .putString(scopedKey(scope, EVENTS), encryptValue(JSONArray().apply { events.forEach { put(JSONObject().put("id", it.id).put("title", it.title).put("date", it.date).put("note", it.note).put("childId", it.childId).put("recurrence", it.recurrence)) } }.toString(), scopedKey(scope, EVENTS)))
-            .putString(scopedKey(scope, DOCUMENTS), encryptValue(JSONArray().apply { documents.forEach { put(JSONObject().put("id", it.id).put("title", it.title).put("note", it.note).put("previousNote", it.previousNote).put("changeSummary", it.changeSummary).put("childId", it.childId)) } }.toString(), scopedKey(scope, DOCUMENTS)))
-            .putString(scopedKey(scope, DELETED), encryptValue(JSONArray().apply { deleted.forEach { put(JSONObject().put("type", it.type).put("id", it.id)) } }.toString(), scopedKey(scope, DELETED)))
-            .putString(scopedKey(scope, CHILDREN), encryptValue(JSONArray().apply { children.forEach { put(JSONObject().put("id", it.id).put("firstName", it.firstName).put("schoolOrDaycare", it.schoolOrDaycare).put("archived", it.archived)) } }.toString(), scopedKey(scope, CHILDREN)))
-            .putString(scopedKey(scope, SYNC_PENDING), encryptValue(scope.startsWith("family:").toString(), scopedKey(scope, SYNC_PENDING)))
-            // Erst nach bestätigtem Commit darf die Synchronisierung fortgesetzt werden.
-            .commit()
+        val editor = prefs.edit()
+        val taskKey = scopedKey(scope, TASKS)
+        val eventKey = scopedKey(scope, EVENTS)
+        val documentKey = scopedKey(scope, DOCUMENTS)
+        val deletedKey = scopedKey(scope, DELETED)
+        val childrenKey = scopedKey(scope, CHILDREN)
+        val pendingKey = scopedKey(scope, SYNC_PENDING)
+        putWithBackup(editor, prefs, taskKey, JSONArray().apply { tasks.forEach { put(JSONObject().put("id", it.id).put("title", it.title).put("due", it.due).put("assignedTo", it.assignedTo).put("done", it.done).put("assignedToId", it.assignedToId).put("childId", it.childId).put("recurrence", it.recurrence)) } }.toString())
+        putWithBackup(editor, prefs, eventKey, JSONArray().apply { events.forEach { put(JSONObject().put("id", it.id).put("title", it.title).put("date", it.date).put("note", it.note).put("childId", it.childId).put("recurrence", it.recurrence)) } }.toString())
+        putWithBackup(editor, prefs, documentKey, JSONArray().apply { documents.forEach { put(JSONObject().put("id", it.id).put("title", it.title).put("note", it.note).put("previousNote", it.previousNote).put("changeSummary", it.changeSummary).put("childId", it.childId)) } }.toString())
+        putWithBackup(editor, prefs, deletedKey, JSONArray().apply { deleted.forEach { put(JSONObject().put("type", it.type).put("id", it.id)) } }.toString())
+        putWithBackup(editor, prefs, childrenKey, JSONArray().apply { children.forEach { put(JSONObject().put("id", it.id).put("firstName", it.firstName).put("schoolOrDaycare", it.schoolOrDaycare).put("archived", it.archived)) } }.toString())
+        putWithBackup(editor, prefs, pendingKey, scope.startsWith("family:").toString())
+        // Sicherungen und neue Werte werden gemeinsam atomar bestätigt.
+        val saved = editor.commit()
         if (!saved) throw IllegalStateException("Lokale Daten konnten nicht gespeichert werden. Die Synchronisierung wurde angehalten.")
     }
 
