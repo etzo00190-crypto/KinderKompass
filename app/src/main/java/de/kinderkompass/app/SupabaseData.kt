@@ -10,6 +10,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 internal data class FamilySubscription(val planKey: String, val status: String, val expiresAt: String?)
+internal class FamilyUsageLimitReached(message: String) : IllegalStateException(message)
 
 internal data class ParentMember(val id: String, val label: String)
 internal data class ChildProfile(val id: String, val firstName: String, val schoolOrDaycare: String, val archived: Boolean = false)
@@ -47,6 +48,12 @@ internal object SupabaseData {
         require(plan in setOf("basis", "standard", "pro", "premium")) { "Unbekannter Familientarif." }
         return FamilySubscription(plan, row.optString("status", "pending"),
             row.optString("expires_at").takeIf { it.isNotBlank() && it != "null" })
+    }
+
+    suspend fun consumeFamilyOcrQuota(token: String, familyId: String) {
+        requireUuid(familyId, "Familie")
+        val body = JSONObject().put("p_family_id", familyId).toString()
+        request("rpc/consume_family_ocr_quota", token, "POST", body)
     }
 
     suspend fun findFamily(token: String, userId: String): String? {
@@ -326,6 +333,15 @@ internal object SupabaseData {
             val stream = if (code in 200..299) connection.inputStream else connection.errorStream
             val raw = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
             if (code !in 200..299) {
+                val serverMessage = try { JSONObject(raw).optString("message") } catch (_: Exception) { "" }
+                if (serverMessage.contains("LIMIT_REACHED")) {
+                    val friendly = when {
+                        serverMessage.contains("Texterkennungen") -> "Dein monatliches Kontingent für Texterkennungen ist aufgebraucht."
+                        serverMessage.contains("Dokumentenkontingent") -> "Dein monatliches Dokumentenkontingent ist aufgebraucht."
+                        else -> "Dein monatliches Nutzungskontingent ist aufgebraucht."
+                    }
+                    throw FamilyUsageLimitReached(friendly)
+                }
                 // Keine internen Datenbank-, Tabellen- oder Serverdetails offenlegen.
                 throw IllegalStateException("Die Familiendaten konnten nicht synchronisiert werden. Bitte versuche es erneut.")
             }
