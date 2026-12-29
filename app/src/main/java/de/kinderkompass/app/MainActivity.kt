@@ -125,6 +125,7 @@ private fun KinderkompassApp() {
     var familyRefresh by remember { mutableIntStateOf(0) }
     var familyMembers by remember { mutableStateOf<List<ParentMember>>(emptyList()) }
     var localChangesPending by remember { mutableStateOf(false) }
+    var syncRetry by remember { mutableIntStateOf(0) }
     val context = LocalContext.current
     val tasks = remember { mutableStateListOf<TaskItem>().apply { addAll(LocalStore.loadTasks(context)) } }
     val events = remember { mutableStateListOf<CalendarEntry>().apply { addAll(LocalStore.loadEvents(context)) } }
@@ -135,7 +136,7 @@ private fun KinderkompassApp() {
         ReminderScheduler.schedule(context, tasks.toList(), events.toList())
     }
 
-    LaunchedEffect(tasks.toList(), events.toList(), documents.toList(), deletedRecords.toList()) {
+    LaunchedEffect(tasks.toList(), events.toList(), documents.toList(), deletedRecords.toList(), syncRetry) {
         LocalStore.save(context, tasks, events, documents, deletedRecords)
         if (syncReady && accessToken != null && familyId != null && userId != null) {
             localChangesPending = true
@@ -154,6 +155,9 @@ private fun KinderkompassApp() {
                 localChangesPending = deletedRecords.isNotEmpty()
             } catch (error: Exception) {
                 syncError = error.message ?: "Synchronisierung fehlgeschlagen."
+                // Lokale Änderungen behalten und den Upload nach kurzer Pause erneut versuchen.
+                delay(5_000)
+                syncRetry++
             }
         }
     }
