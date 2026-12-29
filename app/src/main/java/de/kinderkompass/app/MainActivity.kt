@@ -5,6 +5,8 @@ import android.os.Build
 import android.Manifest
 import androidx.activity.result.contract.ActivityResultContracts
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.content.SharedPreferences
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
@@ -76,7 +78,7 @@ private fun hasValidatedInternet(context: Context): Boolean {
 private data class TabItem(val title: String, val icon: androidx.compose.ui.graphics.vector.ImageVector)
 internal data class TaskItem(val id: String, val title: String, val due: String, val assignedTo: String, val done: Boolean = false, val assignedToId: String? = null, val childId: String? = null, val recurrence: String = "none")
 internal data class CalendarEntry(val id: String, val title: String, val date: String, val note: String, val childId: String? = null, val recurrence: String = "none")
-internal data class DocumentItem(val id: String, val title: String, val note: String, val previousNote: String = "", val changeSummary: String = "", val childId: String? = null)
+internal data class DocumentItem(val id: String, val title: String, val note: String, val previousNote: String = "", val changeSummary: String = "", val childId: String? = null, val storagePath: String? = null)
 internal data class DeletedRecord(val type: String, val id: String)
 
 private fun buildConflictDetails(
@@ -320,7 +322,7 @@ private object LocalStore {
     }
 
     fun loadDocuments(context: Context, scope: String = "guest"): List<DocumentItem> = read(context, scopedKey(scope, DOCUMENTS)) { o ->
-        DocumentItem(o.optString("id"), o.optString("title"), o.optString("note"), o.optString("previousNote"), o.optString("changeSummary"), o.optString("childId").takeIf { it.isNotBlank() })
+        DocumentItem(o.optString("id"), o.optString("title"), o.optString("note"), o.optString("previousNote"), o.optString("changeSummary"), o.optString("childId").takeIf { it.isNotBlank() }, o.optString("storagePath").takeIf { it.isNotBlank() })
     }
 
     fun loadChildren(context: Context, scope: String = "guest"): List<ChildProfile> = read(context, scopedKey(scope, CHILDREN)) { o ->
@@ -385,7 +387,7 @@ private object LocalStore {
         val pendingKey = scopedKey(scope, SYNC_PENDING)
         putWithBackup(editor, prefs, taskKey, JSONArray().apply { tasks.forEach { put(JSONObject().put("id", it.id).put("title", it.title).put("due", it.due).put("assignedTo", it.assignedTo).put("done", it.done).put("assignedToId", it.assignedToId).put("childId", it.childId).put("recurrence", it.recurrence)) } }.toString())
         putWithBackup(editor, prefs, eventKey, JSONArray().apply { events.forEach { put(JSONObject().put("id", it.id).put("title", it.title).put("date", it.date).put("note", it.note).put("childId", it.childId).put("recurrence", it.recurrence)) } }.toString())
-        putWithBackup(editor, prefs, documentKey, JSONArray().apply { documents.forEach { put(JSONObject().put("id", it.id).put("title", it.title).put("note", it.note).put("previousNote", it.previousNote).put("changeSummary", it.changeSummary).put("childId", it.childId)) } }.toString())
+        putWithBackup(editor, prefs, documentKey, JSONArray().apply { documents.forEach { put(JSONObject().put("id", it.id).put("title", it.title).put("note", it.note).put("previousNote", it.previousNote) .put("changeSummary", it.changeSummary).put("childId", it.childId).put("storagePath", it.storagePath)) } }.toString())
         putWithBackup(editor, prefs, deletedKey, JSONArray().apply { deleted.forEach { put(JSONObject().put("type", it.type).put("id", it.id)) } }.toString())
         putWithBackup(editor, prefs, childrenKey, JSONArray().apply { children.forEach { put(JSONObject().put("id", it.id).put("firstName", it.firstName).put("schoolOrDaycare", it.schoolOrDaycare).put("archived", it.archived)) } }.toString())
         putWithBackup(editor, prefs, pendingKey, scope.startsWith("family:").toString())
@@ -1069,11 +1071,31 @@ private fun KinderkompassApp() {
                                             if (i >= 0) documents[i] = updated
                                         },
                                         onDelete = { id -> documents.removeAll { it.id == id }; deletedRecords.add(DeletedRecord("document", id)) },
-                                        onAdd = { title, note, childId ->
+                                        onOpenOriginal = { document ->
+                                            val token = accessToken ?: throw IllegalStateException("Bitte melde dich an, um das Original zu öffnen.")
+                                            val path = document.storagePath ?: throw IllegalStateException("Für dieses ältere Dokument ist kein Original hinterlegt.")
+                                            val signedUrl = SupabaseData.createDocumentSignedUrl(token, path)
+                                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(signedUrl)))
+                                        },
+                                        onAdd = { title, note, childId, sourceUri ->
+                                            val documentId = java.util.UUID.randomUUID().toString()
+                                            val storagePath = if (sourceUri != null && !accessToken.isNullOrBlank() && !familyId.isNullOrBlank()) {
+                                                val mime = context.contentResolver.getType(sourceUri) ?: when {
+                                                    title.endsWith(".pdf", true) -> "application/pdf"
+                                                    title.endsWith(".png", true) -> "image/png"
+                                                    title.endsWith(".webp", true) -> "image/webp"
+                                                    else -> "image/jpeg"
+                                                }
+                                                val bytes = withContext(Dispatchers.IO) {
+                                                    context.contentResolver.openInputStream(sourceUri)?.use { it.readBytes() }
+                                                        ?: throw IllegalStateException("Die ausgewählte Datei konnte nicht gelesen werden.")
+                                                }
+                                                SupabaseData.uploadOriginalDocument(accessToken!!, familyId!!, documentId, bytes, mime)
+                                            } else null
                                             val previous = documents.lastOrNull { it.title.trim().equals(title.trim(), ignoreCase = true) }
                                             val normalizedNew = normalizeDocumentText(note)
                                             val normalizedOld = previous?.let { normalizeDocumentText(it.note) }.orEmpty()
-                                            if (previous == null || normalizedNew != normalizedOld) {
+                                            if (previous == null || normalizedNew != normalizedOld || storagePath != null) {
                                                 val oldHints = previous?.let { DocumentHintParser.parse(it.note) }
                                                 val newHints = DocumentHintParser.parse(note)
                                                 val changes = mutableListOf<String>()
@@ -1081,10 +1103,11 @@ private fun KinderkompassApp() {
                                                 if (oldHints != null && oldHints.amounts != newHints.amounts) changes.add("Beträge: ${oldHints.amounts.joinToString(", ").ifBlank { "keine" }} → ${newHints.amounts.joinToString(", ").ifBlank { "keine" }}")
                                                 if (oldHints != null && oldHints.actionLines != newHints.actionLines) changes.add("Aufgaben- oder Fristtexte wurden geändert.")
                                                 documents.add(DocumentItem(
-                                                    java.util.UUID.randomUUID().toString(), title, note,
+                                                    documentId, title, note,
                                                     previousNote = previous?.note.orEmpty(),
                                                     changeSummary = if (previous == null) "" else changes.joinToString("\\n").ifBlank { "Der erkannte Dokumenttext wurde geändert." },
-                                                    childId = childId
+                                                    childId = childId,
+                                                    storagePath = storagePath
                                                 ))
                                             }
                                         },
