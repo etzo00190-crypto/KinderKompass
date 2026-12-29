@@ -1353,7 +1353,7 @@ private fun HomeScreen(tasks: List<TaskItem>, events: List<CalendarEntry>, docum
         item { SummaryCard("Offene Aufgaben", priorityTasks.size.toString(), "noch zu erledigen", Icons.Default.CheckCircle) }
         item { SummaryCard("Dokumente", documents.size.toString(), "gespeicherte Notizen und Hinweise", Icons.Default.Folder) }
         if (upcomingEvents.isNotEmpty()) item { Text("Als Nächstes", color = Navy, fontWeight = FontWeight.Bold) }
-        items(upcomingEvents.take(3)) { EventCard(it, onDelete = {}) }
+        items(upcomingEvents.take(3)) { EventCard(it, onEdit = {}, onDelete = {}) }
         if (priorityTasks.isNotEmpty()) item { Text("Offene Aufgaben – zuerst die dringendsten", color = Navy, fontWeight = FontWeight.Bold) }
         items(priorityTasks.take(3)) { TaskCard(it, onToggle = {}, onEdit = {}, onDelete = {}) }
     }
