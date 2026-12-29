@@ -50,7 +50,7 @@ internal object DocumentHintParser {
             .map { it.trim().replace(Regex("""\s+"""), " ") }
             .filter { it.length in 5..260 }
             .toList()
-        val candidates = (lines + normalized.split(Regex("""(?<=[.!?])\s+""")))
+        val candidates = (lines + normalized.split(Regex("""(?<=[.!?])\s+""")).toList())
             .map { it.trim() }
             .filter { it.length in 8..260 }
         val actions = candidates
