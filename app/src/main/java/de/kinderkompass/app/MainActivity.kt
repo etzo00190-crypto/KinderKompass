@@ -1061,7 +1061,8 @@ private fun KinderkompassApp() {
                                 onDocuments = { moreSection = "Dokumente" },
                                 onChildren = { moreSection = "Kinder" },
                                 onStatistics = { moreSection = "Statistik" },
-                                onSecurity = { moreSection = "Sicherheit" }
+                                onSecurity = { moreSection = "Sicherheit" },
+                                onDataExport = { moreSection = "Datenexport" }
                             )
                         } else {
                             Column(Modifier.fillMaxSize()) {
@@ -1167,6 +1168,7 @@ private fun KinderkompassApp() {
                                     })
                                     "Statistik" -> StatisticsScreen(tasks, events, documents, children)
                                     "Sicherheit" -> AppLockSettingsScreen(context)
+                                    "Datenexport" -> DataExportScreen(tasks, events, documents, children, localChangesPending || syncConflictPending)
                                 }
                             }
                         }
@@ -1509,11 +1511,77 @@ private fun SummaryCard(title: String, count: String, subtitle: String, icon: an
 }
 
 @Composable
+private fun DataExportScreen(
+    tasks: List<TaskItem>, events: List<CalendarEntry>, documents: List<DocumentItem>,
+    children: List<ChildProfile>, changesPending: Boolean
+) {
+    val context = LocalContext.current
+    var exportJson by remember { mutableStateOf<String?>(null) }
+    var message by remember { mutableStateOf<String?>(null) }
+    val createFile = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri == null) {
+            message = "Der Export wurde abgebrochen."
+            exportJson = null
+        } else {
+            try {
+                val content = exportJson ?: throw IllegalStateException()
+                context.contentResolver.openOutputStream(uri)?.use {
+                    it.write(content.toByteArray(Charsets.UTF_8))
+                } ?: throw IllegalStateException()
+                message = "Datenexport wurde erfolgreich gespeichert."
+            } catch (_: Exception) {
+                message = "Die Datei konnte nicht gespeichert werden. Bitte versuche es erneut."
+            } finally { exportJson = null }
+        }
+    }
+    Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
+            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Icon(Icons.Default.FileDownload, null, tint = Turquoise, modifier = Modifier.size(34.dp))
+                Text("Familieninformationen exportieren", color = Navy, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                Text("Speichere Aufgaben, Termine, Kinderprofile und Dokumentnotizen als JSON-Datei. Du kannst sie anschließend selbst sichern oder weiterverarbeiten.", color = Muted, fontSize = 14.sp)
+                Text("Erkannte Dokumenttexte und Notizen sind enthalten. Original-PDFs und -Bilder werden nicht in diese Datei kopiert.", color = Muted, fontSize = 13.sp)
+                if (changesPending) Text("Es gibt noch nicht vollständig abgeglichene Änderungen. Der Export enthält den aktuell auf diesem Gerät gespeicherten Stand.", color = Color(0xFF9A6500), fontSize = 13.sp)
+                Button(onClick = {
+                    val root = JSONObject()
+                        .put("format", "KinderKomPass-Export")
+                        .put("version", 1)
+                        .put("exportedAt", java.time.Instant.now().toString())
+                    root.put("children", JSONArray().apply {
+                        children.forEach { c -> put(JSONObject().put("id", c.id).put("firstName", c.firstName).put("schoolOrDaycare", c.schoolOrDaycare).put("archived", c.archived)) }
+                    })
+                    root.put("tasks", JSONArray().apply {
+                        tasks.forEach { t -> put(JSONObject().put("id", t.id).put("title", t.title).put("due", t.due).put("assignedTo", t.assignedTo).put("assignedToId", t.assignedToId ?: JSONObject.NULL).put("childId", t.childId ?: JSONObject.NULL).put("done", t.done).put("recurrence", t.recurrence)) }
+                    })
+                    root.put("events", JSONArray().apply {
+                        events.forEach { e -> put(JSONObject().put("id", e.id).put("title", e.title).put("date", e.date).put("note", e.note).put("childId", e.childId ?: JSONObject.NULL).put("recurrence", e.recurrence)) }
+                    })
+                    root.put("documents", JSONArray().apply {
+                        documents.forEach { d -> put(JSONObject().put("id", d.id).put("title", d.title).put("note", d.note).put("previousNote", d.previousNote).put("changeSummary", d.changeSummary).put("childId", d.childId ?: JSONObject.NULL).put("hasOriginal", !d.storagePath.isNullOrBlank())) }
+                    })
+                    exportJson = root.toString(2)
+                    message = null
+                    createFile.launch("kinderkompass-export-${java.time.LocalDate.now()}.json")
+                }, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Default.FileDownload, null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Datenexport erstellen")
+                }
+                message?.let { Text(it, color = if (it.startsWith("Datenexport")) Turquoise else Muted, fontSize = 13.sp) }
+            }
+        }
+    }
+}
+
+@Composable
 private fun MoreHubScreen(
     onDocuments: () -> Unit,
     onChildren: () -> Unit,
     onStatistics: () -> Unit,
-    onSecurity: () -> Unit
+    onSecurity: () -> Unit,
+    onDataExport: () -> Unit
 ) {
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -1529,6 +1597,7 @@ private fun MoreHubScreen(
         item { MoreMenuCard("Kinder", "Profile und zugeordnete Einträge", Icons.Default.Face, onChildren) }
         item { MoreMenuCard("Statistik", "Aufgaben, Termine und Familienübersicht", Icons.Default.BarChart, onStatistics) }
         item { MoreMenuCard("Sicherheit", "App-Sperre und Privatsphäre", Icons.Default.Lock, onSecurity) }
+        item { MoreMenuCard("Datenexport", "Eure Familieninformationen als Datei sichern", Icons.Default.FileDownload, onDataExport) }
     }
 }
 
