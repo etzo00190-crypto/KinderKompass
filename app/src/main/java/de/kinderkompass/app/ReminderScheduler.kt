@@ -22,22 +22,36 @@ internal object ReminderScheduler {
 
     internal fun schedule(context: Context, tasks: List<TaskItem>, events: List<CalendarEntry>) {
         createChannel(context)
-        // Entfernt auch Erinnerungen zu gelöschten oder erledigten Einträgen.
+        // Alte Zeitpläne vollständig entfernen, damit Änderungen und Erledigungen gelten.
         WorkManager.getInstance(context).cancelAllWorkByTag(REMINDER_TAG)
+
         tasks.filter { !it.done && it.due.isNotBlank() }.forEach { task ->
-            val days = if (task.title.contains("Zahlung", ignoreCase = true) || task.title.contains("bezahlen", ignoreCase = true)) 3L else 1L
-            enqueue(context, "task_${task.id}_${days}", task.title, task.due, days,
-                if (days == 3L) "Zahlungsfrist in 3 Tagen" else "Aufgabe morgen fällig")
+            val payment = task.title.contains("zahlung", ignoreCase = true) ||
+                task.title.contains("bezahlen", ignoreCase = true) ||
+                task.title.contains("überweisen", ignoreCase = true)
+            val offsets = if (payment) listOf(7L, 3L, 1L, 0L) else listOf(1L, 0L)
+            offsets.forEach { days ->
+                val body = when (days) {
+                    7L -> "Zahlungsfrist in 7 Tagen"
+                    3L -> "Zahlungsfrist in 3 Tagen"
+                    1L -> if (payment) "Zahlungsfrist morgen" else "Aufgabe morgen fällig"
+                    else -> if (payment) "Zahlungsfrist ist heute" else "Aufgabe ist heute fällig"
+                }
+                enqueue(context, "task_${task.id}_${days}", task.title, task.due, days, body)
+            }
         }
+
         events.filter { it.date.isNotBlank() }.forEach { event ->
-            enqueue(context, "event_${event.id}", event.title, event.date, 1L, "Termin ist morgen")
+            enqueue(context, "event_${event.id}_1", event.title, event.date, 1L, "Termin ist morgen")
+            enqueue(context, "event_${event.id}_0", event.title, event.date, 0L, "Termin ist heute")
         }
     }
 
     private fun enqueue(context: Context, uniqueName: String, title: String, rawDate: String, daysBefore: Long, body: String) {
         val date = DateNormalizer.parse(rawDate) ?: return
         val reminderDate = date.minusDays(daysBefore)
-        val trigger = LocalDateTime.of(reminderDate, LocalTime.of(9, 0)).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val trigger = LocalDateTime.of(reminderDate, LocalTime.of(9, 0))
+            .atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         val delay = trigger - System.currentTimeMillis()
         if (delay <= 0L) return
         val request = OneTimeWorkRequestBuilder<ReminderWorker>()
@@ -51,7 +65,9 @@ internal object ReminderScheduler {
     private fun createChannel(context: Context) {
         if (Build.VERSION.SDK_INT >= 26) {
             val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            manager.createNotificationChannel(NotificationChannel(CHANNEL_ID, "KinderKomPass-Erinnerungen", NotificationManager.IMPORTANCE_DEFAULT))
+            manager.createNotificationChannel(
+                NotificationChannel(CHANNEL_ID, "KinderKomPass-Erinnerungen", NotificationManager.IMPORTANCE_DEFAULT)
+            )
         }
     }
 }
