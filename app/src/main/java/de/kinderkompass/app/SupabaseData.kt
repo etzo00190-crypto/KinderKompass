@@ -65,13 +65,13 @@ internal object SupabaseData {
                 run {
                     val assignedId = row.optString("assigned_to").takeIf { it.isNotBlank() && it != "null" }
                     val assignedLabel = members.firstOrNull { it.id == assignedId }?.label ?: "Noch nicht zugeteilt"
-                    TaskItem(row.optString("id"), row.optString("title"), row.optString("due_date"), assignedLabel, row.optBoolean("is_done"), assignedId, row.optString("child_id").takeIf { it.isNotBlank() && it != "null" })
+                    TaskItem(row.optString("id"), row.optString("title"), row.optString("due_date"), assignedLabel, row.optBoolean("is_done"), assignedId, row.optString("child_id").takeIf { it.isNotBlank() && it != "null" }, row.optString("recurrence", "none"))
                 }
             }
         }
         val events = (0 until eventRows.length()).mapNotNull { i ->
             eventRows.optJSONObject(i)?.let { row ->
-                CalendarEntry(row.optString("id"), row.optString("title"), row.optString("event_date"), row.optString("note"), row.optString("child_id").takeIf { it.isNotBlank() && it != "null" })
+                CalendarEntry(row.optString("id"), row.optString("title"), row.optString("event_date"), row.optString("note"), row.optString("child_id").takeIf { it.isNotBlank() && it != "null" }, row.optString("recurrence", "none"))
             }
         }
         val documents = (0 until documentRows.length()).mapNotNull { i ->
@@ -109,13 +109,13 @@ internal object SupabaseData {
             synchronized(revisions) { revisions[key] = result.optInt("revision", expected + 1) }
         }
         tasks.filterNot { "task:${it.id}" in deletedKeys }.forEach { item ->
-            val row = JSONObject().put("title", item.title).put("is_done", item.done).put("child_id", item.childId ?: JSONObject.NULL)
+            val row = JSONObject().put("title", item.title).put("is_done", item.done).put("child_id", item.childId ?: JSONObject.NULL).put("recurrence", item.recurrence)
             if (item.assignedToId.isNullOrBlank()) row.put("assigned_to", JSONObject.NULL) else row.put("assigned_to", item.assignedToId)
             DateNormalizer.toIsoDate(item.due)?.let { row.put("due_date", it) }
             save("tasks", "task", item.id, row)
         }
         events.filterNot { "event:${it.id}" in deletedKeys }.forEach { item ->
-            val row = JSONObject().put("title", item.title).put("note", item.note).put("child_id", item.childId ?: JSONObject.NULL)
+            val row = JSONObject().put("title", item.title).put("note", item.note).put("child_id", item.childId ?: JSONObject.NULL).put("recurrence", item.recurrence)
             DateNormalizer.toIsoDate(item.date)?.let { row.put("event_date", it) }
             save("events", "event", item.id, row)
         }
