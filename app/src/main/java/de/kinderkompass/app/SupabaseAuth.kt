@@ -30,11 +30,20 @@ private val Muted = Color(0xFF627384)
 internal data class AuthResult(val email: String, val accessToken: String?, val refreshToken: String?, val userId: String?, val message: String)
 
 internal object SupabaseAuth {
+    // Zugangsdaten und Sitzungstoken duerfen ausschliesslich ueber TLS uebertragen werden.
+    private fun endpoint(path: String): URL {
+        val base = URL(BuildConfig.SUPABASE_URL.trimEnd('/') + "/")
+        require(base.protocol.equals("https", ignoreCase = true) && base.host.isNotBlank()) {
+            "Die sichere Serververbindung ist nicht korrekt konfiguriert."
+        }
+        return URL(base, path.trimStart('/'))
+    }
+
     suspend fun signUp(email: String, password: String): AuthResult = request("auth/v1/signup", JSONObject().put("email", email).put("password", password), email, null)
     suspend fun signIn(email: String, password: String): AuthResult = request("auth/v1/token?grant_type=password", JSONObject().put("email", email).put("password", password), email, null)
 
     suspend fun requestPasswordReset(email: String) = withContext(Dispatchers.IO) {
-        val connection = (URL(BuildConfig.SUPABASE_URL.trimEnd('/') + "/auth/v1/recover").openConnection() as HttpURLConnection)
+        val connection = (endpoint("auth/v1/recover").openConnection() as HttpURLConnection)
         try {
             connection.requestMethod = "POST"
             connection.connectTimeout = 15000
@@ -83,7 +92,7 @@ internal object SupabaseAuth {
     }
 
     private suspend fun rpc(token: String, function: String, body: JSONObject): String = withContext(Dispatchers.IO) {
-        val connection = (URL(BuildConfig.SUPABASE_URL.trimEnd('/') + "/rest/v1/rpc/" + function).openConnection() as HttpURLConnection)
+        val connection = (endpoint("rest/v1/rpc/" + function).openConnection() as HttpURLConnection)
         try {
             connection.requestMethod = "POST"
             connection.connectTimeout = 15000
@@ -108,7 +117,7 @@ internal object SupabaseAuth {
     }
 
     private suspend fun request(path: String, body: JSONObject, fallbackEmail: String, fallbackUserId: String?): AuthResult = withContext(Dispatchers.IO) {
-        val connection = (URL(BuildConfig.SUPABASE_URL.trimEnd('/') + "/" + path).openConnection() as HttpURLConnection)
+        val connection = (endpoint(path).openConnection() as HttpURLConnection)
         try {
             connection.requestMethod = "POST"
             connection.connectTimeout = 15000
