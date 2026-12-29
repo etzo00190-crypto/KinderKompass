@@ -6,7 +6,7 @@ create extension if not exists pgcrypto;
 create table if not exists public.families (
   id uuid primary key default gen_random_uuid(),
   name text not null default 'Meine Familie',
-  created_by uuid not null references auth.users(id) on delete cascade,
+  created_by uuid references auth.users(id) on delete set null,
   created_at timestamptz not null default now()
 );
 
@@ -36,7 +36,7 @@ create table if not exists public.tasks (
   child_id uuid,
   is_done boolean not null default false,
   recurrence text not null default 'none' check (recurrence in ('none','weekly','monthly','yearly')),
-  created_by uuid not null references auth.users(id) on delete cascade,
+  created_by uuid references auth.users(id) on delete set null,
   created_at timestamptz not null default now()
 );
 
@@ -48,7 +48,7 @@ create table if not exists public.events (
   note text not null default '',
   child_id uuid,
   recurrence text not null default 'none' check (recurrence in ('none','weekly','monthly','yearly')),
-  created_by uuid not null references auth.users(id) on delete cascade,
+  created_by uuid references auth.users(id) on delete set null,
   created_at timestamptz not null default now()
 );
 
@@ -59,7 +59,7 @@ create table if not exists public.documents (
   extracted_text text not null default '',
   storage_path text,
   child_id uuid,
-  created_by uuid not null references auth.users(id) on delete cascade,
+  created_by uuid references auth.users(id) on delete set null,
   created_at timestamptz not null default now()
 );
 
@@ -171,7 +171,7 @@ create table if not exists public.family_invites (
   id uuid primary key default gen_random_uuid(),
   family_id uuid not null references public.families(id) on delete cascade,
   code_hash text not null unique,
-  created_by uuid not null references auth.users(id) on delete cascade,
+  created_by uuid references auth.users(id) on delete set null,
   expires_at timestamptz not null default (now() + interval '7 days'),
   used_at timestamptz,
   created_at timestamptz not null default now()
@@ -537,3 +537,26 @@ end;
 $$;
 revoke all on function public.leave_family() from public;
 grant execute on function public.leave_family() to authenticated;
+
+-- Preserve shared family data when an individual parent account is deleted.
+-- The family is removed only after its final parent membership disappears.
+create or replace function public.delete_empty_family_after_member_removal()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  perform 1 from public.families where id = old.family_id for update;
+  if not found then return old; end if;
+  if not exists (select 1 from public.family_members where family_id = old.family_id) then
+    delete from public.families where id = old.family_id;
+  end if;
+  return old;
+end;
+$$;
+revoke all on function public.delete_empty_family_after_member_removal() from public;
+drop trigger if exists delete_empty_family_after_member_removal on public.family_members;
+create trigger delete_empty_family_after_member_removal
+after delete on public.family_members
+for each row execute function public.delete_empty_family_after_member_removal();
