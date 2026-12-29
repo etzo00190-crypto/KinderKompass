@@ -37,17 +37,17 @@ internal object ReminderScheduler {
                     1L -> if (payment) "Zahlungsfrist morgen" else "Aufgabe morgen fällig"
                     else -> if (payment) "Zahlungsfrist ist heute" else "Aufgabe ist heute fällig"
                 }
-                enqueue(context, "task_${task.id}_${days}", task.title, task.due, days, body)
+                enqueue(context, "task_${task.id}_${days}", task.due, days)
             }
         }
 
         events.filter { it.date.isNotBlank() }.forEach { event ->
-            enqueue(context, "event_${event.id}_1", event.title, event.date, 1L, "Termin ist morgen")
-            enqueue(context, "event_${event.id}_0", event.title, event.date, 0L, "Termin ist heute")
+            enqueue(context, "event_${event.id}_1", event.date, 1L)
+            enqueue(context, "event_${event.id}_0", event.date, 0L)
         }
     }
 
-    private fun enqueue(context: Context, uniqueName: String, title: String, rawDate: String, daysBefore: Long, body: String) {
+    private fun enqueue(context: Context, uniqueName: String, rawDate: String, daysBefore: Long) {
         val date = DateNormalizer.parse(rawDate) ?: return
         val reminderDate = date.minusDays(daysBefore)
         val trigger = LocalDateTime.of(reminderDate, LocalTime.of(9, 0))
@@ -56,7 +56,7 @@ internal object ReminderScheduler {
         if (delay <= 0L) return
         val request = OneTimeWorkRequestBuilder<ReminderWorker>()
             .setInitialDelay(delay, TimeUnit.MILLISECONDS)
-            .setInputData(workDataOf("title" to title, "body" to body, "id" to uniqueName.hashCode()))
+            .setInputData(workDataOf("id" to uniqueName.hashCode()))
             .addTag(REMINDER_TAG)
             .build()
         WorkManager.getInstance(context).enqueueUniqueWork(uniqueName, ExistingWorkPolicy.REPLACE, request)
@@ -74,8 +74,9 @@ internal object ReminderScheduler {
 
 class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
-        val title = inputData.getString("title") ?: "KinderKomPass"
-        val body = inputData.getString("body") ?: "Eine Erinnerung steht an."
+        // Keine Aufgaben-, Zahlungs- oder Termindetails in Benachrichtigungen speichern.
+        val title = "KinderKomPass"
+        val body = "Eine Erinnerung steht an. Öffne die App für weitere Informationen."
         val id = inputData.getInt("id", title.hashCode())
         val manager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val notification = NotificationCompat.Builder(applicationContext, "kinderkompass_reminders")
@@ -85,6 +86,14 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(
+                NotificationCompat.Builder(applicationContext, "kinderkompass_reminders")
+                    .setSmallIcon(android.R.drawable.ic_dialog_info)
+                    .setContentTitle("KinderKomPass")
+                    .setContentText("Eine Erinnerung steht an.")
+                    .build()
+            )
             .build()
         if (Build.VERSION.SDK_INT < 33 || applicationContext.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
             manager.notify(id, notification)
