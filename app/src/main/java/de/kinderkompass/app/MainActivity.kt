@@ -324,7 +324,13 @@ private object LocalStore {
         readValue(context, AUTH_SESSION)?.let { JSONObject(it) }
 
     fun clearSession(context: Context) {
-        if (!prefs(context).edit().remove(AUTH_SESSION).commit()) {
+        // Auch verschlüsselte Sicherungs- und Diagnosekopien enthalten Refresh-Tokens.
+        // Beim Abmelden müssen deshalb alle drei Speicherorte entfernt werden.
+        if (!prefs(context).edit()
+                .remove(AUTH_SESSION)
+                .remove(backupKey(AUTH_SESSION))
+                .remove(damagedKey(AUTH_SESSION))
+                .commit()) {
             throw IllegalStateException("Die lokale Sitzung konnte nicht sicher gelöscht werden.")
         }
     }
