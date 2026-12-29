@@ -1,6 +1,8 @@
 package de.kinderkompass.app
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FamilyRestroom
 import androidx.compose.material3.*
@@ -108,6 +110,9 @@ internal fun FamilyScreen(
     accessToken: String?,
     familyId: String?,
     familyMembers: List<ParentMember>,
+    children: List<ChildProfile>,
+    onAddChild: (String, String) -> Unit,
+    onArchiveChild: (String) -> Unit,
     onSignedIn: (String, String?, String) -> Unit,
     onFamilyChanged: () -> Unit,
     onSignOut: () -> Unit
@@ -116,6 +121,8 @@ internal fun FamilyScreen(
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var familyName by remember { mutableStateOf("Meine Familie") }
+    var childName by remember { mutableStateOf("") }
+    var childSchool by remember { mutableStateOf("") }
     var inviteCode by remember { mutableStateOf("") }
     var createdInviteCode by remember { mutableStateOf<String?>(null) }
     var familyConnected by remember { mutableStateOf(false) }
@@ -161,6 +168,44 @@ internal fun FamilyScreen(
                         } else {
                             Text("Beide Elternkonten sind verbunden. Beide haben dieselben Familienrechte.", color = Turquoise, fontWeight = FontWeight.SemiBold)
                         }
+                        Divider()
+                        Text("Gemeinsame Kinder", color = Navy, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        Text("Kinderprofile werden für beide Elternkonten gemeinsam gespeichert.", color = Muted, fontSize = 12.sp)
+                        if (children.isEmpty()) {
+                            Text("Noch keine Kinderprofile angelegt.", color = Muted)
+                        } else {
+                            children.forEach { child ->
+                                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFF3F7F8)), modifier = Modifier.fillMaxWidth()) {
+                                    Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text(child.firstName, color = Navy, fontWeight = FontWeight.SemiBold)
+                                            if (child.schoolOrDaycare.isNotBlank()) Text(child.schoolOrDaycare, color = Muted, fontSize = 12.sp)
+                                        }
+                                        TextButton(onClick = { onArchiveChild(child.id) }) { Text("Archivieren", color = Color(0xFF9A5A28)) }
+                                    }
+                                }
+                            }
+                        }
+                        OutlinedTextField(
+                            value = childName, onValueChange = { childName = it },
+                            label = { Text("Vorname des Kindes") }, singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = childSchool, onValueChange = { childSchool = it },
+                            label = { Text("Kita oder Schule (optional)") }, singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Button(
+                            onClick = {
+                                onAddChild(childName.trim(), childSchool.trim())
+                                childName = ""
+                                childSchool = ""
+                            },
+                            enabled = childName.isNotBlank() && !busy,
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = Turquoise)
+                        ) { Text("Kind hinzufügen") }
                     } else {
                         Text("Erstelle eine Familie und teile den Einladungscode mit dem zweiten Elternteil – oder tritt mit einem vorhandenen Code bei.", color = Muted)
                         OutlinedTextField(
