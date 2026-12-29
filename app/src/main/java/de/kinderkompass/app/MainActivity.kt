@@ -2,6 +2,7 @@ package de.kinderkompass.app
 
 import android.os.Bundle
 import android.content.Context
+import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import com.google.mlkit.vision.common.InputImage
@@ -30,6 +31,7 @@ import androidx.compose.ui.unit.sp
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private val Navy = Color(0xFF142B45)
 private val Turquoise = Color(0xFF20B8AD)
@@ -428,6 +430,7 @@ private fun DocumentsScreen(documents: List<DocumentItem>, onAdd: (String, Strin
     var scanMessage by remember { mutableStateOf<String?>(null) }
     var reviewHints by remember { mutableStateOf<DocumentHints?>(null) }
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
             scanning = true
@@ -459,15 +462,47 @@ private fun DocumentsScreen(documents: List<DocumentItem>, onAdd: (String, Strin
             }
         }
     }
+    val pdfPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            scanning = true
+            scanMessage = "PDF-Seiten werden gelesen …"
+            coroutineScope.launch {
+                try {
+                    val result = PdfTextExtractor.extract(context, uri)
+                    val title = pdfDisplayName(context, uri)
+                    onAdd(title, result.text)
+                    reviewHints = DocumentHintParser.parse(result.text)
+                    scanMessage = if (result.processedPages < result.totalPages) {
+                        "PDF gelesen: ${result.processedPages} von ${result.totalPages} Seiten. Prüfe die erkannten Hinweise."
+                    } else {
+                        "PDF mit ${result.processedPages} Seiten gelesen. Prüfe jetzt die gefundenen Hinweise."
+                    }
+                } catch (error: Exception) {
+                    scanMessage = error.message?.takeIf { it.isNotBlank() }
+                        ?: "Das PDF konnte nicht gelesen werden. Bitte eine andere Datei wählen."
+                } finally {
+                    scanning = false
+                }
+            }
+        }
+    }
     Column(Modifier.fillMaxSize()) {
         Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
             Column(Modifier.padding(16.dp)) {
                 Text("Dokumente sammeln", color = Navy, fontWeight = FontWeight.Bold, fontSize = 17.sp)
                 Spacer(Modifier.height(5.dp))
-                Text("Fotografiere oder wähle ein Schreiben aus. Kinderkompass liest den Text automatisch aus.", color = Muted, fontSize = 13.sp)
+                Text("Fotografiere, wähle ein Bild oder importiere ein PDF. KinderKompass liest den Text automatisch aus.", color = Muted, fontSize = 13.sp)
                 Spacer(Modifier.height(12.dp))
-                Button(onClick = { imagePicker.launch("image/*") }, enabled = !scanning, colors = ButtonDefaults.buttonColors(containerColor = Turquoise)) {
+                Button(onClick = { imagePicker.launch("image/*") }, enabled = !scanning, colors = ButtonDefaults.buttonColors(containerColor = Turquoise), modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Default.CameraAlt, null); Spacer(Modifier.width(6.dp)); Text(if (scanning) "Wird gelesen …" else "Foto auswählen und Text erkennen")
+                }
+                OutlinedButton(
+                    onClick = { pdfPicker.launch(arrayOf("application/pdf")) },
+                    enabled = !scanning,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Default.PictureAsPdf, null); Spacer(Modifier.width(6.dp))
+                    Text(if (scanning) "PDF wird gelesen …" else "PDF auswählen und Text erkennen")
                 }
                 OutlinedButton(onClick = { showDialog = true }, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Default.Add, null); Spacer(Modifier.width(6.dp)); Text("Hinweis manuell speichern")
@@ -507,6 +542,20 @@ private fun DocumentsScreen(documents: List<DocumentItem>, onAdd: (String, Strin
     }
     if (showDialog) AddItemDialog(title = "Hinweis speichern", firstLabel = "Titel", secondLabel = "Inhalt / wichtige Information", onDismiss = { showDialog = false }) { title, note, _ ->
         onAdd(title, note); showDialog = false
+    }
+}
+
+
+private fun pdfDisplayName(context: Context, uri: android.net.Uri): String {
+    return try {
+        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+            val column = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+            if (column >= 0 && cursor.moveToFirst()) {
+                cursor.getString(column)?.takeIf { it.isNotBlank() }?.take(80)
+            } else null
+        } ?: "PDF-Dokument"
+    } catch (_: Exception) {
+        "PDF-Dokument"
     }
 }
 
