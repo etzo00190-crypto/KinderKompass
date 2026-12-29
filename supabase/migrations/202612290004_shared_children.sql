@@ -19,7 +19,7 @@ for update to authenticated using (public.is_family_member(family_id))
 with check (public.is_family_member(family_id));
 
 
--- Serialize child creation and prevent duplicate active profiles for the same
+-- Serialize child creation and reject duplicate active profiles for the same
 -- first name and institution within one family.
 create or replace function public.create_family_child(
   p_first_name text,
