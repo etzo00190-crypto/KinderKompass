@@ -214,6 +214,7 @@ private fun KinderkompassApp() {
     var syncRetry by remember { mutableIntStateOf(0) }
     var activeLocalScope by remember { mutableStateOf("guest") }
     val context = LocalContext.current
+    val conflictScope = rememberCoroutineScope()
     val tasks = remember { mutableStateListOf<TaskItem>().apply { addAll(LocalStore.loadTasks(context, "guest")) } }
     val events = remember { mutableStateListOf<CalendarEntry>().apply { addAll(LocalStore.loadEvents(context, "guest")) } }
     val documents = remember { mutableStateListOf<DocumentItem>().apply { addAll(LocalStore.loadDocuments(context, "guest")) } }
@@ -552,15 +553,32 @@ private fun KinderkompassApp() {
                 },
                 dismissButton = {
                     TextButton(onClick = {
-                        syncedTasks = conflictCloudTasks
-                        syncedEvents = conflictCloudEvents
-                        syncedDocuments = conflictCloudDocuments
-                        syncConflictPending = false
-                        LocalStore.saveSyncConflict(context, activeLocalScope, false)
-                        showConflictDialog = false
-                        localChangesPending = true
-                        syncError = null
-                        syncRetry++
+                        // Vor dem erneuten Senden zuerst alle aktuellen Cloud-Revisionen laden.
+                        // Die geladenen Inhalte ersetzen NICHT die lokale Fassung.
+                        conflictScope.launch {
+                            val token = accessToken
+                            val fid = familyId
+                            val uid = userId
+                            if (token.isNullOrBlank() || fid.isNullOrBlank() || uid.isNullOrBlank()) {
+                                syncError = "Die Verbindung zur Familie ist nicht mehr verfügbar. Bitte erneut anmelden."
+                            } else {
+                                try {
+                                    SupabaseData.loadAll(token, fid, uid)
+                                    syncedTasks = conflictCloudTasks
+                                    syncedEvents = conflictCloudEvents
+                                    syncedDocuments = conflictCloudDocuments
+                                    syncConflictPending = false
+                                    LocalStore.saveSyncConflict(context, activeLocalScope, false)
+                                    showConflictDialog = false
+                                    localChangesPending = true
+                                    syncError = null
+                                    syncRetry++
+                                } catch (refreshError: Exception) {
+                                    // Konfliktsperre bleibt aktiv: lokale Daten werden nicht überschrieben.
+                                    syncError = "Cloud-Versionen konnten nicht aktualisiert werden. Deine lokale Fassung bleibt geschützt. ${refreshError.message ?: ""}"
+                                }
+                            }
+                        }
                     }) { Text("Lokale Fassung behalten", color = Navy) }
                 }
             )
