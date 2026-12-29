@@ -1057,6 +1057,10 @@ private fun KinderkompassApp() {
                                     "Dokumente" -> DocumentsScreen(
                                         documents = documents,
                                         children = children,
+                                        onEdit = { updated ->
+                                            val i = documents.indexOfFirst { it.id == updated.id }
+                                            if (i >= 0) documents[i] = updated
+                                        },
                                         onDelete = { id -> documents.removeAll { it.id == id }; deletedRecords.add(DeletedRecord("document", id)) },
                                         onAdd = { title, note, childId ->
                                             val previous = documents.lastOrNull { it.title.trim().equals(title.trim(), ignoreCase = true) }
@@ -1738,8 +1742,9 @@ private fun EventCard(event: CalendarEntry, onEdit: () -> Unit, onDelete: () -> 
 }
 
 @Composable
-private fun DocumentsScreen(documents: List<DocumentItem>, children: List<ChildProfile>, onAdd: (String, String, String?) -> Unit, onDelete: (String) -> Unit, onApplyHints: (DocumentHints, String?) -> Unit) {
+private fun DocumentsScreen(documents: List<DocumentItem>, children: List<ChildProfile>, onAdd: (String, String, String?) -> Unit, onEdit: (DocumentItem) -> Unit, onDelete: (String) -> Unit, onApplyHints: (DocumentHints, String?) -> Unit) {
     var showDialog by remember { mutableStateOf(false) }
+    var editingDocument by remember { mutableStateOf<DocumentItem?>(null) }
     var scanning by remember { mutableStateOf(false) }
     var scanMessage by remember { mutableStateOf<String?>(null) }
     var reviewHints by remember { mutableStateOf<DocumentHints?>(null) }
@@ -1892,7 +1897,14 @@ private fun DocumentsScreen(documents: List<DocumentItem>, children: List<ChildP
                             Text("Vorherige Fassung bleibt gespeichert.", color = Muted, fontSize = 11.sp)
                         }
                         Text(doc.note, color = Muted, fontSize = 13.sp, maxLines = 8)
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { TextButton(onClick = { onDelete(doc.id) }) { Icon(Icons.Default.Delete, null); Spacer(Modifier.width(4.dp)); Text("Löschen") } }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            TextButton(onClick = { editingDocument = doc }) {
+                                Icon(Icons.Default.Edit, null); Spacer(Modifier.width(4.dp)); Text("Bearbeiten")
+                            }
+                            TextButton(onClick = { onDelete(doc.id) }) {
+                                Icon(Icons.Default.Delete, null); Spacer(Modifier.width(4.dp)); Text("Löschen")
+                            }
+                        }
                     }
                 }
             }
@@ -1932,9 +1944,68 @@ private fun DocumentsScreen(documents: List<DocumentItem>, children: List<ChildP
     if (showDialog) AddItemDialog(title = "Hinweis speichern", firstLabel = "Titel", secondLabel = "Inhalt / wichtige Information", onDismiss = { showDialog = false }) { title, note, _ ->
         onAdd(title, note, selectedChildId); showDialog = false
     }
-}
+    editingDocument?.let { document ->
+        DocumentEditDialog(
+            document = document,
+            children = children,
+            onDismiss = { editingDocument = null },
+            onSave = { updated -> onEdit(updated); editingDocument = null }
+        )
+    }
 }
 
+@Composable
+private fun DocumentEditDialog(
+    document: DocumentItem,
+    children: List<ChildProfile>,
+    onDismiss: () -> Unit,
+    onSave: (DocumentItem) -> Unit
+) {
+    var title by remember(document.id) { mutableStateOf(document.title) }
+    var note by remember(document.id) { mutableStateOf(document.note) }
+    var childId by remember(document.id) { mutableStateOf(document.childId) }
+    val hasChanges = title.trim() != document.title || note.trim() != document.note || childId != document.childId
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Dokument bearbeiten", color = Navy, fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it.take(200) },
+                    label = { Text("Dokumenttitel") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = note,
+                    onValueChange = { note = it.take(240000) },
+                    label = { Text("Erkannter Text / Inhalt") },
+                    minLines = 5,
+                    maxLines = 10,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                ChildPicker(children, childId) { childId = it }
+                Text("Die vorherige Fassung bleibt als Änderungsverlauf erhalten.", color = Muted, fontSize = 12.sp)
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    onSave(document.copy(
+                        title = title.trim(),
+                        note = note.trim(),
+                        previousNote = document.note,
+                        changeSummary = "Manuell bearbeitet · vorherige Fassung gespeichert.",
+                        childId = childId
+                    ))
+                },
+                enabled = title.isNotBlank() && hasChanges
+            ) { Text("Änderungen speichern", color = Turquoise) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } }
+    )
+}
 
 @Composable
 private fun AppLockSettingsScreen(context: Context) {
