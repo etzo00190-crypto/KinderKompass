@@ -406,6 +406,23 @@ internal fun FamilyScreen(
                         if (busy) CircularProgressIndicator(modifier = Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
                         else Text(if (isRegistration) "Kostenlos registrieren" else "Anmelden")
                     }
+                    if (!isRegistration) {
+                        TextButton(
+                            onClick = {
+                                busy = true; password = ""; message = null; error = false
+                                scope.launch {
+                                    try {
+                                        SupabaseAuth.requestPasswordReset(email.trim())
+                                        message = "Falls ein Konto zu dieser Adresse besteht, erhältst du eine E-Mail zum Zurücksetzen des Passworts."
+                                    } catch (e: Exception) {
+                                        error = true
+                                        message = e.message ?: "Die Anfrage konnte nicht gesendet werden."
+                                    } finally { busy = false }
+                                }
+                            },
+                            enabled = !busy && email.contains("@")
+                        ) { Text("Passwort vergessen?", color = Turquoise) }
+                    }
                     TextButton(onClick = { isRegistration = !isRegistration; password = ""; message = null; error = false }) {
                         Text(if (isRegistration) "Ich habe bereits ein Konto – anmelden" else "Noch kein Konto? Jetzt registrieren", color = Turquoise)
                     }
