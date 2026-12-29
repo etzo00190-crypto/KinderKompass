@@ -50,6 +50,75 @@ internal data class CalendarEntry(val id: String, val title: String, val date: S
 internal data class DocumentItem(val id: String, val title: String, val note: String, val previousNote: String = "", val changeSummary: String = "")
 internal data class DeletedRecord(val type: String, val id: String)
 
+private fun buildConflictDetails(
+    localTasks: List<TaskItem>, cloudTasks: List<TaskItem>,
+    localEvents: List<CalendarEntry>, cloudEvents: List<CalendarEntry>,
+    localDocuments: List<DocumentItem>, cloudDocuments: List<DocumentItem>,
+    localDeleted: List<DeletedRecord>, cloudDeleted: List<DeletedRecord>
+): List<String> = buildList {
+    fun field(label: String, localValue: String, cloudValue: String) {
+        if (localValue != cloudValue) add("  $label\n  Lokal: $localValue\n  Cloud: $cloudValue")
+    }
+    val localTaskMap = localTasks.associateBy { it.id }
+    val cloudTaskMap = cloudTasks.associateBy { it.id }
+    (localTaskMap.keys + cloudTaskMap.keys).toSortedSet().forEach { id ->
+        val local = localTaskMap[id]
+        val cloud = cloudTaskMap[id]
+        when {
+            local != null && cloud == null -> add("AUFGABE · Nur lokal vorhanden\n${local.title}")
+            local == null && cloud != null -> add("AUFGABE · Nur in der Cloud vorhanden\n${cloud.title}")
+            local != null && cloud != null -> {
+                val start = size
+                field("Titel", local.title, cloud.title)
+                field("Fällig am", local.due.ifBlank { "Kein Datum" }, cloud.due.ifBlank { "Kein Datum" })
+                field("Zuständig", local.assignedTo, cloud.assignedTo)
+                field("Erledigt", if (local.done) "Ja" else "Nein", if (cloud.done) "Ja" else "Nein")
+                if (size > start) add(start, "AUFGABE · ${local.title}")
+            }
+        }
+    }
+    val localEventMap = localEvents.associateBy { it.id }
+    val cloudEventMap = cloudEvents.associateBy { it.id }
+    (localEventMap.keys + cloudEventMap.keys).toSortedSet().forEach { id ->
+        val local = localEventMap[id]
+        val cloud = cloudEventMap[id]
+        when {
+            local != null && cloud == null -> add("TERMIN · Nur lokal vorhanden\n${local.title}")
+            local == null && cloud != null -> add("TERMIN · Nur in der Cloud vorhanden\n${cloud.title}")
+            local != null && cloud != null -> {
+                val start = size
+                field("Titel", local.title, cloud.title)
+                field("Datum", local.date, cloud.date)
+                field("Notiz", local.note.ifBlank { "Keine Notiz" }, cloud.note.ifBlank { "Keine Notiz" })
+                if (size > start) add(start, "TERMIN · ${local.title}")
+            }
+        }
+    }
+    val localDocumentMap = localDocuments.associateBy { it.id }
+    val cloudDocumentMap = cloudDocuments.associateBy { it.id }
+    (localDocumentMap.keys + cloudDocumentMap.keys).toSortedSet().forEach { id ->
+        val local = localDocumentMap[id]
+        val cloud = cloudDocumentMap[id]
+        when {
+            local != null && cloud == null -> add("DOKUMENT · Nur lokal vorhanden\n${local.title}\n${local.note.take(180)}")
+            local == null && cloud != null -> add("DOKUMENT · Nur in der Cloud vorhanden\n${cloud.title}\n${cloud.note.take(180)}")
+            local != null && cloud != null -> {
+                val start = size
+                field("Titel", local.title, cloud.title)
+                field("Inhalt", local.note.take(240), cloud.note.take(240))
+                if (size > start) add(start, "DOKUMENT · ${local.title}")
+            }
+        }
+    }
+    val localDeleteSet = localDeleted.map { "${it.type}:${it.id}" }.toSet()
+    val cloudDeleteSet = cloudDeleted.map { "${it.type}:${it.id}" }.toSet()
+    (localDeleteSet + cloudDeleteSet).sorted().forEach { key ->
+        if ((key in localDeleteSet) != (key in cloudDeleteSet)) {
+            add("LÖSCHUNG · $key\nLokal: ${if (key in localDeleteSet) "Löschung vorgemerkt" else "Aktiv"}\nCloud: ${if (key in cloudDeleteSet) "Gelöscht" else "Aktiv"}")
+        }
+    }
+}
+
 private object LocalStore {
     private const val PREFS = "kinderkompass_local_data"
     private const val TASKS = "tasks"
@@ -437,11 +506,32 @@ private fun KinderkompassApp() {
                 onDismissRequest = { },
                 title = { Text("Änderungskonflikt", color = Navy, fontWeight = FontWeight.Bold) },
                 text = {
+                    val details = remember(tasks.toList(), events.toList(), documents.toList(), deletedRecords.toList(), conflictCloudTasks, conflictCloudEvents, conflictCloudDocuments, conflictCloudDeleted) {
+                        buildConflictDetails(
+                            tasks.toList(), conflictCloudTasks,
+                            events.toList(), conflictCloudEvents,
+                            documents.toList(), conflictCloudDocuments,
+                            deletedRecords.toList(), conflictCloudDeleted
+                        )
+                    }
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Ein Eintrag wurde auf diesem Gerät und in der Familien-Cloud unterschiedlich geändert.", color = Muted)
-                        Text("Lokale Fassung: ${tasks.size} Aufgaben, ${events.size} Termine, ${documents.size} Dokumente", color = Navy, fontWeight = FontWeight.SemiBold)
-                        Text("Cloud-Fassung: ${conflictCloudTasks.size} Aufgaben, ${conflictCloudEvents.size} Termine, ${conflictCloudDocuments.size} Dokumente", color = Navy, fontWeight = FontWeight.SemiBold)
-                        Text("Wähle, welche Fassung für die Familie gelten soll. Die andere Fassung wird dabei ersetzt.", color = Muted, fontSize = 12.sp)
+                        Text("Eintrag für Eintrag vergleichen. Gezeigt werden nur Inhalte, die voneinander abweichen.", color = Muted)
+                        Text("Lokale Fassung: ${tasks.size} Aufgaben · ${events.size} Termine · ${documents.size} Dokumente", color = Navy, fontWeight = FontWeight.SemiBold)
+                        Text("Cloud-Fassung: ${conflictCloudTasks.size} Aufgaben · ${conflictCloudEvents.size} Termine · ${conflictCloudDocuments.size} Dokumente", color = Navy, fontWeight = FontWeight.SemiBold)
+                        Divider(color = SoftBackground)
+                        Text("INHALTSVERGLEICH · ${details.size} Unterschiede", color = Navy, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        if (details.isEmpty()) {
+                            Text("Keine Feldunterschiede gefunden. Es gibt möglicherweise nur abweichende Versionsstände.", color = Muted, fontSize = 13.sp)
+                        } else {
+                            LazyColumn(Modifier.heightIn(max = 300.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                items(details) { detail ->
+                                    Card(colors = CardDefaults.cardColors(containerColor = SoftBackground), modifier = Modifier.fillMaxWidth()) {
+                                        Text(detail, modifier = Modifier.padding(10.dp), color = Navy, fontSize = 12.sp)
+                                    }
+                                }
+                            }
+                        }
+                        Text("Wähle danach, welche vollständige Fassung für die Familie gelten soll.", color = Muted, fontSize = 12.sp)
                     }
                 },
                 confirmButton = {
