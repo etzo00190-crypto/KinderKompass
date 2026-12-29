@@ -613,6 +613,7 @@ private fun KinderkompassApp() {
                         LocalStore.saveSyncConflict(context, activeLocalScope, false)
                         showConflictDialog = false
                         localChangesPending = false
+                        LocalStore.saveSyncPending(context, activeLocalScope, false)
                         syncError = null
                     }) { Text("Cloud-Fassung übernehmen", color = Turquoise) }
                 },
@@ -628,10 +629,19 @@ private fun KinderkompassApp() {
                                 syncError = "Die Verbindung zur Familie ist nicht mehr verfügbar. Bitte erneut anmelden."
                             } else {
                                 try {
-                                    SupabaseData.loadAll(token, fid, uid)
-                                    syncedTasks = conflictCloudTasks
-                                    syncedEvents = conflictCloudEvents
-                                    syncedDocuments = conflictCloudDocuments
+                                    // Den tatsächlich neuesten Cloud-Stand übernehmen, nicht den
+                                    // möglicherweise bereits veralteten Snapshot des ersten Konflikts.
+                                    // Die lokale Fassung bleibt unverändert; beim nächsten Sync werden
+                                    // ihre Abweichungen gegen diesen frischen Stand erneut gesendet.
+                                    val latestCloud = SupabaseData.loadAll(token, fid, uid)
+                                    conflictCloudTasks = latestCloud.tasks
+                                    conflictCloudEvents = latestCloud.events
+                                    conflictCloudDocuments = latestCloud.documents
+                                    conflictCloudDeleted = latestCloud.deletedRecords
+                                    familyMembers = latestCloud.members
+                                    syncedTasks = latestCloud.tasks
+                                    syncedEvents = latestCloud.events
+                                    syncedDocuments = latestCloud.documents
                                     syncConflictPending = false
                                     LocalStore.saveSyncConflict(context, activeLocalScope, false)
                                     showConflictDialog = false
