@@ -65,18 +65,18 @@ internal object SupabaseData {
                 run {
                     val assignedId = row.optString("assigned_to").takeIf { it.isNotBlank() && it != "null" }
                     val assignedLabel = members.firstOrNull { it.id == assignedId }?.label ?: "Noch nicht zugeteilt"
-                    TaskItem(row.optString("id"), row.optString("title"), row.optString("due_date"), assignedLabel, row.optBoolean("is_done"), assignedId)
+                    TaskItem(row.optString("id"), row.optString("title"), row.optString("due_date"), assignedLabel, row.optBoolean("is_done"), assignedId, row.optString("child_id").takeIf { it.isNotBlank() && it != "null" })
                 }
             }
         }
         val events = (0 until eventRows.length()).mapNotNull { i ->
             eventRows.optJSONObject(i)?.let { row ->
-                CalendarEntry(row.optString("id"), row.optString("title"), row.optString("event_date"), row.optString("note"))
+                CalendarEntry(row.optString("id"), row.optString("title"), row.optString("event_date"), row.optString("note"), row.optString("child_id").takeIf { it.isNotBlank() && it != "null" })
             }
         }
         val documents = (0 until documentRows.length()).mapNotNull { i ->
             documentRows.optJSONObject(i)?.let { row ->
-                decodeDocument(row.optString("id"), row.optString("title"), row.optString("extracted_text"))
+                decodeDocument(row.optString("id"), row.optString("title"), row.optString("extracted_text"), row.optString("child_id").takeIf { it.isNotBlank() && it != "null" })
             }
         }
         val children = (0 until childRows.length()).mapNotNull { i -> childRows.optJSONObject(i)?.let { row -> ChildProfile(row.optString("id"), row.optString("first_name"), row.optString("school_or_daycare")) } }
@@ -109,18 +109,18 @@ internal object SupabaseData {
             synchronized(revisions) { revisions[key] = result.optInt("revision", expected + 1) }
         }
         tasks.filterNot { "task:${it.id}" in deletedKeys }.forEach { item ->
-            val row = JSONObject().put("title", item.title).put("is_done", item.done)
+            val row = JSONObject().put("title", item.title).put("is_done", item.done).put("child_id", item.childId ?: JSONObject.NULL)
             if (item.assignedToId.isNullOrBlank()) row.put("assigned_to", JSONObject.NULL) else row.put("assigned_to", item.assignedToId)
             DateNormalizer.toIsoDate(item.due)?.let { row.put("due_date", it) }
             save("tasks", "task", item.id, row)
         }
         events.filterNot { "event:${it.id}" in deletedKeys }.forEach { item ->
-            val row = JSONObject().put("title", item.title).put("note", item.note)
+            val row = JSONObject().put("title", item.title).put("note", item.note).put("child_id", item.childId ?: JSONObject.NULL)
             DateNormalizer.toIsoDate(item.date)?.let { row.put("event_date", it) }
             save("events", "event", item.id, row)
         }
         documents.filterNot { "document:${it.id}" in deletedKeys }.forEach { item ->
-            val row = JSONObject().put("title", item.title).put("extracted_text", encodeDocument(item))
+            val row = JSONObject().put("title", item.title).put("extracted_text", encodeDocument(item)).put("child_id", item.childId ?: JSONObject.NULL)
             save("documents", "document", item.id, row)
         }
         deletedRecords.groupBy { it.type }.forEach { (type, records) ->
@@ -158,13 +158,13 @@ internal object SupabaseData {
             .put("changeSummary", item.changeSummary)
             .toString()
 
-    private fun decodeDocument(id: String, title: String, storedText: String): DocumentItem {
-        if (!storedText.startsWith(DOCUMENT_MARKER)) return DocumentItem(id, title, storedText)
+    private fun decodeDocument(id: String, title: String, storedText: String, childId: String? = null): DocumentItem {
+        if (!storedText.startsWith(DOCUMENT_MARKER)) return DocumentItem(id, title, storedText, childId = childId)
         return try {
             val payload = JSONObject(storedText.removePrefix(DOCUMENT_MARKER))
-            DocumentItem(id, title, payload.optString("note"), payload.optString("previousNote"), payload.optString("changeSummary"))
+            DocumentItem(id, title, payload.optString("note"), payload.optString("previousNote"), payload.optString("changeSummary"), childId)
         } catch (_: Exception) {
-            DocumentItem(id, title, storedText)
+            DocumentItem(id, title, storedText, childId = childId)
         }
     }
 
