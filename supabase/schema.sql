@@ -35,6 +35,7 @@ create table if not exists public.tasks (
   assigned_to uuid references auth.users(id) on delete set null,
   child_id uuid,
   is_done boolean not null default false,
+  recurrence text not null default 'none' check (recurrence in ('none','weekly','monthly','yearly')),
   created_by uuid not null references auth.users(id) on delete cascade,
   created_at timestamptz not null default now()
 );
@@ -46,6 +47,7 @@ create table if not exists public.events (
   event_date date,
   note text not null default '',
   child_id uuid,
+  recurrence text not null default 'none' check (recurrence in ('none','weekly','monthly','yearly')),
   created_by uuid not null references auth.users(id) on delete cascade,
   created_at timestamptz not null default now()
 );
@@ -359,13 +361,14 @@ begin
 
     if p_table = 'tasks' then
         insert into public.tasks
-            (id, family_id, title, due_date, assigned_to, child_id, is_done, created_by, revision, updated_at)
+            (id, family_id, title, due_date, assigned_to, child_id, is_done, recurrence, created_by, revision, updated_at)
         values
             (p_id, p_family_id, p_record->>'title',
              nullif(p_record->>'due_date', '')::date,
              nullif(p_record->>'assigned_to', '')::uuid,
              nullif(p_record->>'child_id', '')::uuid,
              coalesce((p_record->>'is_done')::boolean, false),
+             coalesce(p_record->>'recurrence', 'none'),
              auth.uid(), 1, now())
         on conflict (id) do update set
             title = excluded.title,
@@ -373,6 +376,7 @@ begin
             assigned_to = excluded.assigned_to,
             child_id = excluded.child_id,
             is_done = excluded.is_done,
+            recurrence = excluded.recurrence,
             revision = public.tasks.revision + 1,
             updated_at = now()
         where public.tasks.family_id = p_family_id
@@ -381,18 +385,20 @@ begin
         returning revision into v_revision;
     elsif p_table = 'events' then
         insert into public.events
-            (id, family_id, title, event_date, note, child_id, created_by, revision, updated_at)
+            (id, family_id, title, event_date, note, child_id, recurrence, created_by, revision, updated_at)
         values
             (p_id, p_family_id, p_record->>'title',
              nullif(p_record->>'event_date', '')::date,
              coalesce(p_record->>'note', ''),
              nullif(p_record->>'child_id', '')::uuid,
+             coalesce(p_record->>'recurrence', 'none'),
              auth.uid(), 1, now())
         on conflict (id) do update set
             title = excluded.title,
             event_date = excluded.event_date,
             note = excluded.note,
             child_id = excluded.child_id,
+            recurrence = excluded.recurrence,
             revision = public.events.revision + 1,
             updated_at = now()
         where public.events.family_id = p_family_id
