@@ -543,6 +543,8 @@ private fun KinderkompassApp() {
                     else -> FamilyScreen(
                         signedInEmail = signedInEmail,
                         accessToken = accessToken,
+                        familyId = familyId,
+                        familyMembers = familyMembers,
                         onSignedIn = { email, token, id -> signedInEmail = email; accessToken = token; userId = id },
                         onFamilyChanged = { familyRefresh++ },
                         onSignOut = {
