@@ -23,6 +23,9 @@ import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import androidx.activity.ComponentActivity
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
+import androidx.core.content.ContextCompat
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.Canvas
@@ -315,6 +318,48 @@ private object LocalStore {
 }
 
 class MainActivity : ComponentActivity() {
+    private var hasEnteredApp = false
+    private var authenticationInProgress = false
+
+    override fun onResume() {
+        super.onResume()
+        if (!getSharedPreferences("kinderkompass_security", Context.MODE_PRIVATE).getBoolean("app_lock_enabled", true)) return
+        if (!hasEnteredApp || !authenticationInProgress) {
+            hasEnteredApp = true
+            authenticateAppAccess()
+        }
+    }
+
+    private fun authenticateAppAccess() {
+        if (authenticationInProgress) return
+        val authenticators = BiometricManager.Authenticators.BIOMETRIC_STRONG or
+            BiometricManager.Authenticators.DEVICE_CREDENTIAL
+        val manager = BiometricManager.from(this)
+        if (manager.canAuthenticate(authenticators) != BiometricManager.BIOMETRIC_SUCCESS) return
+        authenticationInProgress = true
+        val prompt = BiometricPrompt(this, ContextCompat.getMainExecutor(this),
+            object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                    authenticationInProgress = false
+                }
+                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                    authenticationInProgress = false
+                    if (errorCode == BiometricPrompt.ERROR_NEGATIVE_BUTTON ||
+                        errorCode == BiometricPrompt.ERROR_USER_CANCELED ||
+                        errorCode == BiometricPrompt.ERROR_CANCELED) finish()
+                }
+                override fun onAuthenticationFailed() {
+                    // Fehlversuch: Die Systemabfrage bleibt für einen weiteren Versuch geöffnet.
+                }
+            })
+        val info = BiometricPrompt.PromptInfo.Builder()
+            .setTitle("KinderKomPass entsperren")
+            .setSubtitle("Bestätige deine Identität mit Fingerabdruck oder Geräte-PIN.")
+            .setAllowedAuthenticators(authenticators)
+            .build()
+        prompt.authenticate(info)
+    }
+
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -338,7 +383,8 @@ private fun KinderkompassApp() {
         TabItem("Kalender", Icons.Default.CalendarMonth),
         TabItem("Aufgaben", Icons.Default.CheckCircle),
         TabItem("Kinder", Icons.Default.Face),
-        TabItem("Familie", Icons.Default.People)
+        TabItem("Familie", Icons.Default.People),
+        TabItem("Sicherheit", Icons.Default.Lock)
     )
     var selected by remember { mutableIntStateOf(0) }
     var signedInEmail by remember { mutableStateOf<String?>(null) }
@@ -759,7 +805,7 @@ private fun KinderkompassApp() {
                              }
                          }
                      })
-                    else -> FamilyScreen(
+                    5 -> FamilyScreen(
                         signedInEmail = signedInEmail,
                         accessToken = accessToken,
                         familyId = familyId,
@@ -827,6 +873,7 @@ private fun KinderkompassApp() {
                             syncedDocuments = documents.toList()
                         }
                     )
+                    6 -> AppLockSettingsScreen(context)
                 }
             }
         }
@@ -1480,6 +1527,36 @@ private fun DocumentsScreen(documents: List<DocumentItem>, children: List<ChildP
     }
 }
 
+
+
+@Composable
+private fun AppLockSettingsScreen(context: Context) {
+    var enabled by remember {
+        mutableStateOf(context.getSharedPreferences("kinderkompass_security", Context.MODE_PRIVATE)
+            .getBoolean("app_lock_enabled", true))
+    }
+    Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Security, contentDescription = null, tint = Turquoise, modifier = Modifier.size(30.dp))
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("App-Sperre", color = Navy, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                        Text("Schützt private Familieninformationen.", color = Muted, fontSize = 13.sp)
+                    }
+                    Switch(checked = enabled, onCheckedChange = {
+                        enabled = it
+                        context.getSharedPreferences("kinderkompass_security", Context.MODE_PRIVATE)
+                            .edit().putBoolean("app_lock_enabled", it).apply()
+                    })
+                }
+                Text("Wenn aktiviert, verlangt KinderKomPass beim Öffnen und bei der Rückkehr zur App eine Bestätigung per Fingerabdruck oder Geräte-PIN.", color = Muted, fontSize = 14.sp)
+                Text("Die Sperre ist standardmäßig eingeschaltet. Voraussetzung ist eine eingerichtete Displaysperre auf dem Gerät.", color = Muted, fontSize = 12.sp)
+            }
+        }
+    }
+}
 
 private fun recurrenceLabel(value: String): String = when (value) { "weekly" -> "Wöchentlich"; "monthly" -> "Monatlich"; "yearly" -> "Jährlich"; else -> "Keine" }
 
