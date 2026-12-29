@@ -59,8 +59,31 @@ internal object SupabaseAuth {
         return URL(base, path.trimStart('/'))
     }
 
-    suspend fun signUp(email: String, password: String): AuthResult = request("auth/v1/signup", JSONObject().put("email", email).put("password", password), email, null)
-    suspend fun signIn(email: String, password: String): AuthResult = request("auth/v1/token?grant_type=password", JSONObject().put("email", email).put("password", password), email, null)
+    private fun requireEmail(value: String): String {
+        val normalized = value.trim()
+        require(normalized.isNotEmpty() && normalized.length <= 254 && normalized.contains("@") &&
+            normalized.none { it.isISOControl() }) {
+            "Bitte gib eine gültige E-Mail-Adresse ein."
+        }
+        return normalized
+    }
+
+    private fun requirePassword(value: String): String {
+        require(value.length in 6..1024 && value.none { it.isISOControl() }) {
+            "Das Passwort muss zwischen 6 und 1024 Zeichen enthalten."
+        }
+        return value
+    }
+
+    suspend fun signUp(email: String, password: String): AuthResult {
+        val normalizedEmail = requireEmail(email)
+        return request("auth/v1/signup", JSONObject().put("email", normalizedEmail).put("password", requirePassword(password)), normalizedEmail, null)
+    }
+
+    suspend fun signIn(email: String, password: String): AuthResult {
+        val normalizedEmail = requireEmail(email)
+        return request("auth/v1/token?grant_type=password", JSONObject().put("email", normalizedEmail).put("password", requirePassword(password)), normalizedEmail, null)
+    }
 
     suspend fun requestPasswordReset(email: String) = withContext(Dispatchers.IO) {
         val connection = (endpoint("auth/v1/recover").openConnection() as HttpURLConnection)
