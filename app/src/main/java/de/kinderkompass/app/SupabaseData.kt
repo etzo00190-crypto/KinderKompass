@@ -135,9 +135,9 @@ internal object SupabaseData {
     }
 
     suspend fun addChild(token: String, familyId: String, firstName: String, schoolOrDaycare: String) {
-        val body = JSONObject().put("family_id", familyId).put("first_name", firstName.trim())
-            .put("school_or_daycare", schoolOrDaycare.trim()).toString()
-        request("children", token, "POST", body, "return=minimal")
+        val body = JSONObject().put("p_first_name", firstName.trim())
+            .put("p_school_or_daycare", schoolOrDaycare.trim()).toString()
+        request("rpc/create_family_child", token, "POST", body)
     }
 
     suspend fun archiveChild(token: String, familyId: String, childId: String) {
