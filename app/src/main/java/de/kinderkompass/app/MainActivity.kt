@@ -200,7 +200,14 @@ private fun KinderkompassApp() {
                 }
                 when (selected) {
                     0 -> HomeScreen(tasks, events, documents)
-                    1 -> DocumentsScreen(documents) { title, note -> documents.add(DocumentItem(java.util.UUID.randomUUID().toString(), title, note)) }
+                    1 -> DocumentsScreen(
+                        documents = documents,
+                        onAdd = { title, note -> documents.add(DocumentItem(java.util.UUID.randomUUID().toString(), title, note)) },
+                        onApplyHints = { hints ->
+                            hints.dates.forEach { date -> events.add(CalendarEntry(java.util.UUID.randomUUID().toString(), "Termin aus Schreiben", date, "Automatisch erkannt – bitte Angaben prüfen.")) }
+                            hints.actionLines.forEach { line -> tasks.add(TaskItem(java.util.UUID.randomUUID().toString(), line, hints.dates.firstOrNull() ?: "", "Noch nicht zugeteilt")) }
+                        }
+                    )
                     2 -> CalendarScreen(events) { title, date, note -> events.add(CalendarEntry(java.util.UUID.randomUUID().toString(), title, date, note)) }
                     3 -> TasksScreen(tasks, familyMembers,
                         onAdd = { title, due, who, whoId -> tasks.add(TaskItem(java.util.UUID.randomUUID().toString(), title, due, who, assignedToId = whoId)) },
@@ -358,10 +365,11 @@ private fun EventCard(event: CalendarEntry) {
 }
 
 @Composable
-private fun DocumentsScreen(documents: List<DocumentItem>, onAdd: (String, String) -> Unit) {
+private fun DocumentsScreen(documents: List<DocumentItem>, onAdd: (String, String) -> Unit, onApplyHints: (DocumentHints) -> Unit) {
     var showDialog by remember { mutableStateOf(false) }
     var scanning by remember { mutableStateOf(false) }
     var scanMessage by remember { mutableStateOf<String?>(null) }
+    var reviewHints by remember { mutableStateOf<DocumentHints?>(null) }
     val context = LocalContext.current
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
@@ -375,7 +383,8 @@ private fun DocumentsScreen(documents: List<DocumentItem>, onAdd: (String, Strin
                         val extracted = result.text.trim()
                         if (extracted.isNotBlank()) {
                             onAdd("Erkanntes Schreiben", extracted)
-                            scanMessage = "Text erkannt und als Dokument gespeichert."
+                            reviewHints = DocumentHintParser.parse(extracted)
+                            scanMessage = "Text erkannt. Prüfe jetzt die gefundenen Hinweise."
                         } else {
                             scanMessage = "Kein lesbarer Text gefunden. Bitte ein schärferes Foto wählen."
                         }
@@ -417,6 +426,27 @@ private fun DocumentsScreen(documents: List<DocumentItem>, onAdd: (String, Strin
                 }
             }
         }
+    }
+    reviewHints?.let { hints ->
+        AlertDialog(
+            onDismissRequest = { reviewHints = null },
+            title = { Text("Erkannte Hinweise prüfen", color = Navy, fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Datumsangaben", color = Navy, fontWeight = FontWeight.Bold)
+                    Text(if (hints.dates.isEmpty()) "Keine eindeutigen Datumsangaben gefunden." else hints.dates.joinToString("\n"), color = Muted)
+                    Text("Geldbeträge", color = Navy, fontWeight = FontWeight.Bold)
+                    Text(if (hints.amounts.isEmpty()) "Keine Geldbeträge gefunden." else hints.amounts.joinToString(", "), color = Muted)
+                    Text("Mögliche Aufgaben", color = Navy, fontWeight = FontWeight.Bold)
+                    Text(if (hints.actionLines.isEmpty()) "Keine eindeutigen Aufgaben-Hinweise gefunden." else hints.actionLines.joinToString("\n"), color = Muted)
+                    Text("Bitte prüfe alle Angaben im Originaldokument. Die Erkennung kann Fehler enthalten.", color = Muted, fontSize = 12.sp)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { onApplyHints(hints); reviewHints = null }) { Text("Vorschläge übernehmen", color = Turquoise) }
+            },
+            dismissButton = { TextButton(onClick = { reviewHints = null }) { Text("Nur Dokument speichern") } }
+        )
     }
     if (showDialog) AddItemDialog(title = "Hinweis speichern", firstLabel = "Titel", secondLabel = "Inhalt / wichtige Information", onDismiss = { showDialog = false }) { title, note, _ ->
         onAdd(title, note); showDialog = false
