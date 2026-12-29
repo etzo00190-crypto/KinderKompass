@@ -48,5 +48,6 @@ dependencies {
     implementation("com.google.mlkit:text-recognition:16.0.1") // ML Kit OCR enabled
     implementation("androidx.exifinterface:exifinterface:1.3.7")
     implementation("com.google.android.gms:play-services-tasks:18.2.0")
+    testImplementation("junit:junit:4.13.2")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
