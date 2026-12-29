@@ -132,7 +132,7 @@ internal fun FamilyScreen(
     children: List<ChildProfile>,
     onAddChild: (String, String) -> Unit,
     onArchiveChild: (String) -> Unit,
-    onSignedIn: (String, String?, String) -> Unit,
+    onSignedIn: (String, String?, String?, String) -> Unit,
     onFamilyChanged: () -> Unit,
     canLeaveFamily: Boolean,
     onSignOut: () -> Unit
@@ -366,7 +366,7 @@ internal fun FamilyScreen(
                                     // Das Passwort nach jedem erfolgreichen Auth-Aufruf sofort aus dem UI-State entfernen.
                                     password = ""
                                     message = result.message
-                                    if (result.accessToken != null && result.userId != null) onSignedIn(result.email, result.accessToken, result.userId)
+                                    if (result.accessToken != null && result.userId != null) onSignedIn(result.email, result.accessToken, result.refreshToken, result.userId)
                                 } catch (e: Exception) { error = true; message = e.message ?: "Verbindung fehlgeschlagen." }
                                 finally {
                                     // Passwort auch nach fehlgeschlagenen Versuchen aus dem UI-State entfernen.
