@@ -278,10 +278,6 @@ revoke all on function public.create_family_invite() from public;
 grant execute on function public.create_family_invite() to authenticated;
 
 
-create unique index if not exists children_active_name_school_uidx
-  on public.children (family_id, lower(trim(first_name)), lower(trim(school_or_daycare)))
-  where archived_at is null;
-
 create or replace function public.create_family_child(
   p_first_name text,
   p_school_or_daycare text default ''
