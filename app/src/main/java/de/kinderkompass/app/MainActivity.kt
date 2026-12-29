@@ -439,19 +439,26 @@ private object LocalStore {
 }
 
 class MainActivity : FragmentActivity() {
-    private var needsAuthentication = true
     private var authenticationInProgress = false
-    private val accessGranted = mutableStateOf(true)
+    private val accessGranted = mutableStateOf(false)
 
     override fun onResume() {
         super.onResume()
-        // Kein zusätzlicher App-Start-PIN- oder Fingerabdruckdialog.
-        accessGranted.value = true
+        val lockEnabled = getSharedPreferences("kinderkompass_security", Context.MODE_PRIVATE)
+            .getBoolean("app_lock_enabled", false)
+        if (!lockEnabled) {
+            accessGranted.value = true
+        } else if (!accessGranted.value) {
+            authenticateAppAccess()
+        }
     }
 
     override fun onStop() {
         super.onStop()
-        // Der App-Inhalt bleibt beim Zurückkehren ohne erneute Entsperrung zugänglich.
+        if (getSharedPreferences("kinderkompass_security", Context.MODE_PRIVATE)
+                .getBoolean("app_lock_enabled", false)) {
+            accessGranted.value = false
+        }
     }
 
     private fun authenticateAppAccess() {
