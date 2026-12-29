@@ -609,6 +609,7 @@ private fun KinderkompassApp() {
                         },
                         onSignedIn = { email, token, id -> signedInEmail = email; accessToken = token; userId = id },
                         onFamilyChanged = { familyRefresh++ },
+                        canLeaveFamily = syncReady && !localChangesPending && !syncConflictPending,
                         onSignOut = {
                             signedInEmail = null
                             accessToken = null
