@@ -55,9 +55,9 @@ private fun hasValidatedInternet(context: Context): Boolean {
 }
 
 private data class TabItem(val title: String, val icon: androidx.compose.ui.graphics.vector.ImageVector)
-internal data class TaskItem(val id: String, val title: String, val due: String, val assignedTo: String, val done: Boolean = false, val assignedToId: String? = null)
-internal data class CalendarEntry(val id: String, val title: String, val date: String, val note: String)
-internal data class DocumentItem(val id: String, val title: String, val note: String, val previousNote: String = "", val changeSummary: String = "")
+internal data class TaskItem(val id: String, val title: String, val due: String, val assignedTo: String, val done: Boolean = false, val assignedToId: String? = null, val childId: String? = null)
+internal data class CalendarEntry(val id: String, val title: String, val date: String, val note: String, val childId: String? = null)
+internal data class DocumentItem(val id: String, val title: String, val note: String, val previousNote: String = "", val changeSummary: String = "", val childId: String? = null)
 internal data class DeletedRecord(val type: String, val id: String)
 
 private fun buildConflictDetails(
@@ -140,15 +140,15 @@ private object LocalStore {
     private const val SYNC_PENDING = "sync_pending"
 
     fun loadTasks(context: Context, scope: String = "guest"): List<TaskItem> = read(context, scopedKey(scope, TASKS)) { o ->
-        TaskItem(o.optString("id"), o.optString("title"), o.optString("due"), o.optString("assignedTo"), o.optBoolean("done"), o.optString("assignedToId").takeIf { it.isNotBlank() })
+        TaskItem(o.optString("id"), o.optString("title"), o.optString("due"), o.optString("assignedTo"), o.optBoolean("done"), o.optString("assignedToId").takeIf { it.isNotBlank() }, o.optString("childId").takeIf { it.isNotBlank() })
     }
 
     fun loadEvents(context: Context, scope: String = "guest"): List<CalendarEntry> = read(context, scopedKey(scope, EVENTS)) { o ->
-        CalendarEntry(o.optString("id"), o.optString("title"), o.optString("date"), o.optString("note"))
+        CalendarEntry(o.optString("id"), o.optString("title"), o.optString("date"), o.optString("note"), o.optString("childId").takeIf { it.isNotBlank() })
     }
 
     fun loadDocuments(context: Context, scope: String = "guest"): List<DocumentItem> = read(context, scopedKey(scope, DOCUMENTS)) { o ->
-        DocumentItem(o.optString("id"), o.optString("title"), o.optString("note"), o.optString("previousNote"), o.optString("changeSummary"))
+        DocumentItem(o.optString("id"), o.optString("title"), o.optString("note"), o.optString("previousNote"), o.optString("changeSummary"), o.optString("childId").takeIf { it.isNotBlank() })
     }
 
     fun loadChildren(context: Context, scope: String = "guest"): List<ChildProfile> = read(context, scopedKey(scope, CHILDREN)) { o ->
@@ -176,9 +176,9 @@ private object LocalStore {
     fun save(context: Context, tasks: List<TaskItem>, events: List<CalendarEntry>, documents: List<DocumentItem>, deleted: List<DeletedRecord>, scope: String = "guest", children: List<ChildProfile> = emptyList()) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         prefs.edit()
-            .putString(scopedKey(scope, TASKS), JSONArray().apply { tasks.forEach { put(JSONObject().put("id", it.id).put("title", it.title).put("due", it.due).put("assignedTo", it.assignedTo).put("done", it.done).put("assignedToId", it.assignedToId)) } }.toString())
-            .putString(scopedKey(scope, EVENTS), JSONArray().apply { events.forEach { put(JSONObject().put("id", it.id).put("title", it.title).put("date", it.date).put("note", it.note)) } }.toString())
-            .putString(scopedKey(scope, DOCUMENTS), JSONArray().apply { documents.forEach { put(JSONObject().put("id", it.id).put("title", it.title).put("note", it.note).put("previousNote", it.previousNote).put("changeSummary", it.changeSummary)) } }.toString())
+            .putString(scopedKey(scope, TASKS), JSONArray().apply { tasks.forEach { put(JSONObject().put("id", it.id).put("title", it.title).put("due", it.due).put("assignedTo", it.assignedTo).put("done", it.done).put("assignedToId", it.assignedToId).put("childId", it.childId)) } }.toString())
+            .putString(scopedKey(scope, EVENTS), JSONArray().apply { events.forEach { put(JSONObject().put("id", it.id).put("title", it.title).put("date", it.date).put("note", it.note).put("childId", it.childId)) } }.toString())
+            .putString(scopedKey(scope, DOCUMENTS), JSONArray().apply { documents.forEach { put(JSONObject().put("id", it.id).put("title", it.title).put("note", it.note).put("previousNote", it.previousNote).put("changeSummary", it.changeSummary).put("childId", it.childId)) } }.toString())
             .putString(scopedKey(scope, DELETED), JSONArray().apply { deleted.forEach { put(JSONObject().put("type", it.type).put("id", it.id)) } }.toString())
             .putString(scopedKey(scope, CHILDREN), JSONArray().apply { children.forEach { put(JSONObject().put("id", it.id).put("firstName", it.firstName).put("schoolOrDaycare", it.schoolOrDaycare).put("archived", it.archived)) } }.toString())
             .putBoolean(scopedKey(scope, SYNC_PENDING), scope.startsWith("family:"))
