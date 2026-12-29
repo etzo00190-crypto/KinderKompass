@@ -24,11 +24,18 @@ internal data class FamilySnapshot(
 internal class FamilyRecordConflict(message: String) : IllegalStateException(message)
 
 internal object SupabaseData {
+    private val uuidPattern = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+
+    private fun requireUuid(value: String, field: String) {
+        require(uuidPattern.matches(value)) { "Ungültige Kennung für $field." }
+    }
+
     private val revisions = mutableMapOf<String, Int>()
     // Verhindert überlappende Cloud-Lese- und Schreibvorgänge.
     private val syncMutex = Mutex()
 
     suspend fun findFamily(token: String, userId: String): String? {
+        requireUuid(userId, "Benutzer")
         val rows = JSONArray(request(
             "family_members?select=family_id&user_id=eq.$userId",
             token, "GET"
@@ -38,6 +45,8 @@ internal object SupabaseData {
 
     suspend fun loadAll(token: String, familyId: String, currentUserId: String): FamilySnapshot =
         syncMutex.withLock {
+        requireUuid(familyId, "Familie")
+        requireUuid(currentUserId, "Benutzer")
         val memberRows = JSONArray(request(
             "family_members?select=user_id,joined_at&family_id=eq.$familyId&order=joined_at.asc",
             token, "GET"
@@ -92,10 +101,13 @@ internal object SupabaseData {
         documents: List<DocumentItem>,
         deletedRecords: List<DeletedRecord>
     ) = syncMutex.withLock {
+        requireUuid(familyId, "Familie")
+        requireUuid(userId, "Benutzer")
         // Jede Änderung wird mit der zuletzt geladenen Revision gespeichert.
         // Neue Datensätze verwenden Revision 0; vorhandene Datensätze müssen exakt passen.
         val deletedKeys = deletedRecords.map { "${it.type}:${it.id}" }.toSet()
         suspend fun save(table: String, type: String, id: String, record: JSONObject) {
+            requireUuid(id, "Datensatz")
             val key = "$familyId:$type:$id"
             val expected = synchronized(revisions) { revisions[key] ?: 0 }
             val body = JSONObject().put("p_table", table).put("p_id", id)
@@ -127,6 +139,7 @@ internal object SupabaseData {
             val table = when (type) { "task" -> "tasks"; "event" -> "events"; "document" -> "documents"; else -> null }
             if (table != null) records.map { it.id }.distinct().chunked(50).forEach { ids ->
                 ids.forEach { id ->
+                    requireUuid(id, "Datensatz")
                     val body = JSONObject().put("p_table", table).put("p_id", id).put("p_family_id", familyId).toString()
                     request("rpc/soft_delete_family_record", token, "POST", body)
                 }
@@ -135,17 +148,22 @@ internal object SupabaseData {
     }
 
     suspend fun addChild(token: String, familyId: String, firstName: String, schoolOrDaycare: String) {
+        requireUuid(familyId, "Familie")
         val body = JSONObject().put("p_first_name", firstName.trim())
             .put("p_school_or_daycare", schoolOrDaycare.trim()).toString()
         request("rpc/create_family_child", token, "POST", body)
     }
 
     suspend fun archiveChild(token: String, familyId: String, childId: String) {
+        requireUuid(familyId, "Familie")
+        requireUuid(childId, "Kind")
         val body = JSONObject().put("p_child_id", childId).toString()
         request("rpc/archive_family_child", token, "POST", body)
     }
 
     suspend fun restoreChild(token: String, familyId: String, childId: String) {
+        requireUuid(familyId, "Familie")
+        requireUuid(childId, "Kind")
         val body = JSONObject().put("p_child_id", childId).toString()
         request("rpc/restore_family_child", token, "POST", body)
     }
