@@ -52,7 +52,7 @@ internal object SupabaseData {
         }
         val documents = (0 until documentRows.length()).mapNotNull { i ->
             documentRows.optJSONObject(i)?.let { row ->
-                DocumentItem(row.optString("id"), row.optString("title"), row.optString("extracted_text"))
+                decodeDocument(row.optString("id"), row.optString("title"), row.optString("extracted_text"))
             }
         }
         return FamilySnapshot(members, tasks, events, documents)
@@ -93,9 +93,28 @@ internal object SupabaseData {
             val rows = JSONArray()
             documents.forEach { item ->
                 rows.put(JSONObject().put("id", item.id).put("family_id", familyId)
-                    .put("title", item.title).put("extracted_text", item.note).put("created_by", userId))
+                    .put("title", item.title).put("extracted_text", encodeDocument(item)).put("created_by", userId))
             }
             request("documents?on_conflict=id", token, "POST", rows.toString(), "resolution=merge-duplicates,return=minimal")
+        }
+    }
+
+    private const val DOCUMENT_MARKER = "KINDERKOMPASS_DOC_V1:"
+
+    private fun encodeDocument(item: DocumentItem): String =
+        DOCUMENT_MARKER + JSONObject()
+            .put("note", item.note)
+            .put("previousNote", item.previousNote)
+            .put("changeSummary", item.changeSummary)
+            .toString()
+
+    private fun decodeDocument(id: String, title: String, storedText: String): DocumentItem {
+        if (!storedText.startsWith(DOCUMENT_MARKER)) return DocumentItem(id, title, storedText)
+        return try {
+            val payload = JSONObject(storedText.removePrefix(DOCUMENT_MARKER))
+            DocumentItem(id, title, payload.optString("note"), payload.optString("previousNote"), payload.optString("changeSummary"))
+        } catch (_: Exception) {
+            DocumentItem(id, title, storedText)
         }
     }
 
