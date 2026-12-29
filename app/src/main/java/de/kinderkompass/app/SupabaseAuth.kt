@@ -37,6 +37,11 @@ internal object SupabaseAuth {
         return value
     }
 
+    private fun requireInviteCode(value: String): String {
+        require(Regex("^[A-Z0-9]{10}$").matches(value)) { "Ungültiger Einladungscode." }
+        return value
+    }
+
     // Zugangsdaten und Sitzungstoken duerfen ausschliesslich ueber TLS uebertragen werden.
     private fun endpoint(path: String): URL {
         val base = URL(BuildConfig.SUPABASE_URL.trimEnd('/') + "/")
@@ -80,7 +85,8 @@ internal object SupabaseAuth {
     ).let { raw ->
         val rows = JSONArray(raw)
         rows.optJSONObject(0)?.optString("invite_code")
-            ?.takeIf { it.isNotBlank() } ?: throw IllegalStateException("Der Einladungscode konnte nicht erstellt werden.")
+            ?.takeIf { it.isNotBlank() }?.let { requireInviteCode(it) }
+            ?: throw IllegalStateException("Der Einladungscode konnte nicht erstellt werden.")
     }
 
     suspend fun joinFamily(token: String, code: String): String = requireUuid(
@@ -95,7 +101,7 @@ internal object SupabaseAuth {
     suspend fun createFamilyInvite(token: String): String {
         val rows = JSONArray(rpc(token, "create_family_invite", JSONObject()))
         return rows.optJSONObject(0)?.optString("invite_code")
-            ?.takeIf { it.isNotBlank() }
+            ?.takeIf { it.isNotBlank() }?.let { requireInviteCode(it) }
             ?: throw IllegalStateException("Der neue Einladungscode konnte nicht erstellt werden.")
     }
 
