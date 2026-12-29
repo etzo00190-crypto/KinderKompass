@@ -341,8 +341,11 @@ class MainActivity : FragmentActivity() {
             BiometricManager.Authenticators.DEVICE_CREDENTIAL
         val manager = BiometricManager.from(this)
         if (manager.canAuthenticate(authenticators) != BiometricManager.BIOMETRIC_SUCCESS) {
+            // Keine Displaysperre eingerichtet: App nicht aussperren, sondern die App-Sperre
+            // deaktivieren. Sie kann nach Einrichtung einer Geräte-PIN wieder aktiviert werden.
             authenticationInProgress = false
-            finish()
+            getSharedPreferences("kinderkompass_security", Context.MODE_PRIVATE)
+                .edit().putBoolean("app_lock_enabled", false).apply()
             return
         }
         authenticationInProgress = true
