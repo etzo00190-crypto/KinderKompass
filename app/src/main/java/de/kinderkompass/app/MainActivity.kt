@@ -320,19 +320,29 @@ private object LocalStore {
 class MainActivity : FragmentActivity() {
     private var needsAuthentication = true
     private var authenticationInProgress = false
+    private val accessGranted = mutableStateOf(false)
 
     override fun onResume() {
         super.onResume()
-        if (needsAuthentication &&
-            getSharedPreferences("kinderkompass_security", Context.MODE_PRIVATE).getBoolean("app_lock_enabled", true)) {
+        if (needsAuthentication) {
             needsAuthentication = false
-            authenticateAppAccess()
+            val lockEnabled = getSharedPreferences("kinderkompass_security", Context.MODE_PRIVATE)
+                .getBoolean("app_lock_enabled", true)
+            if (lockEnabled) {
+                accessGranted.value = false
+                authenticateAppAccess()
+            } else {
+                accessGranted.value = true
+            }
         }
     }
 
     override fun onStop() {
         super.onStop()
-        if (!isChangingConfigurations) needsAuthentication = true
+        if (!isChangingConfigurations) {
+            needsAuthentication = true
+            accessGranted.value = false
+        }
     }
 
     private fun authenticateAppAccess() {
@@ -346,6 +356,7 @@ class MainActivity : FragmentActivity() {
             authenticationInProgress = false
             getSharedPreferences("kinderkompass_security", Context.MODE_PRIVATE)
                 .edit().putBoolean("app_lock_enabled", false).apply()
+            accessGranted.value = true
             return
         }
         authenticationInProgress = true
@@ -353,6 +364,7 @@ class MainActivity : FragmentActivity() {
             object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                     authenticationInProgress = false
+                    accessGranted.value = true
                 }
                 override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
                     authenticationInProgress = false
@@ -381,7 +393,14 @@ class MainActivity : FragmentActivity() {
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
-        setContent { KinderkompassApp() }
+        // Familieninhalte erst nach erfolgreicher Entsperrung überhaupt erstellen.
+        setContent {
+            if (accessGranted.value) {
+                KinderkompassApp()
+            } else {
+                Surface(modifier = Modifier.fillMaxSize()) {}
+            }
+        }
     }
 }
 
