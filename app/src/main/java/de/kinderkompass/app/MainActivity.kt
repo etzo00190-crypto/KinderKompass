@@ -126,6 +126,7 @@ private object LocalStore {
     private const val DOCUMENTS = "documents"
     private const val DELETED = "deleted_records"
     private const val SYNC_CONFLICT = "sync_conflict_pending"
+    private const val SYNC_PENDING = "sync_pending"
 
     fun loadTasks(context: Context, scope: String = "guest"): List<TaskItem> = read(context, scopedKey(scope, TASKS)) { o ->
         TaskItem(o.optString("id"), o.optString("title"), o.optString("due"), o.optString("assignedTo"), o.optBoolean("done"), o.optString("assignedToId").takeIf { it.isNotBlank() })
@@ -146,7 +147,15 @@ private object LocalStore {
 
     fun saveSyncConflict(context: Context, scope: String, pending: Boolean) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putBoolean(scopedKey(scope, SYNC_CONFLICT), pending).apply()
+            .putBoolean(scopedKey(scope, SYNC_CONFLICT), pending).commit()
+    }
+
+    fun loadSyncPending(context: Context, scope: String): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(scopedKey(scope, SYNC_PENDING), false)
+
+    fun saveSyncPending(context: Context, scope: String, pending: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putBoolean(scopedKey(scope, SYNC_PENDING), pending).commit()
     }
 
     fun save(context: Context, tasks: List<TaskItem>, events: List<CalendarEntry>, documents: List<DocumentItem>, deleted: List<DeletedRecord>, scope: String = "guest") {
@@ -156,7 +165,8 @@ private object LocalStore {
             .putString(scopedKey(scope, EVENTS), JSONArray().apply { events.forEach { put(JSONObject().put("id", it.id).put("title", it.title).put("date", it.date).put("note", it.note)) } }.toString())
             .putString(scopedKey(scope, DOCUMENTS), JSONArray().apply { documents.forEach { put(JSONObject().put("id", it.id).put("title", it.title).put("note", it.note).put("previousNote", it.previousNote).put("changeSummary", it.changeSummary)) } }.toString())
             .putString(scopedKey(scope, DELETED), JSONArray().apply { deleted.forEach { put(JSONObject().put("type", it.type).put("id", it.id)) } }.toString())
-            .apply()
+            // commit() bestätigt das Schreiben auf dem Gerät, bevor der Sync weiterläuft.
+            .commit()
     }
 
     private fun scopedKey(scope: String, key: String): String = if (scope == "guest") key else "${scope}__$key"
@@ -233,6 +243,7 @@ private fun KinderkompassApp() {
         LocalStore.save(context, tasks, events, documents, deletedRecords, activeLocalScope)
         if (syncReady && !syncConflictPending && accessToken != null && familyId != null && userId != null) {
             localChangesPending = true
+            LocalStore.saveSyncPending(context, activeLocalScope, true)
             // Während der Sammelphase darf das Polling keine lokalen Änderungen ersetzen.
             delay(600)
             val taskSnapshot = tasks.toList()
@@ -264,7 +275,9 @@ private fun KinderkompassApp() {
                     events.toList() != syncedEvents ||
                     documents.toList() != syncedDocuments ||
                     deletedRecords.isNotEmpty()
+                LocalStore.saveSyncPending(context, activeLocalScope, localChangesPending)
             } catch (error: Exception) {
+                LocalStore.saveSyncPending(context, activeLocalScope, true)
                 syncError = error.message ?: "Synchronisierung fehlgeschlagen."
                 if (error is FamilyRecordConflict) {
                     // Konflikte nicht blind erneut senden: lokale Fassung bleibt erhalten,
@@ -346,20 +359,24 @@ private fun KinderkompassApp() {
                     val snapshot = SupabaseData.loadAll(token, fid, uid)
                     activeLocalScope = scope
                     syncConflictPending = LocalStore.loadSyncConflict(context, scope)
+                    val hasOfflineChanges = LocalStore.loadSyncPending(context, scope)
                     familyMembers = snapshot.members
-                    if (syncConflictPending) {
+                    if (syncConflictPending || hasOfflineChanges) {
                         // Bei einem offenen Konflikt lokale Fassungen laden und Cloud-Stand nur zum Vergleich vormerken.
                         tasks.clear(); tasks.addAll(LocalStore.loadTasks(context, scope))
                         events.clear(); events.addAll(LocalStore.loadEvents(context, scope))
                         documents.clear(); documents.addAll(LocalStore.loadDocuments(context, scope))
-                        conflictCloudTasks = snapshot.tasks
-                        conflictCloudEvents = snapshot.events
-                        conflictCloudDocuments = snapshot.documents
-                        conflictCloudDeleted = snapshot.deletedRecords
+                        if (syncConflictPending) {
+                            conflictCloudTasks = snapshot.tasks
+                            conflictCloudEvents = snapshot.events
+                            conflictCloudDocuments = snapshot.documents
+                            conflictCloudDeleted = snapshot.deletedRecords
+                            showConflictDialog = true
+                        }
                         syncedTasks = snapshot.tasks
                         syncedEvents = snapshot.events
                         syncedDocuments = snapshot.documents
-                        showConflictDialog = true
+                        localChangesPending = hasOfflineChanges
                     } else {
                         tasks.clear(); tasks.addAll(snapshot.tasks)
                         events.clear(); events.addAll(snapshot.events)
@@ -391,6 +408,9 @@ private fun KinderkompassApp() {
                     syncedTasks = tasks.toList()
                     syncedEvents = events.toList()
                     syncedDocuments = documents.toList()
+                }
+                if (activeLocalScope.startsWith("family:") && LocalStore.loadSyncPending(context, activeLocalScope)) {
+                    localChangesPending = true
                 }
                 syncReady = true
             } catch (error: Exception) {
