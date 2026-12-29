@@ -1076,6 +1076,24 @@ private fun KinderkompassApp() {
                                     "Dokumente" -> DocumentsScreen(
                                         documents = documents,
                                         children = children,
+                                        onConsumeOcr = {
+                                            val token = accessToken
+                                            val fid = familyId
+                                            if (!token.isNullOrBlank() && !fid.isNullOrBlank()) {
+                                                SupabaseData.consumeFamilyOcrQuota(token, fid)
+                                            } else {
+                                                val month = java.time.YearMonth.now(java.time.ZoneOffset.UTC).toString()
+                                                val prefs = context.getSharedPreferences("kinderkompass_usage", Context.MODE_PRIVATE)
+                                                synchronized(prefs) {
+                                                    val key = "guest_ocr_$month"
+                                                    val used = prefs.getInt(key, 0)
+                                                    if (used >= 5) {
+                                                        throw FamilyUsageLimitReached("Das lokale monatliche Kontingent von 5 Texterkennungen ist aufgebraucht.")
+                                                    }
+                                                    prefs.edit().putInt(key, used + 1).apply()
+                                                }
+                                            }
+                                        },
                                         onEdit = { updated ->
                                             val i = documents.indexOfFirst { it.id == updated.id }
                                             if (i >= 0) documents[i] = updated
@@ -2094,7 +2112,7 @@ private fun EventCard(event: CalendarEntry, onEdit: () -> Unit, onDelete: () -> 
 }
 
 @Composable
-private fun DocumentsScreen(documents: List<DocumentItem>, children: List<ChildProfile>, onAdd: suspend (String, String, String?, Uri?) -> Unit, onEdit: (DocumentItem) -> Unit, onDelete: (String) -> Unit, onOpenOriginal: suspend (DocumentItem) -> Unit, onApplyHints: (DocumentHints, String?) -> Unit) {
+private fun DocumentsScreen(documents: List<DocumentItem>, children: List<ChildProfile>, onConsumeOcr: suspend () -> Unit, onAdd: suspend (String, String, String?, Uri?) -> Unit, onEdit: (DocumentItem) -> Unit, onDelete: (String) -> Unit, onOpenOriginal: suspend (DocumentItem) -> Unit, onApplyHints: (DocumentHints, String?) -> Unit) {
     var showDialog by remember { mutableStateOf(false) }
     var editingDocument by remember { mutableStateOf<DocumentItem?>(null) }
     var scanning by remember { mutableStateOf(false) }
@@ -2122,15 +2140,20 @@ private fun DocumentsScreen(documents: List<DocumentItem>, children: List<ChildP
                 val combinedHints = mutableListOf<DocumentHints>()
                 var successful = 0
                 var failed = 0
+                var quotaMessage: String? = null
                 uris.forEachIndexed { index, uri ->
+                    if (quotaMessage != null) return@forEachIndexed
                     scanMessage = "Bild ${index + 1} von ${uris.size} wird gelesen …"
                     try {
+                        onConsumeOcr()
                         val extracted = PhotoTextExtractor.extract(context, uri)
                         if (extracted.isNotBlank()) {
                             onAdd(documentDisplayName(context, uri), extracted, selectedChildId, uri)
-                            if (extracted.isNotBlank()) combinedHints.add(DocumentHintParser.parse(extracted))
+                            combinedHints.add(DocumentHintParser.parse(extracted))
                             successful++
                         } else failed++
+                    } catch (e: FamilyUsageLimitReached) {
+                        quotaMessage = e.message ?: "Das monatliche OCR-Kontingent ist aufgebraucht."
                     } catch (_: Exception) {
                         failed++
                     }
@@ -2146,7 +2169,7 @@ private fun DocumentsScreen(documents: List<DocumentItem>, children: List<ChildP
                 }
                 scanMessage = "$successful von ${uris.size} Bildern gelesen" +
                     (if (failed > 0) " · $failed fehlgeschlagen" else "") +
-                    (if (combinedHints.isNotEmpty()) ". Hinweise bitte prüfen." else ".")
+                    (if (quotaMessage != null) " · ${quotaMessage} Weitere Bilder wurden übersprungen." else if (combinedHints.isNotEmpty()) ". Hinweise bitte prüfen." else ".")
                 scanning = false
             }
         }
@@ -2160,15 +2183,20 @@ private fun DocumentsScreen(documents: List<DocumentItem>, children: List<ChildP
                 var successful = 0
                 var failed = 0
                 var pagesRead = 0
+                var quotaMessage: String? = null
                 uris.forEachIndexed { index, uri ->
+                    if (quotaMessage != null) return@forEachIndexed
                     scanMessage = "PDF ${index + 1} von ${uris.size} wird gelesen …"
                     try {
+                        onConsumeOcr()
                         val result = PdfTextExtractor.extract(context, uri)
                         val title = documentDisplayName(context, uri)
                         onAdd(title, result.text, selectedChildId, uri)
                         if (result.text.isNotBlank()) combinedHints.add(DocumentHintParser.parse(result.text))
                         pagesRead += result.processedPages
                         successful++
+                    } catch (e: FamilyUsageLimitReached) {
+                        quotaMessage = e.message ?: "Das monatliche OCR-Kontingent ist aufgebraucht."
                     } catch (_: Exception) {
                         failed++
                     }
@@ -2184,7 +2212,7 @@ private fun DocumentsScreen(documents: List<DocumentItem>, children: List<ChildP
                 }
                 scanMessage = "$successful von ${uris.size} PDFs gelesen · $pagesRead Seiten" +
                     (if (failed > 0) " · $failed fehlgeschlagen" else "") +
-                    (if (combinedHints.isNotEmpty()) ". Hinweise bitte prüfen." else ".")
+                    (if (quotaMessage != null) " · ${quotaMessage} Weitere PDFs wurden übersprungen." else if (combinedHints.isNotEmpty()) ". Hinweise bitte prüfen." else ".")
                 scanning = false
             }
         }
