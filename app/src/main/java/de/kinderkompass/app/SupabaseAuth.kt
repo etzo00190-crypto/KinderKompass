@@ -30,6 +30,13 @@ private val Muted = Color(0xFF627384)
 internal data class AuthResult(val email: String, val accessToken: String?, val refreshToken: String?, val userId: String?, val message: String)
 
 internal object SupabaseAuth {
+    private val uuidPattern = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+
+    private fun requireUuid(value: String, field: String): String {
+        require(uuidPattern.matches(value)) { "Ungültige Kennung für $field." }
+        return value
+    }
+
     // Zugangsdaten und Sitzungstoken duerfen ausschliesslich ueber TLS uebertragen werden.
     private fun endpoint(path: String): URL {
         val base = URL(BuildConfig.SUPABASE_URL.trimEnd('/') + "/")
@@ -76,9 +83,10 @@ internal object SupabaseAuth {
             ?.takeIf { it.isNotBlank() } ?: throw IllegalStateException("Der Einladungscode konnte nicht erstellt werden.")
     }
 
-    suspend fun joinFamily(token: String, code: String): String = rpc(
-        token, "join_family_with_invite", JSONObject().put("p_code", code)
-    ).trim().trim('"')
+    suspend fun joinFamily(token: String, code: String): String = requireUuid(
+        rpc(token, "join_family_with_invite", JSONObject().put("p_code", code)).trim().trim('"'),
+        "Familie"
+    )
 
     suspend fun leaveFamily(token: String) {
         rpc(token, "leave_family", JSONObject())
