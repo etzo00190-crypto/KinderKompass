@@ -369,9 +369,9 @@ private fun HomeScreen(tasks: List<TaskItem>, events: List<CalendarEntry>, docum
         item { SummaryCard("Offene Aufgaben", tasks.count { !it.done }.toString(), "noch zu erledigen", Icons.Default.CheckCircle) }
         item { SummaryCard("Dokumente", documents.size.toString(), "gespeicherte Notizen und Hinweise", Icons.Default.Folder) }
         if (events.isNotEmpty()) item { Text("Zuletzt eingetragene Termine", color = Navy, fontWeight = FontWeight.Bold) }
-        items(events.takeLast(3).reversed()) { EventCard(it) }
+        items(events.takeLast(3).reversed()) { EventCard(it, onDelete = {}) }
         if (tasks.any { !it.done }) item { Text("Offene Aufgaben", color = Navy, fontWeight = FontWeight.Bold) }
-        items(tasks.filter { !it.done }.take(3)) { TaskCard(it, {}) }
+        items(tasks.filter { !it.done }.take(3)) { TaskCard(it, onToggle = {}, onDelete = {}) }
     }
 }
 
