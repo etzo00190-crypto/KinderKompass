@@ -198,7 +198,7 @@ private fun KinderkompassApp() {
                     tasks.clear(); tasks.addAll(snapshot.tasks)
                     events.clear(); events.addAll(snapshot.events)
                     documents.clear(); documents.addAll(snapshot.documents)
-                    deletedRecords.clear(); deletedRecords.addAll(snapshot.deletedRecords)
+                    snapshot.deletedRecords.forEach { if (it !in deletedRecords) deletedRecords.add(it) }
                     familyId = fid
                 }
                 syncReady = true
