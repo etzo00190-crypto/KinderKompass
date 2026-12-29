@@ -121,17 +121,21 @@ internal object SupabaseData {
             synchronized(revisions) { revisions[key] = result.optInt("revision", expected + 1) }
         }
         tasks.filterNot { "task:${it.id}" in deletedKeys }.forEach { item ->
+            item.childId?.let { requireUuid(it, "Kind") }
+            item.assignedToId?.let { requireUuid(it, "Elternkonto") }
             val row = JSONObject().put("title", item.title).put("is_done", item.done).put("child_id", item.childId ?: JSONObject.NULL).put("recurrence", item.recurrence)
             if (item.assignedToId.isNullOrBlank()) row.put("assigned_to", JSONObject.NULL) else row.put("assigned_to", item.assignedToId)
             DateNormalizer.toIsoDate(item.due)?.let { row.put("due_date", it) }
             save("tasks", "task", item.id, row)
         }
         events.filterNot { "event:${it.id}" in deletedKeys }.forEach { item ->
+            item.childId?.let { requireUuid(it, "Kind") }
             val row = JSONObject().put("title", item.title).put("note", item.note).put("child_id", item.childId ?: JSONObject.NULL).put("recurrence", item.recurrence)
             DateNormalizer.toIsoDate(item.date)?.let { row.put("event_date", it) }
             save("events", "event", item.id, row)
         }
         documents.filterNot { "document:${it.id}" in deletedKeys }.forEach { item ->
+            item.childId?.let { requireUuid(it, "Kind") }
             val row = JSONObject().put("title", item.title).put("extracted_text", encodeDocument(item)).put("child_id", item.childId ?: JSONObject.NULL)
             save("documents", "document", item.id, row)
         }
