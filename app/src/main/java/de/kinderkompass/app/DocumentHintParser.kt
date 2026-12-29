@@ -3,7 +3,9 @@ package de.kinderkompass.app
 internal data class DocumentHints(
     val dates: List<String>,
     val amounts: List<String>,
-    val actionLines: List<String>
+    val actionLines: List<String>,
+    val urgentLines: List<String> = emptyList(),
+    val paymentLines: List<String> = emptyList()
 )
 
 internal object DocumentHintParser {
@@ -22,8 +24,12 @@ internal object DocumentHintParser {
             .map { it.trim().replace(Regex("""\s+"""), " ") }
             .filter { line -> line.length in 8..220 && actionWords.any { line.contains(it, ignoreCase = true) } }
             .distinct()
-            .take(8)
+            .take(12)
             .toList()
-        return DocumentHints(dates, amounts, actions)
+        val urgentWords = listOf("dringend", "sofort", "spätestens", "frist", "letzter termin", "bis zum", "nicht vergessen")
+        val paymentWords = listOf("bezahlen", "überweisen", "zahlung", "zahlungsfrist", "kostenbeitrag", "betrag", "geld mitgeben")
+        val urgent = actions.filter { line -> urgentWords.any { line.contains(it, ignoreCase = true) } }
+        val payments = actions.filter { line -> paymentWords.any { line.contains(it, ignoreCase = true) } }
+        return DocumentHints(dates, amounts, actions, urgent, payments)
     }
 }
