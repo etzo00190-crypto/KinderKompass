@@ -1209,12 +1209,12 @@ begin
   elsif tg_table_name = 'tasks' then
     if nullif(trim(new.title), '') is null then raise exception 'Der Aufgabentitel darf nicht leer sein.'; end if;
     if char_length(new.title) > 200 then raise exception 'Der Aufgabentitel darf höchstens 200 Zeichen enthalten.'; end if;
-    if new.recurrence not in ('none', 'weekly', 'monthly', 'yearly') then raise exception 'Ungültige Aufgaben-Wiederholung.'; end if;
+    if new.recurrence is null or new.recurrence not in ('none', 'weekly', 'monthly', 'yearly') then raise exception 'Ungültige Aufgaben-Wiederholung.'; end if;
   elsif tg_table_name = 'events' then
     if nullif(trim(new.title), '') is null then raise exception 'Der Termintitel darf nicht leer sein.'; end if;
     if char_length(new.title) > 200 then raise exception 'Der Termintitel darf höchstens 200 Zeichen enthalten.'; end if;
     if char_length(coalesce(new.note, '')) > 10000 then raise exception 'Die Zusatzinfo darf höchstens 10.000 Zeichen enthalten.'; end if;
-    if new.recurrence not in ('none', 'weekly', 'monthly', 'yearly') then raise exception 'Ungültige Termin-Wiederholung.'; end if;
+    if new.recurrence is null or new.recurrence not in ('none', 'weekly', 'monthly', 'yearly') then raise exception 'Ungültige Termin-Wiederholung.'; end if;
   elsif tg_table_name = 'documents' then
     if nullif(trim(new.title), '') is null then raise exception 'Der Dokumenttitel darf nicht leer sein.'; end if;
     if char_length(new.title) > 200 then raise exception 'Der Dokumenttitel darf höchstens 200 Zeichen enthalten.'; end if;
