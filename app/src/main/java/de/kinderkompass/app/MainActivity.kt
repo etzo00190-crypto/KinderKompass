@@ -150,6 +150,7 @@ private object LocalStore {
     private const val DELETED = "deleted_records"
     private const val SYNC_CONFLICT = "sync_conflict_pending"
     private const val SYNC_PENDING = "sync_pending"
+    private const val AUTH_SESSION = "auth_session"
     private const val KEY_ALIAS = "KinderKomPassLocalDataKeyV1"
     private const val MIGRATED = "__encrypted_v1"
     private const val ENCRYPTED_PREFIX = "enc:v1:"
@@ -265,6 +266,21 @@ private object LocalStore {
     fun saveSyncPending(context: Context, scope: String, pending: Boolean) =
         writeValue(context, scopedKey(scope, SYNC_PENDING), pending.toString())
 
+    fun saveSession(context: Context, email: String, accessToken: String, refreshToken: String, userId: String) {
+        val session = JSONObject().put("email", email).put("accessToken", accessToken)
+            .put("refreshToken", refreshToken).put("userId", userId)
+        writeValue(context, AUTH_SESSION, session.toString())
+    }
+
+    fun loadSession(context: Context): JSONObject? =
+        readValue(context, AUTH_SESSION)?.let { JSONObject(it) }
+
+    fun clearSession(context: Context) {
+        if (!prefs(context).edit().remove(AUTH_SESSION).commit()) {
+            throw IllegalStateException("Die lokale Sitzung konnte nicht sicher gelöscht werden.")
+        }
+    }
+
     fun save(context: Context, tasks: List<TaskItem>, events: List<CalendarEntry>, documents: List<DocumentItem>, deleted: List<DeletedRecord>, scope: String = "guest", children: List<ChildProfile> = emptyList()) {
         val prefs = prefs(context)
         val saved = prefs.edit()
@@ -322,6 +338,7 @@ private fun KinderkompassApp() {
     var selected by remember { mutableIntStateOf(0) }
     var signedInEmail by remember { mutableStateOf<String?>(null) }
     var accessToken by remember { mutableStateOf<String?>(null) }
+    var refreshToken by remember { mutableStateOf<String?>(null) }
     var userId by remember { mutableStateOf<String?>(null) }
     var familyId by remember { mutableStateOf<String?>(null) }
     var syncReady by remember { mutableStateOf(false) }
@@ -345,6 +362,65 @@ private fun KinderkompassApp() {
     val documents = remember { mutableStateListOf<DocumentItem>().apply { addAll(LocalStore.loadDocuments(context, "guest")) } }
     val deletedRecords = remember { mutableStateListOf<DeletedRecord>().apply { addAll(LocalStore.loadDeleted(context, "guest")) } }
     val children = remember { mutableStateListOf<ChildProfile>().apply { addAll(LocalStore.loadChildren(context, "guest")) } }
+
+    // Gespeicherte Sitzung ausschließlich aus dem verschlüsselten lokalen Speicher laden
+    // und den Refresh-Token sofort rotieren, bevor Cloud-Daten geladen werden.
+    LaunchedEffect(context) {
+        try {
+            val saved = LocalStore.loadSession(context)
+            if (saved != null) {
+                val email = saved.optString("email")
+                val oldRefresh = saved.optString("refreshToken")
+                val id = saved.optString("userId")
+                if (email.isBlank() || oldRefresh.isBlank() || id.isBlank()) {
+                    throw IllegalStateException("Die gespeicherte Sitzung ist unvollständig.")
+                }
+                val renewed = SupabaseAuth.refreshSession(oldRefresh, email, id)
+                val newAccess = renewed.accessToken ?: throw IllegalStateException("Die Sitzung konnte nicht erneuert werden.")
+                val newRefresh = renewed.refreshToken ?: throw IllegalStateException("Der neue Sitzungsschlüssel fehlt.")
+                val renewedId = renewed.userId ?: id
+                LocalStore.saveSession(context, renewed.email, newAccess, newRefresh, renewedId)
+                signedInEmail = renewed.email
+                accessToken = newAccess
+                refreshToken = newRefresh
+                userId = renewedId
+            }
+        } catch (_: Exception) {
+            runCatching { LocalStore.clearSession(context) }
+        }
+    }
+
+    // Supabase-Sitzungen werden vor Ablauf des Access-Tokens automatisch erneuert.
+    LaunchedEffect(refreshToken) {
+        val currentRefresh = refreshToken ?: return@LaunchedEffect
+        while (true) {
+            delay(45 * 60 * 1000L)
+            try {
+                val email = signedInEmail ?: return@LaunchedEffect
+                val id = userId ?: return@LaunchedEffect
+                val renewed = SupabaseAuth.refreshSession(currentRefresh, email, id)
+                val newAccess = renewed.accessToken ?: throw IllegalStateException("Die Sitzung konnte nicht erneuert werden.")
+                val newRefresh = renewed.refreshToken ?: throw IllegalStateException("Der neue Sitzungsschlüssel fehlt.")
+                val renewedId = renewed.userId ?: id
+                LocalStore.saveSession(context, renewed.email, newAccess, newRefresh, renewedId)
+                signedInEmail = renewed.email
+                accessToken = newAccess
+                refreshToken = newRefresh
+                userId = renewedId
+                return@LaunchedEffect
+            } catch (_: Exception) {
+                runCatching { LocalStore.clearSession(context) }
+                signedInEmail = null
+                accessToken = null
+                refreshToken = null
+                userId = null
+                familyId = null
+                syncReady = false
+                activeLocalScope = "guest"
+                return@LaunchedEffect
+            }
+        }
+    }
     // Referenzstand der letzten bestätigten Cloud-/Lokalsynchronisierung.
     // Nur Abweichungen davon werden hochgeladen.
     var syncedTasks by remember { mutableStateOf(tasks.toList()) }
@@ -713,13 +789,23 @@ private fun KinderkompassApp() {
                                 }
                             }
                         },
-                        onSignedIn = { email, token, id -> signedInEmail = email; accessToken = token; userId = id },
+                        onSignedIn = { email, token, refresh, id ->
+                            signedInEmail = email
+                            accessToken = token
+                            refreshToken = refresh
+                            userId = id
+                            if (!token.isNullOrBlank() && !refresh.isNullOrBlank()) {
+                                LocalStore.saveSession(context, email, token, refresh, id)
+                            }
+                        },
                         onFamilyChanged = { familyRefresh++ },
                         canLeaveFamily = syncReady && !localChangesPending && !syncConflictPending,
                         onSignOut = {
                             signedInEmail = null
                             accessToken = null
+                            refreshToken = null
                             userId = null
+                            LocalStore.clearSession(context)
                             familyId = null
                             familyMembers = emptyList()
                             children.clear()
