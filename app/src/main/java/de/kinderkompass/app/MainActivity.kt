@@ -1952,6 +1952,7 @@ private fun DocumentsScreen(documents: List<DocumentItem>, children: List<ChildP
             onSave = { updated -> onEdit(updated); editingDocument = null }
         )
     }
+    }
 }
 
 @Composable
