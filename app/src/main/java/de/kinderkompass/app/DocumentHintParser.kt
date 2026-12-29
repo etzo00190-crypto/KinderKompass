@@ -43,7 +43,7 @@ internal object DocumentHintParser {
         val dates = datePatterns.flatMap { pattern ->
             pattern.findAll(normalized).map { it.value.trim().removePrefix("am ") }.toList()
         }.distinct()
-        val amounts = amountRegex.findAll(normalized).map { it.value.trim() }.distinct()
+        val amounts = amountRegex.findAll(normalized).map { it.value.trim() }.distinct().toList()
 
         val lines = normalized
             .lineSequence()
