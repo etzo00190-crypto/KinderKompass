@@ -47,7 +47,7 @@ internal object SupabaseData {
         val taskRows = JSONArray(request("tasks?select=*&family_id=eq.$familyId&deleted_at=is.null&order=created_at.asc", token, "GET"))
         val eventRows = JSONArray(request("events?select=*&family_id=eq.$familyId&deleted_at=is.null&order=created_at.asc", token, "GET"))
         val documentRows = JSONArray(request("documents?select=*&family_id=eq.$familyId&deleted_at=is.null&order=created_at.asc", token, "GET"))
-        val childRows = JSONArray(request("children?select=id,first_name,school_or_daycare,archived_at&family_id=eq.$familyId&archived_at=is.null&order=created_at.asc", token, "GET"))
+        val childRows = JSONArray(request("children?select=id,first_name,school_or_daycare,archived_at&family_id=eq.$familyId&order=created_at.asc", token, "GET"))
         val deletedRecords = mutableListOf<DeletedRecord>()
         listOf("tasks" to "task", "events" to "event", "documents" to "document").forEach { (table, type) ->
             val deletedRows = JSONArray(request("$table?select=id&family_id=eq.$familyId&deleted_at=not.is.null", token, "GET"))
@@ -79,7 +79,7 @@ internal object SupabaseData {
                 decodeDocument(row.optString("id"), row.optString("title"), row.optString("extracted_text"), row.optString("child_id").takeIf { it.isNotBlank() && it != "null" })
             }
         }
-        val children = (0 until childRows.length()).mapNotNull { i -> childRows.optJSONObject(i)?.let { row -> ChildProfile(row.optString("id"), row.optString("first_name"), row.optString("school_or_daycare")) } }
+        val children = (0 until childRows.length()).mapNotNull { i -> childRows.optJSONObject(i)?.let { row -> ChildProfile(row.optString("id"), row.optString("first_name"), row.optString("school_or_daycare"), !row.isNull("archived_at")) } }
         FamilySnapshot(members, tasks, events, documents, deletedRecords, children)
     }
 
