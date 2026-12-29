@@ -42,6 +42,13 @@ private object SupabaseAuth {
         token, "join_family_with_invite", JSONObject().put("p_code", code)
     ).trim().trim('"')
 
+    suspend fun createFamilyInvite(token: String): String {
+        val rows = JSONArray(rpc(token, "create_family_invite", JSONObject()))
+        return rows.optJSONObject(0)?.optString("invite_code")
+            ?.takeIf { it.isNotBlank() }
+            ?: throw IllegalStateException("Der neue Einladungscode konnte nicht erstellt werden.")
+    }
+
     private suspend fun rpc(token: String, function: String, body: JSONObject): String = withContext(Dispatchers.IO) {
         val connection = (URL(BuildConfig.SUPABASE_URL.trimEnd('/') + "/rest/v1/rpc/" + function).openConnection() as HttpURLConnection)
         try {
