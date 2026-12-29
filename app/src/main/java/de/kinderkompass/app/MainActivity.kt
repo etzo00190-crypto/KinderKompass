@@ -965,6 +965,7 @@ private fun KinderkompassApp() {
                         onAdd = { title, date, note, childId, recurrence ->
                             events.add(CalendarEntry(java.util.UUID.randomUUID().toString(), title, date, note, childId, recurrence))
                         },
+                        onEdit = { updated -> events.indexOfFirst { it.id == updated.id }.takeIf { it >= 0 }?.let { events[it] = updated } },
                         onDelete = { id -> events.removeAll { it.id == id }; deletedRecords.add(DeletedRecord("event", id)) }
                     )
                     3 -> FamilyScreen(
@@ -1478,16 +1479,16 @@ private fun ChildPicker(children: List<ChildProfile>, selectedId: String?, onSel
 }
 
 @Composable
-private fun CalendarAddDialog(children: List<ChildProfile>, onDismiss: () -> Unit, onSave: (String, String, String, String?, String) -> Unit) {
-    var title by remember { mutableStateOf("") }
-    var date by remember { mutableStateOf("") }
-    var note by remember { mutableStateOf("") }
-    var childId by remember { mutableStateOf<String?>(null) }
-    var recurrence by remember { mutableStateOf("none") }
+private fun CalendarAddDialog(children: List<ChildProfile>, initialEvent: CalendarEntry? = null, onDismiss: () -> Unit, onSave: (String, String, String, String?, String) -> Unit) {
+    var title by remember(initialEvent?.id) { mutableStateOf(initialEvent?.title.orEmpty()) }
+    var date by remember(initialEvent?.id) { mutableStateOf(initialEvent?.date.orEmpty()) }
+    var note by remember(initialEvent?.id) { mutableStateOf(initialEvent?.note.orEmpty()) }
+    var childId by remember(initialEvent?.id) { mutableStateOf(initialEvent?.childId) }
+    var recurrence by remember(initialEvent?.id) { mutableStateOf(initialEvent?.recurrence ?: "none") }
     var repeatExpanded by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Neuer Termin", color = Navy, fontWeight = FontWeight.Bold) },
+        title = { Text(if (initialEvent == null) "Neuer Termin" else "Termin bearbeiten", color = Navy, fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(title, { title = it.take(200) }, label = { Text("Titel des Termins") }, supportingText = { Text("${title.length}/200") }, singleLine = true)
@@ -1693,8 +1694,9 @@ private fun TaskCard(task: TaskItem, onToggle: () -> Unit, onEdit: () -> Unit, o
 }
 
 @Composable
-private fun CalendarScreen(events: List<CalendarEntry>, children: List<ChildProfile>, onAdd: (String, String, String, String?, String) -> Unit, onDelete: (String) -> Unit) {
+private fun CalendarScreen(events: List<CalendarEntry>, children: List<ChildProfile>, onAdd: (String, String, String, String?, String) -> Unit, onEdit: (CalendarEntry) -> Unit, onDelete: (String) -> Unit) {
     var showDialog by remember { mutableStateOf(false) }
+    var editingEvent by remember { mutableStateOf<CalendarEntry?>(null) }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.End) {
             Button(onClick = { showDialog = true }, colors = ButtonDefaults.buttonColors(containerColor = Turquoise)) {
@@ -1704,17 +1706,21 @@ private fun CalendarScreen(events: List<CalendarEntry>, children: List<ChildProf
         if (events.isEmpty()) EmptyState("Dein Kalender ist noch leer", "Trage Elternabende, Ausflüge, Feste und Fristen ein.", Icons.Default.CalendarMonth)
         else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             items(events.sortedWith(compareBy<CalendarEntry> { DateNormalizer.parse(it.date) ?: java.time.LocalDate.MAX })) { event ->
-                EventCard(event, onDelete = { onDelete(event.id) }, childLabel = children.firstOrNull { it.id == event.childId }?.firstName)
+                EventCard(event, onEdit = { editingEvent = event; showDialog = true }, onDelete = { onDelete(event.id) }, childLabel = children.firstOrNull { it.id == event.childId }?.firstName)
             }
         }
     }
-    if (showDialog) CalendarAddDialog(children = children, onDismiss = { showDialog = false }) { name, date, note, childId, recurrence ->
-        onAdd(name, date, note, childId, recurrence); showDialog = false
+    if (showDialog) CalendarAddDialog(children = children, initialEvent = editingEvent, onDismiss = { showDialog = false; editingEvent = null }) { name, date, note, childId, recurrence ->
+        val current = editingEvent
+        if (current == null) onAdd(name, date, note, childId, recurrence)
+        else onEdit(current.copy(title = name, date = date, note = note, childId = childId, recurrence = recurrence))
+        showDialog = false
+        editingEvent = null
     }
 }
 
 @Composable
-private fun EventCard(event: CalendarEntry, onDelete: () -> Unit, childLabel: String? = null) {
+private fun EventCard(event: CalendarEntry, onEdit: () -> Unit, onDelete: () -> Unit, childLabel: String? = null) {
     Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Default.Event, null, tint = Turquoise, modifier = Modifier.size(28.dp))
@@ -1725,6 +1731,7 @@ private fun EventCard(event: CalendarEntry, onDelete: () -> Unit, childLabel: St
                 childLabel?.let { Text("Kind: $it", color = Turquoise, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
                 if (event.note.isNotBlank()) Text(event.note, color = Muted, fontSize = 12.sp)
             }
+            IconButton(onClick = onEdit) { Icon(Icons.Default.Edit, "Termin bearbeiten", tint = Turquoise) }
             IconButton(onClick = onDelete) { Icon(Icons.Default.Delete, "Termin löschen", tint = Muted) }
         }
     }
