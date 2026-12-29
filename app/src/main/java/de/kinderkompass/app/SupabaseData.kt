@@ -207,6 +207,11 @@ internal object SupabaseData {
         path: String, token: String, method: String,
         body: String? = null, prefer: String? = null
     ): String = withContext(Dispatchers.IO) {
+        require(token.isNotBlank()) { "Für diese Familienaktion ist keine gültige Sitzung vorhanden." }
+        require(method == "GET" || method == "POST") { "Nicht unterstützte Anfrage." }
+        require(BuildConfig.SUPABASE_PUBLISHABLE_KEY.isNotBlank()) {
+            "Die sichere Serververbindung ist nicht korrekt konfiguriert."
+        }
         // Auch Datenbank- und RPC-Aufrufe duerfen ausschliesslich ueber TLS laufen.
         val base = URL(BuildConfig.SUPABASE_URL.trimEnd('/') + "/")
         require(base.protocol.equals("https", ignoreCase = true) && base.host.isNotBlank()) {
