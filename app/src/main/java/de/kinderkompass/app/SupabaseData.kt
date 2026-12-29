@@ -205,7 +205,7 @@ internal object SupabaseData {
             val code = connection.responseCode
             if (code !in 200..299) throw IllegalStateException("Das Originaldokument kann gerade nicht geöffnet werden.")
             val signed = JSONObject(connection.inputStream.bufferedReader().use { it.readText() }).optString("signedURL")
-            if (signed.startsWith("https://")) signed else URL(base, signed.trimStart('/')).toString()
+            if (signed.startsWith("https://")) signed else URL(base, "storage/v1/" + signed.trimStart('/')).toString()
         } finally { connection.disconnect() }
     }
 
