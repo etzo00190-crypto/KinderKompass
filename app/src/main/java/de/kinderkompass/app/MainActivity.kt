@@ -941,6 +941,10 @@ private fun KinderkompassApp() {
                         onAdd = { title, due, who, whoId, childId, recurrence ->
                             tasks.add(TaskItem(java.util.UUID.randomUUID().toString(), title, due, who, assignedToId = whoId, childId = childId, recurrence = recurrence))
                         },
+                        onEdit = { updated ->
+                            val i = tasks.indexOfFirst { it.id == updated.id }
+                            if (i >= 0) tasks[i] = updated
+                        },
                         onToggle = { id ->
                             val i = tasks.indexOfFirst { it.id == id }
                             if (i >= 0) {
@@ -1499,8 +1503,9 @@ private fun CalendarAddDialog(children: List<ChildProfile>, onDismiss: () -> Uni
 }
 
 @Composable
-private fun TasksScreen(tasks: List<TaskItem>, members: List<ParentMember>, children: List<ChildProfile>, onAdd: (String, String, String, String?, String?, String) -> Unit, onToggle: (String) -> Unit, onDelete: (String) -> Unit) {
+private fun TasksScreen(tasks: List<TaskItem>, members: List<ParentMember>, children: List<ChildProfile>, onAdd: (String, String, String, String?, String?, String) -> Unit, onEdit: (TaskItem) -> Unit, onToggle: (String) -> Unit, onDelete: (String) -> Unit) {
     var showDialog by remember { mutableStateOf(false) }
+    var editingTask by remember { mutableStateOf<TaskItem?>(null) }
     var selectedStatus by remember { mutableStateOf("all") }
     var selectedAssignee by remember { mutableStateOf<String?>(null) }
     var assigneeMenuExpanded by remember { mutableStateOf(false) }
@@ -1565,7 +1570,7 @@ private fun TasksScreen(tasks: List<TaskItem>, members: List<ParentMember>, chil
         } else {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(filteredTasks, key = { it.id }) { task ->
-                    TaskCard(task, onToggle = { onToggle(task.id) }, onDelete = { onDelete(task.id) }, childLabel = children.firstOrNull { it.id == task.childId }?.firstName)
+                    TaskCard(task, onToggle = { onToggle(task.id) }, onEdit = { editingTask = task }, onDelete = { onDelete(task.id) }, childLabel = children.firstOrNull { it.id == task.childId }?.firstName)
                 }
             }
         }
@@ -1573,6 +1578,12 @@ private fun TasksScreen(tasks: List<TaskItem>, members: List<ParentMember>, chil
     if (showDialog) TaskAddDialog(members = members, children = children, onDismiss = { showDialog = false }) { name, date, member, childId, recurrence ->
         onAdd(name, date, member?.label ?: "Noch nicht zugeteilt", member?.id, childId, recurrence)
         showDialog = false
+    }
+    editingTask?.let { task ->
+        TaskEditDialog(task, members, children, onDismiss = { editingTask = null }) { updated ->
+            onEdit(updated)
+            editingTask = null
+        }
     }
 }
 
@@ -1609,7 +1620,64 @@ private fun TaskAddDialog(members: List<ParentMember>, children: List<ChildProfi
     )
 }
 @Composable
-private fun TaskCard(task: TaskItem, onToggle: () -> Unit, onDelete: () -> Unit, childLabel: String? = null) {
+private fun TaskEditDialog(
+    task: TaskItem,
+    members: List<ParentMember>,
+    children: List<ChildProfile>,
+    onDismiss: () -> Unit,
+    onSave: (TaskItem) -> Unit
+) {
+    var title by remember(task.id) { mutableStateOf(task.title) }
+    var due by remember(task.id) { mutableStateOf(task.due) }
+    var selectedMemberId by remember(task.id) { mutableStateOf(task.assignedToId) }
+    var selectedChildId by remember(task.id) { mutableStateOf(task.childId) }
+    var recurrence by remember(task.id) { mutableStateOf(task.recurrence) }
+    var memberExpanded by remember { mutableStateOf(false) }
+    var recurrenceExpanded by remember { mutableStateOf(false) }
+    val selectedMember = members.firstOrNull { it.id == selectedMemberId }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Aufgabe bearbeiten", color = Navy, fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(title, { title = it.take(200) }, label = { Text("Aufgabe") }, singleLine = true)
+                OutlinedTextField(due, { due = it.take(40) }, label = { Text("Fällig am") }, singleLine = true)
+                Box {
+                    OutlinedButton(onClick = { memberExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text(selectedMember?.label ?: "Nicht zugeteilt")
+                    }
+                    DropdownMenu(expanded = memberExpanded, onDismissRequest = { memberExpanded = false }) {
+                        DropdownMenuItem(text = { Text("Nicht zugeteilt") }, onClick = { selectedMemberId = null; memberExpanded = false })
+                        members.forEach { member -> DropdownMenuItem(text = { Text(member.label) }, onClick = { selectedMemberId = member.id; memberExpanded = false }) }
+                    }
+                }
+                ChildPicker(children, selectedChildId) { selectedChildId = it }
+                Box {
+                    OutlinedButton(onClick = { recurrenceExpanded = true }, modifier = Modifier.fillMaxWidth()) { Text("Wiederholung: ${recurrenceLabel(recurrence)}") }
+                    DropdownMenu(expanded = recurrenceExpanded, onDismissRequest = { recurrenceExpanded = false }) {
+                        listOf("none", "weekly", "monthly", "yearly").forEach { value ->
+                            DropdownMenuItem(text = { Text(recurrenceLabel(value)) }, onClick = { recurrence = value; recurrenceExpanded = false })
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                if (title.isNotBlank()) onSave(task.copy(
+                    title = title.trim(), due = due.trim(),
+                    assignedTo = selectedMember?.label ?: "Noch nicht zugeteilt",
+                    assignedToId = selectedMember?.id,
+                    childId = selectedChildId, recurrence = recurrence
+                ))
+            }, enabled = title.isNotBlank()) { Text("Speichern", color = Turquoise) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } }
+    )
+}
+
+@Composable
+private fun TaskCard(task: TaskItem, onToggle: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit, childLabel: String? = null) {
     Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Checkbox(checked = task.done, onCheckedChange = { onToggle() }, colors = CheckboxDefaults.colors(checkedColor = Turquoise))
@@ -1618,6 +1686,7 @@ private fun TaskCard(task: TaskItem, onToggle: () -> Unit, onDelete: () -> Unit,
                 Text((listOf(task.due.takeIf { it.isNotBlank() }, task.assignedTo, childLabel?.let { "Kind: $it" }, task.recurrence.takeIf { it != "none" }?.let { "Wiederholt: ${recurrenceLabel(it)}" })).filterNotNull().joinToString(" · "), color = Muted, fontSize = 12.sp)
             }
             if (task.done) Icon(Icons.Default.CheckCircle, null, tint = Turquoise)
+            IconButton(onClick = onEdit) { Icon(Icons.Default.Edit, "Aufgabe bearbeiten", tint = Turquoise) }
             IconButton(onClick = onDelete) { Icon(Icons.Default.Delete, "Aufgabe löschen", tint = Muted) }
         }
     }
