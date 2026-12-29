@@ -136,6 +136,7 @@ internal fun FamilyScreen(
     var message by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf(false) }
     var showLeaveConfirmation by remember { mutableStateOf(false) }
+    var childToArchive by remember { mutableStateOf<ChildProfile?>(null) }
     val scope = rememberCoroutineScope()
 
     if (signedInEmail != null) {
@@ -189,7 +190,7 @@ internal fun FamilyScreen(
                                             Text(child.firstName, color = Navy, fontWeight = FontWeight.SemiBold)
                                             if (child.schoolOrDaycare.isNotBlank()) Text(child.schoolOrDaycare, color = Muted, fontSize = 12.sp)
                                         }
-                                        TextButton(onClick = { onArchiveChild(child.id) }) { Text("Archivieren", color = Color(0xFF9A5A28)) }
+                                        TextButton(onClick = { childToArchive = child }) { Text("Archivieren", color = Color(0xFF9A5A28)) }
                                     }
                                 }
                             }
@@ -281,6 +282,22 @@ internal fun FamilyScreen(
                         if (!canLeaveFamily) {
                             Text("Bitte warte, bis alle Änderungen synchronisiert sind und kein Konflikt offen ist.", color = Muted, fontSize = 12.sp)
                         }
+                    }
+                    childToArchive?.let { child ->
+                        AlertDialog(
+                            onDismissRequest = { childToArchive = null },
+                            title = { Text("Kinderprofil archivieren?") },
+                            text = { Text("„${child.firstName}“ wird aus der aktiven Kinderübersicht ausgeblendet. Zugehörige Aufgaben, Termine und Dokumente bleiben erhalten und werden nicht gelöscht.") },
+                            confirmButton = {
+                                TextButton(onClick = {
+                                    childToArchive = null
+                                    onArchiveChild(child.id)
+                                }) { Text("Archivieren", color = Color(0xFF9A5A28)) }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { childToArchive = null }) { Text("Abbrechen") }
+                            }
+                        )
                     }
                     if (showLeaveConfirmation) {
                         AlertDialog(
