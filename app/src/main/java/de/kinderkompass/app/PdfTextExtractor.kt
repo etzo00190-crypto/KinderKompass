@@ -60,9 +60,22 @@ internal object PdfTextExtractor {
                             bitmap.eraseColor(AndroidColor.WHITE)
                             page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
 
-                            val recognized = Tasks.await(
+                            val firstPass = Tasks.await(
                                 recognizer.process(InputImage.fromBitmap(bitmap, 0))
                             ).text.trim()
+                            // Bei schwachem Scan ein zweiter OCR-Versuch mit erhöhtem
+                            // Schwarz-Weiß-Kontrast. Das Original bleibt unverändert.
+                            val recognized = if (firstPass.length < 80) {
+                                val enhanced = createHighContrastBitmap(bitmap)
+                                try {
+                                    val secondPass = Tasks.await(
+                                        recognizer.process(InputImage.fromBitmap(enhanced, 0))
+                                    ).text.trim()
+                                    if (secondPass.length > firstPass.length) secondPass else firstPass
+                                } finally {
+                                    enhanced.recycle()
+                                }
+                            } else firstPass
 
                             processedPages++
                             if (recognized.isNotBlank()) {
@@ -93,6 +106,26 @@ internal object PdfTextExtractor {
             }
         } finally {
             descriptor.close()
+        }
+    }
+
+    private fun createHighContrastBitmap(source: Bitmap): Bitmap {
+        val width = source.width
+        val height = source.height
+        val pixels = IntArray(width * height)
+        source.getPixels(pixels, 0, width, 0, 0, width, height)
+        for (index in pixels.indices) {
+            val color = pixels[index]
+            val luminance = (
+                0.299 * AndroidColor.red(color) +
+                0.587 * AndroidColor.green(color) +
+                0.114 * AndroidColor.blue(color)
+            ).toInt()
+            val value = if (luminance >= 170) 255 else 0
+            pixels[index] = AndroidColor.rgb(value, value, value)
+        }
+        return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also {
+            it.setPixels(pixels, 0, width, 0, 0, width, height)
         }
     }
 }
