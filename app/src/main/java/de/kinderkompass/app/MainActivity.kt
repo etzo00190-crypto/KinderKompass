@@ -1744,6 +1744,17 @@ private fun DocumentsScreen(documents: List<DocumentItem>, children: List<ChildP
     var scanMessage by remember { mutableStateOf<String?>(null) }
     var reviewHints by remember { mutableStateOf<DocumentHints?>(null) }
     var selectedChildId by remember { mutableStateOf<String?>(null) }
+    var searchQuery by remember { mutableStateOf("") }
+    var filterChildId by remember { mutableStateOf<String?>(null) }
+    val filteredDocuments = remember(documents, searchQuery, filterChildId) {
+        documents.filter { doc ->
+            val matchesSearch = searchQuery.isBlank() ||
+                doc.title.contains(searchQuery.trim(), ignoreCase = true) ||
+                doc.note.contains(searchQuery.trim(), ignoreCase = true)
+            val matchesChild = filterChildId == null || doc.childId == filterChildId
+            matchesSearch && matchesChild
+        }
+    }
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
@@ -1846,9 +1857,31 @@ private fun DocumentsScreen(documents: List<DocumentItem>, children: List<ChildP
                 if (scanMessage != null) Text(scanMessage!!, color = Muted, fontSize = 12.sp)
             }
         }
-        if (documents.isEmpty()) EmptyState("Noch keine Dokumente", "Fotos und gespeicherte Hinweise erscheinen hier.", Icons.Default.Folder)
-        else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(documents) { doc ->
+        if (documents.isEmpty()) {
+            EmptyState("Noch keine Dokumente", "Fotos und gespeicherte Hinweise erscheinen hier.", Icons.Default.Folder)
+        } else {
+            Column(Modifier.fillMaxSize()) {
+                Column(Modifier.padding(horizontal = 20.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it.take(120) },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text("Dokumente durchsuchen") },
+                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                        trailingIcon = {
+                            if (searchQuery.isNotBlank()) IconButton(onClick = { searchQuery = "" }) {
+                                Icon(Icons.Default.Close, contentDescription = "Suche löschen")
+                            }
+                        }
+                    )
+                    ChildPicker(children, filterChildId) { filterChildId = it }
+                    Text("${filteredDocuments.size} von ${documents.size} Dokumenten", color = Muted, fontSize = 12.sp)
+                }
+                if (filteredDocuments.isEmpty()) {
+                    EmptyState("Keine passenden Dokumente", "Ändere den Suchbegriff oder die Kind-Auswahl.", Icons.Default.Search)
+                } else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(filteredDocuments, key = { it.id }) { doc ->
                 Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp)) {
                         Text(doc.title, color = Navy, fontWeight = FontWeight.Bold)
@@ -1862,6 +1895,7 @@ private fun DocumentsScreen(documents: List<DocumentItem>, children: List<ChildP
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { TextButton(onClick = { onDelete(doc.id) }) { Icon(Icons.Default.Delete, null); Spacer(Modifier.width(4.dp)); Text("Löschen") } }
                     }
                 }
+            }
             }
         }
     }
