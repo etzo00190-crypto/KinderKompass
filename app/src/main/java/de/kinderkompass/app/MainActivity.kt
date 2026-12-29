@@ -1002,12 +1002,20 @@ private fun KinderkompassApp() {
                             }
                         },
                         onSignedIn = { email, token, refresh, id ->
-                            signedInEmail = email
-                            accessToken = token
-                            refreshToken = refresh
-                            userId = id
-                            if (!token.isNullOrBlank() && !refresh.isNullOrBlank()) {
+                            // Eine Sitzung erst übernehmen, wenn alle Pflichtfelder gültig
+                            // und die verschlüsselte Speicherung erfolgreich abgeschlossen ist.
+                            if (!email.isBlank() && !token.isNullOrBlank() &&
+                                !refresh.isNullOrBlank() && id.isNotBlank()) {
                                 LocalStore.saveSession(context, email, token, refresh, id)
+                                signedInEmail = email
+                                accessToken = token
+                                refreshToken = refresh
+                                userId = id
+                            } else {
+                                signedInEmail = email
+                                accessToken = null
+                                refreshToken = null
+                                userId = null
                             }
                         },
                         onFamilyChanged = { familyRefresh++ },
