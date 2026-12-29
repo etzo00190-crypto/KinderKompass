@@ -598,23 +598,25 @@ private fun KinderkompassApp() {
                 return@LaunchedEffect
             } catch (_: Exception) {
                 // Keinen möglicherweise noch gültigen Refresh-Token verwerfen.
-                delay(30_000L)
-                try {
-                    val email = signedInEmail ?: return@LaunchedEffect
-                    val id = userId ?: return@LaunchedEffect
-                    val renewed = SupabaseAuth.refreshSession(currentRefresh, email, id)
-                    val newAccess = renewed.accessToken ?: throw IllegalStateException("Die Sitzung konnte nicht erneuert werden.")
-                    val newRefresh = renewed.refreshToken ?: throw IllegalStateException("Der neue Sitzungsschlüssel fehlt.")
-                    val renewedId = renewed.userId ?: id
-                    LocalStore.saveSession(context, renewed.email, newAccess, newRefresh, renewedId)
-                    currentRefresh = newRefresh
-                    signedInEmail = renewed.email
-                    accessToken = newAccess
-                    refreshToken = newRefresh
-                    userId = renewedId
-                    return@LaunchedEffect
-                } catch (_: Exception) {
-                    // Der nächste reguläre Durchlauf versucht es erneut.
+                while (true) {
+                    delay(30_000L)
+                    try {
+                        val email = signedInEmail ?: return@LaunchedEffect
+                        val id = userId ?: return@LaunchedEffect
+                        val renewed = SupabaseAuth.refreshSession(currentRefresh, email, id)
+                        val newAccess = renewed.accessToken ?: throw IllegalStateException("Die Sitzung konnte nicht erneuert werden.")
+                        val newRefresh = renewed.refreshToken ?: throw IllegalStateException("Der neue Sitzungsschlüssel fehlt.")
+                        val renewedId = renewed.userId ?: id
+                        LocalStore.saveSession(context, renewed.email, newAccess, newRefresh, renewedId)
+                        currentRefresh = newRefresh
+                        signedInEmail = renewed.email
+                        accessToken = newAccess
+                        refreshToken = newRefresh
+                        userId = renewedId
+                        return@LaunchedEffect
+                    } catch (_: Exception) {
+                        // Weiter versuchen; lokale Sitzung bleibt unverändert erhalten.
+                    }
                 }
             }
         }
