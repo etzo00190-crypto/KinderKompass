@@ -5,6 +5,15 @@ import android.os.Build
 import android.Manifest
 import androidx.activity.result.contract.ActivityResultContracts
 import android.content.Context
+import android.content.SharedPreferences
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.provider.OpenableColumns
@@ -141,6 +150,84 @@ private object LocalStore {
     private const val DELETED = "deleted_records"
     private const val SYNC_CONFLICT = "sync_conflict_pending"
     private const val SYNC_PENDING = "sync_pending"
+    private const val KEY_ALIAS = "KinderKomPassLocalDataKeyV1"
+    private const val MIGRATED = "__encrypted_v1"
+    private const val ENCRYPTED_PREFIX = "enc:v1:"
+    private val migrationLock = Any()
+
+    // AES-256-GCM mit einem nicht exportierbaren Schlüssel im Android Keystore.
+    private fun encryptionKey(): SecretKey {
+        val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        (keyStore.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }
+        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        generator.init(
+            KeyGenParameterSpec.Builder(
+                KEY_ALIAS,
+                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+            )
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setKeySize(256)
+                .setRandomizedEncryptionRequired(true)
+                .build()
+        )
+        return generator.generateKey()
+    }
+
+    private fun encryptValue(value: String): String {
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, encryptionKey())
+        val encrypted = cipher.doFinal(value.toByteArray(Charsets.UTF_8))
+        val combined = cipher.iv + encrypted
+        return ENCRYPTED_PREFIX + Base64.encodeToString(combined, Base64.NO_WRAP)
+    }
+
+    private fun decryptValue(value: String): String {
+        if (!value.startsWith(ENCRYPTED_PREFIX)) {
+            throw IllegalStateException("Lokale Daten sind noch nicht verschlüsselt.")
+        }
+        val combined = Base64.decode(value.removePrefix(ENCRYPTED_PREFIX), Base64.NO_WRAP)
+        if (combined.size <= 12) throw IllegalStateException("Verschlüsselte lokale Daten sind beschädigt.")
+        val iv = combined.copyOfRange(0, 12)
+        val encrypted = combined.copyOfRange(12, combined.size)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, encryptionKey(), GCMParameterSpec(128, iv))
+        return String(cipher.doFinal(encrypted), Charsets.UTF_8)
+    }
+
+    // Bestehende Klartextdaten werden beim ersten Zugriff verschlüsselt übernommen.
+    // Bei einem Fehler wird kein Klartext-Fallback verwendet.
+    private fun prefs(context: Context): SharedPreferences {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        synchronized(migrationLock) {
+            if (!prefs.getBoolean(MIGRATED, false)) {
+                val editor = prefs.edit()
+                prefs.all.forEach { (key, value) ->
+                    if (key == MIGRATED) return@forEach
+                    val plain = when (value) {
+                        is String -> if (value.startsWith(ENCRYPTED_PREFIX)) null else value
+                        is Boolean -> value.toString()
+                        else -> null
+                    }
+                    if (plain != null) editor.putString(key, encryptValue(plain))
+                }
+                editor.putBoolean(MIGRATED, true)
+                if (!editor.commit()) {
+                    throw IllegalStateException("Lokale Daten konnten nicht sicher gespeichert werden.")
+                }
+            }
+        }
+        return prefs
+    }
+
+    private fun readValue(context: Context, key: String): String? =
+        prefs(context).getString(key, null)?.let(::decryptValue)
+
+    private fun writeValue(context: Context, key: String, value: String) {
+        if (!prefs(context).edit().putString(key, encryptValue(value)).commit()) {
+            throw IllegalStateException("Lokale Daten konnten nicht sicher gespeichert werden.")
+        }
+    }
 
     fun loadTasks(context: Context, scope: String = "guest"): List<TaskItem> = read(context, scopedKey(scope, TASKS)) { o ->
         TaskItem(o.optString("id"), o.optString("title"), o.optString("due"), o.optString("assignedTo"), o.optBoolean("done"), o.optString("assignedToId").takeIf { it.isNotBlank() }, o.optString("childId").takeIf { it.isNotBlank() }, o.optString("recurrence", "none"))
@@ -161,38 +248,34 @@ private object LocalStore {
     fun loadDeleted(context: Context, scope: String = "guest"): List<DeletedRecord> = read(context, scopedKey(scope, DELETED)) { o -> DeletedRecord(o.optString("type"), o.optString("id")) }
 
     fun loadSyncConflict(context: Context, scope: String): Boolean =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(scopedKey(scope, SYNC_CONFLICT), false)
+        readValue(context, scopedKey(scope, SYNC_CONFLICT))?.toBooleanStrictOrNull() ?: false
 
-    fun saveSyncConflict(context: Context, scope: String, pending: Boolean) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putBoolean(scopedKey(scope, SYNC_CONFLICT), pending).commit()
-    }
+    fun saveSyncConflict(context: Context, scope: String, pending: Boolean) =
+        writeValue(context, scopedKey(scope, SYNC_CONFLICT), pending.toString())
 
     fun loadSyncPending(context: Context, scope: String): Boolean =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(scopedKey(scope, SYNC_PENDING), false)
+        readValue(context, scopedKey(scope, SYNC_PENDING))?.toBooleanStrictOrNull() ?: false
 
-    fun saveSyncPending(context: Context, scope: String, pending: Boolean) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putBoolean(scopedKey(scope, SYNC_PENDING), pending).commit()
-    }
+    fun saveSyncPending(context: Context, scope: String, pending: Boolean) =
+        writeValue(context, scopedKey(scope, SYNC_PENDING), pending.toString())
 
     fun save(context: Context, tasks: List<TaskItem>, events: List<CalendarEntry>, documents: List<DocumentItem>, deleted: List<DeletedRecord>, scope: String = "guest", children: List<ChildProfile> = emptyList()) {
-        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val prefs = prefs(context)
         prefs.edit()
-            .putString(scopedKey(scope, TASKS), JSONArray().apply { tasks.forEach { put(JSONObject().put("id", it.id).put("title", it.title).put("due", it.due).put("assignedTo", it.assignedTo).put("done", it.done).put("assignedToId", it.assignedToId).put("childId", it.childId).put("recurrence", it.recurrence)) } }.toString())
-            .putString(scopedKey(scope, EVENTS), JSONArray().apply { events.forEach { put(JSONObject().put("id", it.id).put("title", it.title).put("date", it.date).put("note", it.note).put("childId", it.childId).put("recurrence", it.recurrence)) } }.toString())
-            .putString(scopedKey(scope, DOCUMENTS), JSONArray().apply { documents.forEach { put(JSONObject().put("id", it.id).put("title", it.title).put("note", it.note).put("previousNote", it.previousNote).put("changeSummary", it.changeSummary).put("childId", it.childId)) } }.toString())
-            .putString(scopedKey(scope, DELETED), JSONArray().apply { deleted.forEach { put(JSONObject().put("type", it.type).put("id", it.id)) } }.toString())
-            .putString(scopedKey(scope, CHILDREN), JSONArray().apply { children.forEach { put(JSONObject().put("id", it.id).put("firstName", it.firstName).put("schoolOrDaycare", it.schoolOrDaycare).put("archived", it.archived)) } }.toString())
-            .putBoolean(scopedKey(scope, SYNC_PENDING), scope.startsWith("family:"))
-            // commit() bestätigt das Schreiben auf dem Gerät, bevor der Sync weiterläuft.
+            .putString(scopedKey(scope, TASKS), encryptValue(JSONArray().apply { tasks.forEach { put(JSONObject().put("id", it.id).put("title", it.title).put("due", it.due).put("assignedTo", it.assignedTo).put("done", it.done).put("assignedToId", it.assignedToId).put("childId", it.childId).put("recurrence", it.recurrence)) } }.toString()))
+            .putString(scopedKey(scope, EVENTS), encryptValue(JSONArray().apply { events.forEach { put(JSONObject().put("id", it.id).put("title", it.title).put("date", it.date).put("note", it.note).put("childId", it.childId).put("recurrence", it.recurrence)) } }.toString()))
+            .putString(scopedKey(scope, DOCUMENTS), encryptValue(JSONArray().apply { documents.forEach { put(JSONObject().put("id", it.id).put("title", it.title).put("note", it.note).put("previousNote", it.previousNote).put("changeSummary", it.changeSummary).put("childId", it.childId)) } }.toString()))
+            .putString(scopedKey(scope, DELETED), encryptValue(JSONArray().apply { deleted.forEach { put(JSONObject().put("type", it.type).put("id", it.id)) } }.toString()))
+            .putString(scopedKey(scope, CHILDREN), encryptValue(JSONArray().apply { children.forEach { put(JSONObject().put("id", it.id).put("firstName", it.firstName).put("schoolOrDaycare", it.schoolOrDaycare).put("archived", it.archived)) } }.toString()))
+            .putString(scopedKey(scope, SYNC_PENDING), encryptValue(scope.startsWith("family:").toString()))
+            // commit() bestätigt das verschlüsselte Schreiben auf dem Gerät, bevor der Sync weiterläuft.
             .commit()
     }
 
     private fun scopedKey(scope: String, key: String): String = if (scope == "guest") key else "${scope}__$key"
 
     private fun <T> read(context: Context, key: String, mapper: (JSONObject) -> T): List<T> {
-        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(key, null) ?: return emptyList()
+        val raw = readValue(context, key) ?: return emptyList()
         return try {
             val array = JSONArray(raw)
             (0 until array.length()).mapNotNull { index ->
