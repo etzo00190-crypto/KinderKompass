@@ -58,12 +58,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.google.android.gms.tasks.Tasks
 
-private val Navy = Color(0xFF34483D)
-private val Turquoise = Color(0xFF789783)
-private val SoftBackground = Color(0xFFF7F5ED)
-private val Muted = Color(0xFF6B786E)
-private val PaleGreen = Color(0xFFDCE9DE)
-private val Sand = Color(0xFFE9DCC9)
+private val Navy = Color(0xFF304B68)
+private val Turquoise = Color(0xFF6B9BC8)
+private val SoftBackground = Color(0xFFEFF6FC)
+private val Muted = Color(0xFF71869A)
+private val PaleGreen = Color(0xFFDCEBFA)
+private val Sand = Color(0xFFE8F1FA)
 
 private fun hasValidatedInternet(context: Context): Boolean {
     val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
@@ -861,11 +861,21 @@ private fun KinderkompassApp() {
     MaterialTheme(
         colorScheme = lightColorScheme(
             primary = Turquoise,
-            secondary = Navy,
-            background = SoftBackground,
-            surface = Color.White,
             onPrimary = Color.White,
-            onSurface = Navy
+            primaryContainer = PaleGreen,
+            onPrimaryContainer = Navy,
+            secondary = Navy,
+            onSecondary = Color.White,
+            secondaryContainer = Color(0xFFE8F1FA),
+            onSecondaryContainer = Navy,
+            tertiary = Color(0xFF8CB5D9),
+            background = SoftBackground,
+            onBackground = Navy,
+            surface = Color.White,
+            onSurface = Navy,
+            surfaceVariant = PaleGreen,
+            onSurfaceVariant = Muted,
+            outline = Color(0xFFCADCEC)
         ),
         shapes = MaterialTheme.shapes.copy(
             small = RoundedCornerShape(14.dp),
