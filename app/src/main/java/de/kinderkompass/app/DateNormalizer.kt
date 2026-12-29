@@ -24,7 +24,7 @@ internal object DateNormalizer {
     )
 
     fun parse(value: String): LocalDate? {
-        val text = value.trim().replace(Regex("""^(?i)(am|den)\\s+"""), "")
+        val text = value.trim().replace(Regex("""^(?i)(am|den)\s+"""), "")
         if (text.isEmpty()) return null
 
         for (pattern in patterns) {
@@ -36,11 +36,11 @@ internal object DateNormalizer {
         }
 
         val named = Regex(
-            """^(\\d{1,2})\\.?\\s+([\\p{L}]+)(?:\\s+(20\\d{2}))?$""",
+            """^(\d{1,2})\.?\s+([\p{L}]+)(?:\s+(20\d{2}))?$""",
             RegexOption.IGNORE_CASE
         ).matchEntire(text)
         val reverseNamed = Regex(
-            """^([\\p{L}]+)\\s+(\\d{1,2})(?:,?\\s+(20\\d{2}))?$""",
+            """^([\p{L}]+)\s+(\d{1,2})(?:,?\s+(20\d{2}))?$""",
             RegexOption.IGNORE_CASE
         ).matchEntire(text)
         val day: Int
@@ -55,8 +55,7 @@ internal object DateNormalizer {
             day = reverseNamed.groupValues[2].toIntOrNull() ?: return null
             year = reverseNamed.groupValues[3].toIntOrNull()
         } else {
-            // Jahreslose OCR-Daten wie 5.2. werden dem nächsten passenden Datum zugeordnet.
-            val short = Regex("""^(\\d{1,2})\\.(\\d{1,2})\\.?$""").matchEntire(text)
+            val short = Regex("""^(\d{1,2})\.(\d{1,2})\.?$""").matchEntire(text)
                 ?: return null
             val shortDay = short.groupValues[1].toIntOrNull() ?: return null
             val shortMonth = short.groupValues[2].toIntOrNull() ?: return null
