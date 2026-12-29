@@ -9,6 +9,8 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
+internal data class FamilySubscription(val planKey: String, val status: String, val expiresAt: String?)
+
 internal data class ParentMember(val id: String, val label: String)
 internal data class ChildProfile(val id: String, val firstName: String, val schoolOrDaycare: String, val archived: Boolean = false)
 
@@ -33,6 +35,19 @@ internal object SupabaseData {
     private val revisions = mutableMapOf<String, Int>()
     // Verhindert überlappende Cloud-Lese- und Schreibvorgänge.
     private val syncMutex = Mutex()
+
+    suspend fun loadFamilySubscription(token: String, familyId: String): FamilySubscription? {
+        requireUuid(familyId, "Familie")
+        val rows = JSONArray(request(
+            "family_subscriptions?select=plan_key,status,expires_at&family_id=eq.$familyId&limit=1",
+            token, "GET"
+        ))
+        val row = rows.optJSONObject(0) ?: return null
+        val plan = row.optString("plan_key", "basis")
+        require(plan in setOf("basis", "standard", "pro", "premium")) { "Unbekannter Familientarif." }
+        return FamilySubscription(plan, row.optString("status", "pending"),
+            row.optString("expires_at").takeIf { it.isNotBlank() && it != "null" })
+    }
 
     suspend fun findFamily(token: String, userId: String): String? {
         requireUuid(userId, "Benutzer")
