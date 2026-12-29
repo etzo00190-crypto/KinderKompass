@@ -1792,7 +1792,7 @@ private fun EventCard(event: CalendarEntry, onEdit: () -> Unit, onDelete: () -> 
 }
 
 @Composable
-private fun DocumentsScreen(documents: List<DocumentItem>, children: List<ChildProfile>, onAdd: (String, String, String?) -> Unit, onEdit: (DocumentItem) -> Unit, onDelete: (String) -> Unit, onApplyHints: (DocumentHints, String?) -> Unit) {
+private fun DocumentsScreen(documents: List<DocumentItem>, children: List<ChildProfile>, onAdd: suspend (String, String, String?, Uri?) -> Unit, onEdit: (DocumentItem) -> Unit, onDelete: (String) -> Unit, onOpenOriginal: suspend (DocumentItem) -> Unit, onApplyHints: (DocumentHints, String?) -> Unit) {
     var showDialog by remember { mutableStateOf(false) }
     var editingDocument by remember { mutableStateOf<DocumentItem?>(null) }
     var scanning by remember { mutableStateOf(false) }
@@ -1825,8 +1825,8 @@ private fun DocumentsScreen(documents: List<DocumentItem>, children: List<ChildP
                     try {
                         val extracted = PhotoTextExtractor.extract(context, uri)
                         if (extracted.isNotBlank()) {
-                            onAdd(documentDisplayName(context, uri), extracted, selectedChildId)
-                            combinedHints.add(DocumentHintParser.parse(extracted))
+                            onAdd(documentDisplayName(context, uri), extracted, selectedChildId, uri)
+                            if (extracted.isNotBlank()) combinedHints.add(DocumentHintParser.parse(extracted))
                             successful++
                         } else failed++
                     } catch (_: Exception) {
@@ -1863,8 +1863,8 @@ private fun DocumentsScreen(documents: List<DocumentItem>, children: List<ChildP
                     try {
                         val result = PdfTextExtractor.extract(context, uri)
                         val title = documentDisplayName(context, uri)
-                        onAdd(title, result.text, selectedChildId)
-                        combinedHints.add(DocumentHintParser.parse(result.text))
+                        onAdd(title, result.text, selectedChildId, uri)
+                        if (result.text.isNotBlank()) combinedHints.add(DocumentHintParser.parse(result.text))
                         pagesRead += result.processedPages
                         successful++
                     } catch (_: Exception) {
@@ -1946,8 +1946,11 @@ private fun DocumentsScreen(documents: List<DocumentItem>, children: List<ChildP
                             Text(doc.changeSummary, color = Navy, fontSize = 12.sp)
                             Text("Vorherige Fassung bleibt gespeichert.", color = Muted, fontSize = 11.sp)
                         }
-                        Text(doc.note, color = Muted, fontSize = 13.sp, maxLines = 8)
+                        Text(doc.note.ifBlank { "Kein Text erkannt. Das Originaldokument ist gespeichert." }, color = Muted, fontSize = 13.sp, maxLines = 8)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            if (doc.storagePath != null) TextButton(onClick = { coroutineScope.launch { try { onOpenOriginal(doc) } catch (e: Exception) { scanMessage = e.message ?: "Original konnte nicht geöffnet werden." } } }) {
+                                Icon(Icons.Default.OpenInNew, null); Spacer(Modifier.width(4.dp)); Text("Original öffnen")
+                            }
                             TextButton(onClick = { editingDocument = doc }) {
                                 Icon(Icons.Default.Edit, null); Spacer(Modifier.width(4.dp)); Text("Bearbeiten")
                             }
@@ -1992,7 +1995,7 @@ private fun DocumentsScreen(documents: List<DocumentItem>, children: List<ChildP
         )
     }
     if (showDialog) AddItemDialog(title = "Hinweis speichern", firstLabel = "Titel", secondLabel = "Inhalt / wichtige Information", onDismiss = { showDialog = false }) { title, note, _ ->
-        onAdd(title, note, selectedChildId); showDialog = false
+        coroutineScope.launch { onAdd(title, note, selectedChildId, null) }; showDialog = false
     }
     editingDocument?.let { document ->
         DocumentEditDialog(
