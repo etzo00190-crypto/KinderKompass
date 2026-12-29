@@ -88,7 +88,7 @@ internal object SupabaseData {
                     .put("title", item.title).put("is_done", item.done).put("created_by", userId)
                 if (item.assignedToId.isNullOrBlank()) row.put("assigned_to", JSONObject.NULL)
                 else row.put("assigned_to", item.assignedToId)
-                if (item.due.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) row.put("due_date", item.due)
+                DateNormalizer.toIsoDate(item.due)?.let { row.put("due_date", it) }
                 rows.put(row)
             }
             request("tasks?on_conflict=id", token, "POST", rows.toString(), "resolution=merge-duplicates,return=minimal")
@@ -98,7 +98,7 @@ internal object SupabaseData {
             events.filterNot { it.id in deletedIds }.forEach { item ->
                 val row = JSONObject().put("id", item.id).put("family_id", familyId)
                     .put("title", item.title).put("note", item.note).put("created_by", userId)
-                if (item.date.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) row.put("event_date", item.date)
+                DateNormalizer.toIsoDate(item.date)?.let { row.put("event_date", it) }
                 rows.put(row)
             }
             request("events?on_conflict=id", token, "POST", rows.toString(), "resolution=merge-duplicates,return=minimal")
