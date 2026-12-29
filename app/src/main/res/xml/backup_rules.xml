@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <!-- Private family data is stored in SharedPreferences and must not be backed up. -->
+    <exclude domain="sharedpref" path="." />
+</full-backup-content>
