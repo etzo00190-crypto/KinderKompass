@@ -358,7 +358,11 @@ internal fun FamilyScreen(
                                     message = result.message
                                     if (result.accessToken != null && result.userId != null) onSignedIn(result.email, result.accessToken, result.userId)
                                 } catch (e: Exception) { error = true; message = e.message ?: "Verbindung fehlgeschlagen." }
-                                finally { busy = false }
+                                finally {
+                                    // Passwort auch nach fehlgeschlagenen Versuchen aus dem UI-State entfernen.
+                                    password = ""
+                                    busy = false
+                                }
                             }
                         },
                         enabled = !busy && email.contains("@") && password.length >= 6,
