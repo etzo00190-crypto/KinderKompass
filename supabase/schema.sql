@@ -743,6 +743,9 @@ grant execute on function public.archive_family_child(uuid) to authenticated;
 -- KinderKomPass: serialize shared-record writes and soft deletes with family leave.
 -- Lock the family row first, then verify membership, matching leave/join operations.
 
+-- KinderKomPass: only parents in the same family may be assigned shared tasks.
+-- The family row lock serializes this check with membership changes.
+
 create or replace function public.save_family_record(
     p_table text,
     p_id uuid,
@@ -757,6 +760,7 @@ set search_path = public, auth
 as $$
 declare
     v_revision integer;
+    v_assigned_to uuid;
 begin
     if auth.uid() is null then raise exception 'Bitte zuerst anmelden.'; end if;
     if p_table not in ('tasks', 'events', 'documents') then
@@ -773,12 +777,20 @@ begin
     ) then raise exception 'Not a member of this family'; end if;
 
     if p_table = 'tasks' then
+        v_assigned_to := nullif(p_record->>'assigned_to', '')::uuid;
+        if v_assigned_to is not null and not exists (
+            select 1 from public.family_members
+            where family_id = p_family_id and user_id = v_assigned_to
+        ) then
+            raise exception 'Aufgaben können nur Eltern dieser Familie zugewiesen werden.';
+        end if;
+
         insert into public.tasks
             (id, family_id, title, due_date, assigned_to, child_id, is_done, recurrence, created_by, revision, updated_at)
         values
             (p_id, p_family_id, p_record->>'title',
              nullif(p_record->>'due_date', '')::date,
-             nullif(p_record->>'assigned_to', '')::uuid,
+             v_assigned_to,
              nullif(p_record->>'child_id', '')::uuid,
              coalesce((p_record->>'is_done')::boolean, false),
              coalesce(p_record->>'recurrence', 'none'),
@@ -848,6 +860,7 @@ $$;
 
 revoke all on function public.save_family_record(text, uuid, uuid, integer, jsonb) from public;
 grant execute on function public.save_family_record(text, uuid, uuid, integer, jsonb) to authenticated;
+
 
 create or replace function public.soft_delete_family_record(
     p_table text,
