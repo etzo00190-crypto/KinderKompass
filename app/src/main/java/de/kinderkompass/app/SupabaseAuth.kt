@@ -49,10 +49,9 @@ internal object SupabaseAuth {
             val stream = if (code in 200..299) connection.inputStream else connection.errorStream
             val raw = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
             if (code !in 200..299) {
-                val json = try { JSONObject(raw) } catch (_: Exception) { JSONObject() }
-                val error = json.optString("msg").ifBlank { json.optString("message") }
-                    .ifBlank { "Passwort-Zurücksetzung fehlgeschlagen (HTTP $code)." }
-                throw IllegalStateException(error)
+                // Keine Serverdetails ausgeben: Die Antwort darf nicht verraten,
+                // ob eine E-Mail-Adresse zu einem bestehenden Konto gehört.
+                throw IllegalStateException("Die Anfrage konnte nicht verarbeitet werden. Bitte versuche es später erneut.")
             }
         } finally { connection.disconnect() }
     }
