@@ -392,8 +392,15 @@ internal object SupabaseData {
                     }
                     throw FamilyUsageLimitReached(friendly)
                 }
-                // Keine internen Datenbank-, Tabellen- oder Serverdetails offenlegen.
-                throw IllegalStateException("Die Familiendaten konnten nicht synchronisiert werden. Bitte versuche es erneut.")
+                // Nur den HTTP-Status anzeigen: keine internen Tabellen- oder Serverdetails offenlegen.
+                val reason = when (code) {
+                    401 -> "Die Anmeldung ist beim Server nicht mehr gültig (HTTP 401)."
+                    403 -> "Der Server verweigert den Zugriff auf die Familiendaten (HTTP 403)."
+                    404 -> "Der angeforderte Synchronisationsdienst wurde nicht gefunden (HTTP 404)."
+                    in 500..599 -> "Der Synchronisationsserver hat vorübergehend einen Fehler (HTTP $code)."
+                    else -> "Die Synchronisierung wurde vom Server abgelehnt (HTTP $code)."
+                }
+                throw IllegalStateException(reason)
             }
             raw
         } finally {
