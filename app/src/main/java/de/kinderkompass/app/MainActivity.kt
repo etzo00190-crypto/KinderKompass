@@ -59,6 +59,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.google.android.gms.tasks.Tasks
+import com.google.android.gms.ads.MobileAds
+import com.google.android.ump.ConsentRequestParameters
+import com.google.android.ump.UserMessagingPlatform
 
 private val Navy = Color(0xFF304B68)
 private val Turquoise = Color(0xFF6B9BC8)
@@ -444,6 +447,9 @@ class MainActivity : FragmentActivity() {
     private var authenticationInProgress = false
     private val accessGranted = mutableStateOf(false)
     private val recoveryUri = mutableStateOf<Uri?>(null)
+    var adsReady by mutableStateOf(false)
+        private set
+    private var adsInitialized = false
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -467,6 +473,26 @@ class MainActivity : FragmentActivity() {
                 .getBoolean("app_lock_enabled", false)) {
             accessGranted.value = false
         }
+    }
+
+    private fun prepareAdConsent() {
+        val consentInformation = UserMessagingPlatform.getConsentInformation(this)
+        val parameters = ConsentRequestParameters.Builder().build()
+        consentInformation.requestConsentInfoUpdate(
+            this, parameters,
+            {
+                UserMessagingPlatform.loadAndShowConsentFormIfRequired(this) {
+                    if (consentInformation.canRequestAds()) initializeMobileAds()
+                }
+            },
+            { if (consentInformation.canRequestAds()) initializeMobileAds() }
+        )
+    }
+
+    private fun initializeMobileAds() {
+        if (adsInitialized) return
+        adsInitialized = true
+        MobileAds.initialize(this) { runOnUiThread { adsReady = true } }
     }
 
     private fun authenticateAppAccess() {
@@ -514,6 +540,7 @@ class MainActivity : FragmentActivity() {
             android.view.WindowManager.LayoutParams.FLAG_SECURE
         )
         recoveryUri.value = intent?.data?.takeIf { it.scheme == "kinderkompass" && it.host == "auth" && it.path == "/reset" }
+        prepareAdConsent()
         // Familieninhalte erst nach erfolgreicher Entsperrung überhaupt erstellen.
         setContent {
             if (accessGranted.value) {
@@ -558,6 +585,8 @@ private fun KinderkompassApp() {
     var syncQuotaBlocked by remember { mutableStateOf(false) }
     var syncQuotaBlockedPeriod by remember { mutableStateOf<String?>(null) }
     var familyRefresh by remember { mutableIntStateOf(0) }
+    var hasPaidSubscription by remember { mutableStateOf(false) }
+    var subscriptionCheckReady by remember { mutableStateOf(false) }
     var familyMembers by remember { mutableStateOf<List<ParentMember>>(emptyList()) }
     var localChangesPending by remember { mutableStateOf(false) }
     var syncConflictPending by remember { mutableStateOf(false) }
@@ -582,6 +611,35 @@ private fun KinderkompassApp() {
             }
         }
     }
+    LaunchedEffect(familyId, accessToken, syncReady, familyRefresh, signedInEmail) {
+        if (signedInEmail == null) {
+            hasPaidSubscription = false
+            subscriptionCheckReady = true
+        } else if (!syncReady) {
+            subscriptionCheckReady = false
+        } else if (familyId.isNullOrBlank() || accessToken.isNullOrBlank()) {
+            hasPaidSubscription = false
+            subscriptionCheckReady = true
+        } else {
+            subscriptionCheckReady = false
+            try {
+                val current = SupabaseData.loadFamilySubscription(accessToken!!, familyId!!)
+                val notExpired = current?.expiresAt?.let { expiry ->
+                    runCatching { java.time.Instant.parse(expiry).isAfter(java.time.Instant.now()) }.getOrDefault(false)
+                }
+                hasPaidSubscription = current != null && when (current.status) {
+                    "active", "grace_period" -> current.expiresAt == null || notExpired == true
+                    "canceled" -> notExpired == true
+                    else -> false
+                }
+                subscriptionCheckReady = true
+            } catch (_: Exception) {
+                hasPaidSubscription = true
+                subscriptionCheckReady = true
+            }
+        }
+    }
+
     val latestLocalChangesPending by rememberUpdatedState(localChangesPending)
     val conflictScope = rememberCoroutineScope()
     val tasks = remember { mutableStateListOf<TaskItem>().apply { addAll(LocalStore.loadTasks(context, "guest")) } }
@@ -974,6 +1032,7 @@ private fun KinderkompassApp() {
         Scaffold(
             containerColor = SoftBackground,
             bottomBar = {
+                Column {
                 NavigationBar(
                     containerColor = Color.White,
                     contentColor = Navy,
@@ -994,6 +1053,12 @@ private fun KinderkompassApp() {
                             )
                         )
                     }
+                }
+                val showBasisBanner = (signedInEmail == null || (subscriptionCheckReady && !hasPaidSubscription)) &&
+                    !(selected == 4 && moreSection == "Dokumente")
+                if ((context as? MainActivity)?.adsReady == true && showBasisBanner) {
+                    AdMobBottomBanner()
+                }
                 }
             }
         ) { padding ->
