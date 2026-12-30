@@ -81,10 +81,28 @@ internal object SupabaseData {
         val documentRows = JSONArray(request("documents?select=*&family_id=eq.$familyId&deleted_at=is.null&order=created_at.asc", token, "GET"))
         val childRows = JSONArray(request("children?select=id,first_name,school_or_daycare,archived_at&family_id=eq.$familyId&order=created_at.asc", token, "GET"))
         val deletedRecords = mutableListOf<DeletedRecord>()
+        val deletedDocumentPaths = mutableListOf<String>()
         listOf("tasks" to "task", "events" to "event", "documents" to "document").forEach { (table, type) ->
-            val deletedRows = JSONArray(request("$table?select=id&family_id=eq.$familyId&deleted_at=not.is.null", token, "GET"))
-            for (i in 0 until deletedRows.length()) deletedRows.optJSONObject(i)?.optString("id")?.takeIf { it.isNotBlank() }?.let { requireUuid(it, "Gelöschter Datensatz"); deletedRecords.add(DeletedRecord(type, it)) }
+            // Bei Dokumenten brauchen wir den Speicherpfad des bereits soft-gelöschten
+            // Datensatzes, damit auch das zweite Elternkonto das private Original aufräumt.
+            val columns = if (type == "document") "id,storage_path" else "id"
+            val deletedRows = JSONArray(request("$table?select=$columns&family_id=eq.$familyId&deleted_at=not.is.null", token, "GET"))
+            for (i in 0 until deletedRows.length()) deletedRows.optJSONObject(i)?.let { row ->
+                row.optString("id").takeIf { it.isNotBlank() }?.let { id ->
+                    requireUuid(id, "Gelöschter Datensatz")
+                    deletedRecords.add(DeletedRecord(type, id))
+                }
+                if (type == "document") {
+                    row.optString("storage_path").takeIf {
+                        it.isNotBlank() && it != "null" &&
+                            it.matches(Regex("^[0-9a-fA-F-]{36}/[0-9a-fA-F-]{36}\\.(pdf|jpg|png|webp)$"))
+                    }?.let { deletedDocumentPaths.add(it) }
+                }
+            }
         }
+        // Nur Pfade aus den familiengebundenen, bereits gelöschten Dokumentzeilen.
+        // 404 gilt als erledigt: Das Original kann schon vom anderen Gerät entfernt sein.
+        deletedDocumentPaths.distinct().forEach { path -> deleteOriginalDocument(token, path) }
 
         synchronized(revisions) {
             revisions.keys.removeAll { it.startsWith("$familyId:") }
@@ -221,7 +239,8 @@ internal object SupabaseData {
             connection.readTimeout = 15000
             connection.setRequestProperty("apikey", BuildConfig.SUPABASE_PUBLISHABLE_KEY)
             connection.setRequestProperty("Authorization", "Bearer $token")
-            if (connection.responseCode !in 200..299) throw IllegalStateException("Das Originaldokument konnte nicht gelöscht werden.")
+            val code = connection.responseCode
+            if (code !in 200..299 && code != 404) throw IllegalStateException("Das Originaldokument konnte nicht gelöscht werden.")
         } finally { connection.disconnect() }
     }
 
