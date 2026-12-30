@@ -81,8 +81,19 @@ internal object SupabaseData {
         request("rpc/record_app_analytics_event", token, "POST", body)
     }
 
+    suspend fun recordAppFeatureUsageEvent(token: String, eventType: String, installationId: String) {
+        require(eventType in setOf("document_added", "task_created", "calendar_event_created")) { "Ungültiges Nutzungsereignis." }
+        requireUuid(installationId, "Installation")
+        val body = JSONObject().put("p_event_type", eventType).put("p_installation_id", installationId).toString()
+        request("rpc/record_app_feature_usage_event", token, "POST", body)
+    }
+
     suspend fun loadAppAnalyticsSummary(token: String): JSONObject {
         return JSONObject(request("rpc/get_app_analytics_summary", token, "POST", "{}"))
+    }
+
+    suspend fun loadAppFeatureUsageSummary(token: String): JSONObject {
+        return JSONObject(request("rpc/get_app_feature_usage_summary", token, "POST", "{}"))
     }
 
     suspend fun findFamily(token: String, userId: String): String? {
