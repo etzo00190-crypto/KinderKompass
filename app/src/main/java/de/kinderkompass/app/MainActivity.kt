@@ -1217,15 +1217,30 @@ private fun KinderkompassApp() {
                                         tasks, events, documents, children,
                                         localChangesPending || syncConflictPending,
                                         onImport = { imported ->
+                                            val uuidPattern = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+                                            fun validId(id: String) = uuidPattern.matches(id)
+                                            require(imported.children.all { validId(it.id) } &&
+                                                imported.tasks.all { validId(it.id) } &&
+                                                imported.events.all { validId(it.id) } &&
+                                                imported.documents.all { validId(it.id) }) {
+                                                "Die Sicherung enthält ungültige Kennungen. Zum Schutz der Familienzuordnung wurde der Import gestoppt."
+                                            }
+                                            require(imported.tasks.all { it.assignedToId == null || validId(it.assignedToId) }) {
+                                                "Die Sicherung enthält eine ungültige Eltern-Zuordnung."
+                                            }
                                             if (familyId != null) {
-                                                require(imported.children.all { item -> children.any { it.id == item.id } }) {
+                                                require(imported.children.all { item -> children.any { it.id.equals(item.id, ignoreCase = true) } }) {
                                                     "Diese Familiensicherung enthält Kinderprofile, die in der verbundenen Cloud-Familie nicht vorhanden sind. Zum Schutz der Familienzuordnungen wurde der Import gestoppt."
+                                                }
+                                                val familyMemberIds = familyMembers.map { it.id }.toSet()
+                                                require(imported.tasks.all { it.assignedToId == null || it.assignedToId in familyMemberIds }) {
+                                                    "Die Sicherung enthält Aufgaben, die einem Elternkonto außerhalb dieser Familie zugeordnet sind. Der Import wurde gestoppt."
                                                 }
                                             }
                                             val childIds = (children.map { it.id } + if (familyId == null) imported.children.map { it.id } else emptyList()).toSet()
-                                            require(imported.tasks.all { it.childId == null || it.childId in childIds }) { "Die Sicherung enthält Aufgaben mit unbekannten Kinderprofilen." }
-                                            require(imported.events.all { it.childId == null || it.childId in childIds }) { "Die Sicherung enthält Termine mit unbekannten Kinderprofilen." }
-                                            require(imported.documents.all { it.childId == null || it.childId in childIds }) { "Die Sicherung enthält Dokumente mit unbekannten Kinderprofilen." }
+                                            require(imported.tasks.all { it.childId == null || validId(it.childId) && childIds.any { id -> id.equals(it.childId, ignoreCase = true) } }) { "Die Sicherung enthält Aufgaben mit ungültigen oder unbekannten Kinderprofilen." }
+                                            require(imported.events.all { it.childId == null || validId(it.childId) && childIds.any { id -> id.equals(it.childId, ignoreCase = true) } }) { "Die Sicherung enthält Termine mit ungültigen oder unbekannten Kinderprofilen." }
+                                            require(imported.documents.all { it.childId == null || validId(it.childId) && childIds.any { id -> id.equals(it.childId, ignoreCase = true) } }) { "Die Sicherung enthält Dokumente mit ungültigen oder unbekannten Kinderprofilen." }
                                             val addedChildren = if (familyId == null) imported.children.count { item -> children.none { it.id == item.id } } else 0
                                             val addedTasks = imported.tasks.count { item -> tasks.none { it.id == item.id } }
                                             val addedEvents = imported.events.count { item -> events.none { it.id == item.id } }
