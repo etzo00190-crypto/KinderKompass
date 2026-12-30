@@ -1,5 +1,6 @@
 package de.kinderkompass.app
 
+import android.content.Intent
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
@@ -11,6 +12,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -228,6 +230,14 @@ internal fun FamilyScreen(
     var showLeaveConfirmation by remember { mutableStateOf(false) }
     var childToArchive by remember { mutableStateOf<ChildProfile?>(null) }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val shareInvite: (String) -> Unit = { code ->
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, "Du bist zu unserer KinderKomPass-Familie eingeladen. Öffne KinderKomPass und gib diesen Einladungscode ein: $code")
+        }
+        context.startActivity(Intent.createChooser(intent, "Einladung teilen"))
+    }
 
     if (signedInEmail != null) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -262,6 +272,10 @@ internal fun FamilyScreen(
                             createdInviteCode?.let { code ->
                                 Text("Einladungscode", color = Muted, fontWeight = FontWeight.Medium)
                                 Text(code, color = Navy, fontSize = 26.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
+                                OutlinedButton(
+                                    onClick = { shareInvite(code) },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text("Einladung teilen") }
                             }
                         } else {
                             Text("Beide Elternkonten sind verbunden. Beide haben dieselben Familienrechte.", color = Turquoise, fontWeight = FontWeight.SemiBold)
@@ -334,6 +348,10 @@ internal fun FamilyScreen(
                         createdInviteCode?.let { code ->
                             Text("Einladungscode", color = Muted, fontWeight = FontWeight.Medium)
                             Text(code, color = Navy, fontSize = 26.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
+                            OutlinedButton(
+                                onClick = { shareInvite(code) },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("Einladung teilen") }
                         }
                         Divider()
                         OutlinedTextField(
