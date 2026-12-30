@@ -541,6 +541,7 @@ private fun KinderkompassApp() {
     var syncReady by remember { mutableStateOf(false) }
     var isOnline by remember { mutableStateOf(false) }
     var syncError by remember { mutableStateOf<String?>(null) }
+    var syncQuotaBlocked by remember { mutableStateOf(false) }
     var familyRefresh by remember { mutableIntStateOf(0) }
     var familyMembers by remember { mutableStateOf<List<ParentMember>>(emptyList()) }
     var localChangesPending by remember { mutableStateOf(false) }
@@ -655,7 +656,7 @@ private fun KinderkompassApp() {
             if (onlineNow && !wasOnline && !accessToken.isNullOrBlank() && !userId.isNullOrBlank()) {
                 if (!syncReady || familyId.isNullOrBlank()) {
                     familyRefresh++
-                } else if (!syncConflictPending && LocalStore.loadSyncPending(context, activeLocalScope)) {
+                } else if (!syncConflictPending && !syncQuotaBlocked && LocalStore.loadSyncPending(context, activeLocalScope)) {
                     localChangesPending = true
                     syncRetry++
                 }
@@ -682,7 +683,7 @@ private fun KinderkompassApp() {
         ReminderScheduler.schedule(context, tasks.toList(), events.toList())
     }
 
-    LaunchedEffect(tasks.toList(), events.toList(), documents.toList(), deletedRecords.toList(), children.toList(), syncRetry, syncReady, familyId, syncConflictPending) {
+    LaunchedEffect(tasks.toList(), events.toList(), documents.toList(), deletedRecords.toList(), children.toList(), syncRetry, syncReady, familyId, syncConflictPending, syncQuotaBlocked) {
         LocalStore.save(context, tasks, events, documents, deletedRecords, activeLocalScope, children)
         if (syncReady && !syncConflictPending && accessToken != null && familyId != null && userId != null) {
             localChangesPending = true
@@ -701,7 +702,7 @@ private fun KinderkompassApp() {
             // dürfen neuere Änderungen des anderen Elternteils nicht überschreiben.
             val changedTasks = taskSnapshot.filter { item -> syncedTasks.none { it.id == item.id && it == item } && item.id !in deletedTaskIds }
             val changedEvents = eventSnapshot.filter { item -> syncedEvents.none { it.id == item.id && it == item } && item.id !in deletedEventIds }
-            val changedDocuments = documentSnapshot.filter { item -> syncedDocuments.none { it.id == item.id && it == item } && item.id !in deletedDocumentIds }
+            val changedDocuments = if (syncQuotaBlocked) emptyList() else documentSnapshot.filter { item -> syncedDocuments.none { it.id == item.id && it == item } && item.id !in deletedDocumentIds }
             try {
                 if (changedTasks.isNotEmpty() || changedEvents.isNotEmpty() || changedDocuments.isNotEmpty() || deletedSnapshot.isNotEmpty()) {
                     SupabaseData.pushAll(accessToken!!, familyId!!, userId!!, changedTasks, changedEvents, changedDocuments, deletedSnapshot)
@@ -730,7 +731,13 @@ private fun KinderkompassApp() {
             } catch (error: Exception) {
                 LocalStore.saveSyncPending(context, activeLocalScope, true)
                 syncError = error.message ?: "Synchronisierung fehlgeschlagen."
-                if (error is FamilyRecordConflict) {
+                if (error is FamilyUsageLimitReached) {
+                    // Ein ausgeschöpftes Monatskontingent ist kein Netzwerkfehler:
+                    // Dokumente lokal behalten, aber nicht in einer Retry-Schleife erneut senden.
+                    syncQuotaBlocked = true
+                    localChangesPending = true
+                    LocalStore.saveSyncPending(context, activeLocalScope, true)
+                } else if (error is FamilyRecordConflict) {
                     // Konflikte nicht blind erneut senden: lokale Fassung bleibt erhalten,
                     // bis die Eltern den aktuellen Cloud-Stand neu geladen haben.
                     localChangesPending = false
@@ -814,6 +821,7 @@ private fun KinderkompassApp() {
         familyId = null
         familyMembers = emptyList()
         syncError = null
+        syncQuotaBlocked = false
         val token = accessToken
         val uid = userId
         if (!token.isNullOrBlank() && !uid.isNullOrBlank()) {
@@ -958,6 +966,7 @@ private fun KinderkompassApp() {
                             val status = when {
                                 !isOnline -> "Offline · Änderungen bleiben lokal gespeichert"
                                 syncConflictPending -> "Abgleich erforderlich · Lokale Daten geschützt"
+                                syncQuotaBlocked -> "Monatslimit erreicht · Dokumente bleiben lokal gespeichert"
                                 syncError != null -> "Synchronisierung pausiert · erneuter Versuch folgt"
                                 localChangesPending -> "Änderungen werden synchronisiert …"
                                 syncReady && familyId != null -> "Mit beiden Elternkonten synchronisiert"
@@ -966,7 +975,7 @@ private fun KinderkompassApp() {
                             }
                             Text(status, color = when {
                                 !isOnline || syncConflictPending -> Color(0xFFB26A00)
-                                syncError != null -> MaterialTheme.colorScheme.error
+                                syncError != null || syncQuotaBlocked -> MaterialTheme.colorScheme.error
                                 else -> Muted
                             }, fontSize = 12.sp)
                         }
