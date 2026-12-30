@@ -542,6 +542,7 @@ private fun KinderkompassApp() {
     var isOnline by remember { mutableStateOf(false) }
     var syncError by remember { mutableStateOf<String?>(null) }
     var syncQuotaBlocked by remember { mutableStateOf(false) }
+    var syncQuotaBlockedPeriod by remember { mutableStateOf<String?>(null) }
     var familyRefresh by remember { mutableIntStateOf(0) }
     var familyMembers by remember { mutableStateOf<List<ParentMember>>(emptyList()) }
     var localChangesPending by remember { mutableStateOf(false) }
@@ -646,13 +647,23 @@ private fun KinderkompassApp() {
 
     // Netzwerkstatus regelmäßig prüfen. Bei Rückkehr einer validierten Verbindung
     // werden fehlgeschlagene Ladevorgänge und lokale Warteschlangen automatisch angestoßen.
-    LaunchedEffect(context, accessToken, userId) {
+    LaunchedEffect(context, accessToken, userId, syncQuotaBlocked, syncQuotaBlockedPeriod) {
         var wasOnline = hasValidatedInternet(context)
         isOnline = wasOnline
         while (true) {
             delay(5_000)
             val onlineNow = hasValidatedInternet(context)
             isOnline = onlineNow
+            val currentUsagePeriod = java.time.YearMonth.now(java.time.ZoneOffset.UTC).toString()
+            if (syncQuotaBlocked && syncQuotaBlockedPeriod != null && syncQuotaBlockedPeriod != currentUsagePeriod) {
+                // Nach dem UTC-Monatswechsel das zuvor ausgeschöpfte Kontingent erneut versuchen.
+                syncQuotaBlocked = false
+                syncQuotaBlockedPeriod = null
+                if (LocalStore.loadSyncPending(context, activeLocalScope)) {
+                    localChangesPending = true
+                    syncRetry++
+                }
+            }
             if (onlineNow && !wasOnline && !accessToken.isNullOrBlank() && !userId.isNullOrBlank()) {
                 if (!syncReady || familyId.isNullOrBlank()) {
                     familyRefresh++
@@ -735,6 +746,7 @@ private fun KinderkompassApp() {
                     // Ein ausgeschöpftes Monatskontingent ist kein Netzwerkfehler:
                     // Dokumente lokal behalten, aber nicht in einer Retry-Schleife erneut senden.
                     syncQuotaBlocked = true
+                    syncQuotaBlockedPeriod = java.time.YearMonth.now(java.time.ZoneOffset.UTC).toString()
                     localChangesPending = true
                     LocalStore.saveSyncPending(context, activeLocalScope, true)
                 } else if (error is FamilyRecordConflict) {
@@ -822,6 +834,7 @@ private fun KinderkompassApp() {
         familyMembers = emptyList()
         syncError = null
         syncQuotaBlocked = false
+        syncQuotaBlockedPeriod = null
         val token = accessToken
         val uid = userId
         if (!token.isNullOrBlank() && !uid.isNullOrBlank()) {
