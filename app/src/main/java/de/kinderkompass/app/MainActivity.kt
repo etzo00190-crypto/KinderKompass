@@ -1169,9 +1169,6 @@ private fun KinderkompassApp() {
                                                 synchronized(prefs) {
                                                     val key = "guest_ocr_$month"
                                                     val used = prefs.getInt(key, 0)
-                                                    if (used >= 5) {
-                                                        throw FamilyUsageLimitReached("Das lokale monatliche Kontingent von 5 Texterkennungen ist aufgebraucht.")
-                                                    }
                                                     prefs.edit().putInt(key, used + 1).apply()
                                                 }
                                             }
