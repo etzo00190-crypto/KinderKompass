@@ -71,6 +71,16 @@ internal object SupabaseData {
         request("rpc/consume_family_ocr_quota", token, "POST", body)
     }
 
+    suspend fun recordAppAnalyticsEvent(token: String, eventType: String, installationId: String) {
+        require(eventType in setOf("app_install", "app_open")) { "Ungültiges Statistikereignis." }
+        requireUuid(installationId, "Installation")
+        val body = JSONObject()
+            .put("p_event_type", eventType)
+            .put("p_installation_id", installationId)
+            .toString()
+        request("rpc/record_app_analytics_event", token, "POST", body)
+    }
+
     suspend fun findFamily(token: String, userId: String): String? {
         requireUuid(userId, "Benutzer")
         val rows = JSONArray(request(
