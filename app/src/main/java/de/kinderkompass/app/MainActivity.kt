@@ -1221,6 +1221,10 @@ private fun KinderkompassApp() {
                                             require(imported.tasks.all { it.childId == null || it.childId in childIds }) { "Die Sicherung enthält Aufgaben mit unbekannten Kinderprofilen." }
                                             require(imported.events.all { it.childId == null || it.childId in childIds }) { "Die Sicherung enthält Termine mit unbekannten Kinderprofilen." }
                                             require(imported.documents.all { it.childId == null || it.childId in childIds }) { "Die Sicherung enthält Dokumente mit unbekannten Kinderprofilen." }
+                                            val addedChildren = imported.children.count { item -> children.none { it.id == item.id } }
+                                            val addedTasks = imported.tasks.count { item -> tasks.none { it.id == item.id } }
+                                            val addedEvents = imported.events.count { item -> events.none { it.id == item.id } }
+                                            val addedDocuments = imported.documents.count { item -> documents.none { it.id == item.id } }
                                             val mergedChildren = (children + imported.children).distinctBy { it.id }
                                             val mergedTasks = (tasks + imported.tasks).distinctBy { it.id }
                                             val mergedEvents = (events + imported.events).distinctBy { it.id }
@@ -1232,7 +1236,7 @@ private fun KinderkompassApp() {
                                             documents.clear(); documents.addAll(mergedDocuments)
                                             localChangesPending = activeLocalScope.startsWith("family:")
                                             if (localChangesPending) syncRetry++
-                                            "Import abgeschlossen: ${mergedChildren.size - children.size + imported.children.size} Kinder, ${mergedTasks.size} Aufgaben, ${mergedEvents.size} Termine und ${mergedDocuments.size} Dokumente im Bestand. Vorhandene IDs wurden nicht überschrieben. Originaldateien werden nicht importiert."
+                                            "Import abgeschlossen: ${addedChildren} neue Kinder, ${addedTasks} neue Aufgaben, ${addedEvents} neue Termine und ${addedDocuments} neue Dokumente ergänzt. Vorhandene IDs blieben unverändert. Originaldateien werden nicht importiert."
                                         }
                                     )
                                     "Abo" -> SubscriptionOverviewScreen(
@@ -1799,8 +1803,6 @@ private fun DataExportScreen(
                 Text("Sicherung wiederherstellen", color = Navy, fontWeight = FontWeight.Bold)
                 Text("Wähle eine zuvor erstellte KinderKomPass-JSON-Datei. Der Import ergänzt nur Einträge mit bisher unbekannten IDs; vorhandene Einträge bleiben unverändert.", color = Muted, fontSize = 13.sp)
                 OutlinedButton(onClick = { openBackupFile.launch(arrayOf("application/json", "text/plain", "*/*")) }, modifier = Modifier.fillMaxWidth()) {
-                    Icon(Icons.Default.FolderOpen, null)
-                    Spacer(Modifier.width(8.dp))
                     Text("Sicherungsdatei auswählen")
                 }
                 restorePreview?.let { preview ->
