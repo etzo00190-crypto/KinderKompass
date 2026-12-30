@@ -557,6 +557,7 @@ private fun KinderkompassApp() {
     var syncReady by remember { mutableStateOf(false) }
     var isOnline by remember { mutableStateOf(false) }
     var syncError by remember { mutableStateOf<String?>(null) }
+    var syncFailureDiagnostic by remember { mutableStateOf<String?>(null) }
     var syncQuotaBlocked by remember { mutableStateOf(false) }
     var syncQuotaBlockedPeriod by remember { mutableStateOf<String?>(null) }
     var familyRefresh by remember { mutableIntStateOf(0) }
@@ -902,6 +903,7 @@ private fun KinderkompassApp() {
         familyId = null
         familyMembers = emptyList()
         syncError = null
+        syncFailureDiagnostic = null
         syncQuotaBlocked = false
         syncQuotaBlockedPeriod = null
         val token = accessToken
@@ -915,10 +917,12 @@ private fun KinderkompassApp() {
             deletedRecords.clear()
             children.clear()
             localChangesPending = false
+            var syncStage = "Familienzugehörigkeit prüfen"
             try {
                 val fid = SupabaseData.findFamily(token, uid)
                 if (fid != null) {
                     val scope = "family:$fid"
+                    syncStage = "Familiendaten laden"
                     val snapshot = SupabaseData.loadAll(token, fid, uid)
                     activeLocalScope = scope
                     syncConflictPending = LocalStore.loadSyncConflict(context, scope)
@@ -981,6 +985,7 @@ private fun KinderkompassApp() {
             } catch (error: Exception) {
                 // Bei Ladefehlern niemals lokale Daten in die Cloud zurückschreiben.
                 syncError = error.message ?: "Familiendaten konnten nicht geladen werden."
+                syncFailureDiagnostic = "Diagnose: $syncStage (${error.javaClass.simpleName})"
                 syncReady = false
             }
         }
@@ -1070,8 +1075,9 @@ private fun KinderkompassApp() {
                                 it.startsWith("Der Synchronisationsserver hat vorübergehend einen Fehler (HTTP ") ||
                                 it.startsWith("Die Synchronisierung wurde vom Server abgelehnt (HTTP ")
                             }
-                            if (safeSyncDiagnostic != null) {
-                                Text(safeSyncDiagnostic, color = MaterialTheme.colorScheme.error, fontSize = 11.sp)
+                            val visibleDiagnostic = safeSyncDiagnostic ?: syncFailureDiagnostic
+                            if (visibleDiagnostic != null) {
+                                Text(visibleDiagnostic, color = MaterialTheme.colorScheme.error, fontSize = 11.sp)
                             }
                         }
                     }
