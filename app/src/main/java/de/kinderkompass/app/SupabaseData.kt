@@ -287,7 +287,7 @@ internal object SupabaseData {
             connection.setRequestProperty("apikey", BuildConfig.SUPABASE_PUBLISHABLE_KEY)
             connection.setRequestProperty("Authorization", "Bearer $token")
             val code = connection.responseCode
-            if (code !in 200..299 && code != 404) throw IllegalStateException("Das Originaldokument konnte nicht gelöscht werden.")
+            if (code !in 200..299 && code != 404) throw IllegalStateException("Das Originaldokument konnte nicht gelöscht werden (HTTP $code).")
         } finally { connection.disconnect() }
     }
 
