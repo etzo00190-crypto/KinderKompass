@@ -443,7 +443,7 @@ private object LocalStore {
 class MainActivity : FragmentActivity() {
     private var authenticationInProgress = false
     private val accessGranted = mutableStateOf(false)
-
+    private val recoveryUri = mutableStateOf<Uri?>(null),,    override fun onNewIntent(intent: Intent) {,        super.onNewIntent(intent),        setIntent(intent),        recoveryUri.value = intent.data?.takeIf { it.scheme == "kinderkompass" && it.host == "auth" && it.path == "/reset" },    },
     override fun onResume() {
         super.onResume()
         val lockEnabled = getSharedPreferences("kinderkompass_security", Context.MODE_PRIVATE)
@@ -507,10 +507,22 @@ class MainActivity : FragmentActivity() {
             android.view.WindowManager.LayoutParams.FLAG_SECURE,
             android.view.WindowManager.LayoutParams.FLAG_SECURE
         )
+        recoveryUri.value = intent?.data?.takeIf { it.scheme == "kinderkompass" && it.host == "auth" && it.path == "/reset" }
         // Familieninhalte erst nach erfolgreicher Entsperrung überhaupt erstellen.
         setContent {
             if (accessGranted.value) {
-                KinderkompassApp()
+                val recovery = recoveryUri.value
+                if (recovery != null) {
+                    RecoveryPasswordScreen(recovery) { result ->
+                        val newAccess = result.accessToken ?: throw IllegalStateException("Anmeldung fehlgeschlagen.")
+                        val newRefresh = result.refreshToken ?: throw IllegalStateException("Sitzung konnte nicht gespeichert werden.")
+                        val newUserId = result.userId ?: throw IllegalStateException("Elternkonto konnte nicht bestätigt werden.")
+                        LocalStore.saveSession(this, result.email, newAccess, newRefresh, newUserId)
+                        recoveryUri.value = null
+                    }
+                } else {
+                    KinderkompassApp()
+                }
             } else {
                 Surface(modifier = Modifier.fillMaxSize()) {}
             }
