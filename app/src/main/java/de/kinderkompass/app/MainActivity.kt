@@ -61,7 +61,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.google.android.gms.tasks.Tasks
 
-private var analyticsLaunchTracked = false
+private var analyticsLaunchTrackedForUser: String? = null
 
 private val Navy = Color(0xFF304B68)
 private val Turquoise = Color(0xFF6B9BC8)
@@ -693,8 +693,10 @@ private fun KinderkompassApp() {
 
     LaunchedEffect(context, accessToken, userId) {
         val token = accessToken
-        if (!token.isNullOrBlank() && !userId.isNullOrBlank() && !analyticsLaunchTracked) {
-            analyticsLaunchTracked = true
+        val currentUserId = userId
+        if (token.isNullOrBlank() || currentUserId.isNullOrBlank()) {
+            analyticsLaunchTrackedForUser = null
+        } else if (analyticsLaunchTrackedForUser != currentUserId) {
             val analyticsPrefs = context.getSharedPreferences("kinderkompass_analytics", Context.MODE_PRIVATE)
             val installationId = analyticsPrefs.getString("installation_id", null)
                 ?: java.util.UUID.randomUUID().toString().also {
@@ -706,9 +708,10 @@ private fun KinderkompassApp() {
                     analyticsPrefs.edit().putBoolean("install_reported", true).apply()
                 }
                 SupabaseData.recordAppAnalyticsEvent(token, "app_open", installationId)
+                analyticsLaunchTrackedForUser = currentUserId
             } catch (_: Exception) {
                 // Statistik darf Anmeldung, Synchronisierung oder App-Nutzung niemals blockieren.
-                analyticsLaunchTracked = false
+                analyticsLaunchTrackedForUser = null
             }
         }
     }
@@ -2144,7 +2147,7 @@ private fun DeveloperAnalyticsScreen(token: String) {
             item { SummaryCard("Installationen erfasst", data.optLong("installations_total").toString(), "Erste Anmeldung je Installation", Icons.Default.InstallMobile) }
             item { SummaryCard("Aktive Nutzer heute", data.optLong("dau_today").toString(), "Eindeutige Konten (UTC)", Icons.Default.People) }
             item { SummaryCard("Aktive Nutzer im Monat", data.optLong("mau_current_month").toString(), "Seit Monatsbeginn (UTC)", Icons.Default.PeopleAlt) }
-            item { SummaryCard("App-Aufrufe insgesamt", data.optLong("app_opens_total").toString(), "Erfasste App-Prozessstarts", Icons.Default.OpenInNew) }
+            item { SummaryCard("App-Aufrufe insgesamt", data.optLong("app_opens_total").toString(), "App-Starts nach Anmeldung", Icons.Default.OpenInNew) }
             item {
                 Text("Letzte 30 Tage", color = Navy, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 val daily = data.optJSONArray("daily") ?: JSONArray()
