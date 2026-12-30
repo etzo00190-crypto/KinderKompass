@@ -1,6 +1,9 @@
 package de.kinderkompass.app
 
 import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.Duration
+import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -89,6 +92,15 @@ internal object DateNormalizer {
             else -> return null
         }
         return next.format(DateTimeFormatter.ofPattern("dd.MM.uuuu"))
+    }
+
+    /** Gibt für heute bereits verstrichene 09:00-Uhr-Erinnerungen sofort frei.
+     * Vergangene Erinnerungstage bleiben dagegen bewusst ohne Nachholbenachrichtigung.
+     */
+    fun reminderDelayMillis(reminderDate: LocalDate, now: LocalDateTime): Long? {
+        if (reminderDate.isBefore(now.toLocalDate())) return null
+        val trigger = LocalDateTime.of(reminderDate, LocalTime.of(9, 0))
+        return Duration.between(now, trigger).toMillis().coerceAtLeast(0L)
     }
 
     fun toIsoDate(value: String): String? =
