@@ -553,6 +553,7 @@ private fun KinderkompassApp() {
     var syncRetry by remember { mutableIntStateOf(0) }
     var activeLocalScope by remember { mutableStateOf("guest") }
     val context = LocalContext.current
+    val latestLocalChangesPending by rememberUpdatedState(localChangesPending)
     val conflictScope = rememberCoroutineScope()
     val tasks = remember { mutableStateListOf<TaskItem>().apply { addAll(LocalStore.loadTasks(context, "guest")) } }
     val events = remember { mutableStateListOf<CalendarEntry>().apply { addAll(LocalStore.loadEvents(context, "guest")) } }
@@ -765,10 +766,12 @@ private fun KinderkompassApp() {
         if (syncReady && !token.isNullOrBlank() && !uid.isNullOrBlank() && !fid.isNullOrBlank()) {
             while (true) {
                 delay(20_000)
-                if (!localChangesPending && !syncConflictPending) {
+                if (!latestLocalChangesPending && !syncConflictPending) {
                     try {
                         val snapshot = SupabaseData.loadAll(token, fid, uid)
-                        if (!localChangesPending) {
+                        // Während des Cloud-Ladevorgangs können lokale Änderungen entstehen.
+                        // Immer den aktuellen Zustand prüfen, nicht den beim Start des Pollings.
+                        if (!latestLocalChangesPending && !syncConflictPending) {
                             familyMembers = snapshot.members
                             children.clear(); children.addAll(snapshot.children)
                             tasks.clear(); tasks.addAll(snapshot.tasks)
