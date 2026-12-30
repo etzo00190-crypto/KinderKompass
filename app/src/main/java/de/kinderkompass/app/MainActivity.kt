@@ -1730,18 +1730,12 @@ private fun HomeScreen(
         item {
             Card(colors = CardDefaults.cardColors(containerColor = Navy), modifier = Modifier.fillMaxWidth()) {
                 Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-                    KinderKompassLogo(Modifier.size(94.dp))
-                    Spacer(Modifier.width(15.dp))
+                    Icon(Icons.Default.PhotoCamera, contentDescription = null, tint = Turquoise, modifier = Modifier.size(38.dp))
+                    Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("Schön, dass du da bist!", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                        Spacer(Modifier.height(6.dp))
-                        Text("Kita und Schule gemeinsam organisieren – auch über zwei Haushalte hinweg.", color = Color.White.copy(alpha = .88f), fontSize = 13.sp)
-                        Spacer(Modifier.height(12.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Explore, null, tint = Turquoise, modifier = Modifier.size(22.dp))
-                            Spacer(Modifier.width(7.dp))
-                            Text("Alles Wichtige an einem Ort.", color = Color.White, fontWeight = FontWeight.Medium, fontSize = 12.sp)
-                        }
+                        Text("Foto hinzufügen – wir sortieren den Rest.", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(7.dp))
+                        Text("KinderKomPass erkennt wichtige Informationen und ordnet sie passenden Dokumenten, Aufgaben und Terminen zu.", color = Color.White.copy(alpha = .9f), fontSize = 13.sp)
                     }
                 }
             }
