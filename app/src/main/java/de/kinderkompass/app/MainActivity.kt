@@ -573,6 +573,7 @@ private fun KinderkompassApp() {
     var syncRetry by remember { mutableIntStateOf(0) }
     var activeLocalScope by remember { mutableStateOf("guest") }
     val context = LocalContext.current
+    var developerStatsAvailable by remember { mutableStateOf(false) }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     fun requestNotificationPermissionForFirstReminder() {
         if (Build.VERSION.SDK_INT >= 33 &&
@@ -676,6 +677,19 @@ private fun KinderkompassApp() {
 
     // Datenschutzarme Nutzungszählung: nur App-Start und erste Installation,
     // ohne Inhalte, Namen, Dokumentdaten oder Familienkennungen zu übertragen.
+    LaunchedEffect(accessToken, userId) {
+        developerStatsAvailable = false
+        val token = accessToken
+        if (!token.isNullOrBlank() && !userId.isNullOrBlank()) {
+            try {
+                SupabaseData.loadAppAnalyticsSummary(token)
+                developerStatsAvailable = true
+            } catch (_: Exception) {
+                developerStatsAvailable = false
+            }
+        }
+    }
+
     LaunchedEffect(context, accessToken, userId) {
         val token = accessToken
         if (!token.isNullOrBlank() && !userId.isNullOrBlank() && !analyticsLaunchTracked) {
@@ -1168,6 +1182,8 @@ private fun KinderkompassApp() {
                                 onDocuments = { moreSection = "Dokumente" },
                                 onChildren = { moreSection = "Kinder" },
                                 onStatistics = { moreSection = "Statistik" },
+                                onDeveloperStatistics = { moreSection = "Entwicklerstatistik" },
+                                showDeveloperStatistics = developerStatsAvailable,
                                 onSecurity = { moreSection = "Sicherheit" },
                                 onDataExport = { moreSection = "Datenexport" },
                                 onImpressum = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://etzo00190-crypto.github.io/KinderKompass/impressum.html"))) },
@@ -1291,6 +1307,11 @@ private fun KinderkompassApp() {
                                         }
                                     })
                                     "Statistik" -> StatisticsScreen(tasks, events, documents, children)
+                                    "Entwicklerstatistik" -> if (developerStatsAvailable && !accessToken.isNullOrBlank()) {
+                                        DeveloperAnalyticsScreen(accessToken!!)
+                                    } else {
+                                        EmptyState("Kein Zugriff", "Die Entwicklerstatistik ist nur für freigeschaltete Betreiber verfügbar.", Icons.Default.Lock)
+                                    }
                                     "Sicherheit" -> AppLockSettingsScreen(context)
                                     "Datenexport" -> DataExportScreen(
                                         tasks, events, documents, children,
@@ -1980,6 +2001,8 @@ private fun MoreHubScreen(
     onDocuments: () -> Unit,
     onChildren: () -> Unit,
     onStatistics: () -> Unit,
+    onDeveloperStatistics: () -> Unit,
+    showDeveloperStatistics: Boolean,
     onSecurity: () -> Unit,
     onDataExport: () -> Unit,
     onImpressum: () -> Unit,
@@ -1998,6 +2021,9 @@ private fun MoreHubScreen(
         item { MoreMenuCard("Dokumente", "Briefe, PDFs und erkannte Hinweise", Icons.Default.Folder, onDocuments) }
         item { MoreMenuCard("Kinder", "Profile und zugeordnete Einträge", Icons.Default.Face, onChildren) }
         item { MoreMenuCard("Statistik", "Aufgaben, Termine und Familienübersicht", Icons.Default.BarChart, onStatistics) }
+        if (showDeveloperStatistics) {
+            item { MoreMenuCard("Entwicklerstatistik", "Installationen und aggregierte Nutzungszahlen", Icons.Default.QueryStats, onDeveloperStatistics) }
+        }
         item { MoreMenuCard("Sicherheit", "App-Sperre und Privatsphäre", Icons.Default.Lock, onSecurity) }
         item { MoreMenuCard("Datenexport", "Eure Familieninformationen als Datei sichern", Icons.Default.FileDownload, onDataExport) }
         item { MoreMenuCard("Impressum", "Anbieterkennzeichnung und Kontakt", Icons.Default.Info, onImpressum) }
@@ -2036,6 +2062,91 @@ private fun MoreMenuCard(
                 Text(description, color = Muted, fontSize = 12.sp)
             }
             Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Turquoise)
+        }
+    }
+}
+
+@Composable
+private fun DeveloperAnalyticsScreen(token: String) {
+    var summary by remember(token) { mutableStateOf<JSONObject?>(null) }
+    var loading by remember(token) { mutableStateOf(true) }
+    var error by remember(token) { mutableStateOf<String?>(null) }
+    var refresh by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(token, refresh) {
+        loading = true
+        error = null
+        try {
+            summary = SupabaseData.loadAppAnalyticsSummary(token)
+        } catch (e: Exception) {
+            summary = null
+            error = e.message ?: "Statistik konnte nicht geladen werden."
+        } finally {
+            loading = false
+        }
+    }
+
+    val data = summary
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Text("KinderKomPass · Betreiber", color = Navy, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text("Aggregierte Nutzungszahlen. Keine Familien- oder Dokumentinhalte.", color = Muted, fontSize = 13.sp)
+        }
+        item {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = { refresh++ }, enabled = !loading) {
+                    Icon(Icons.Default.Refresh, contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Aktualisieren")
+                }
+            }
+        }
+        if (loading) {
+            item { Text("Statistik wird geladen …", color = Muted) }
+        } else if (error != null) {
+            item {
+                Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                    Text(error ?: "Fehler", modifier = Modifier.padding(16.dp), color = MaterialTheme.colorScheme.error)
+                }
+            }
+        } else if (data != null) {
+            item { SummaryCard("Installationen erfasst", data.optLong("installations_total").toString(), "Erste Anmeldung je Installation", Icons.Default.InstallMobile) }
+            item { SummaryCard("Aktive Nutzer heute", data.optLong("dau_today").toString(), "Eindeutige Konten (UTC)", Icons.Default.People) }
+            item { SummaryCard("Aktive Nutzer im Monat", data.optLong("mau_current_month").toString(), "Seit Monatsbeginn (UTC)", Icons.Default.PeopleAlt) }
+            item { SummaryCard("App-Aufrufe insgesamt", data.optLong("app_opens_total").toString(), "Erfasste App-Prozessstarts", Icons.Default.OpenInNew) }
+            item {
+                Text("Letzte 30 Tage", color = Navy, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                val daily = data.optJSONArray("daily") ?: JSONArray()
+                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    for (i in 0 until daily.length()) {
+                        val day = daily.optJSONObject(i) ?: continue
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(day.optString("date"), color = Muted, fontSize = 12.sp)
+                            Text(day.optLong("active_users").toString() + " aktive · " + day.optLong("app_opens") + " Aufrufe", color = Navy, fontSize = 12.sp)
+                        }
+                    }
+                }
+            }
+            item {
+                Text("Letzte 12 Monate", color = Navy, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                val monthly = data.optJSONArray("monthly") ?: JSONArray()
+                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    for (i in 0 until monthly.length()) {
+                        val month = monthly.optJSONObject(i) ?: continue
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(month.optString("month"), color = Muted, fontSize = 12.sp)
+                            Text(month.optLong("active_users").toString() + " aktive · " + month.optLong("app_opens") + " Aufrufe", color = Navy, fontSize = 12.sp)
+                        }
+                    }
+                }
+            }
+            item {
+                Text("Hinweis: Installationen werden erst nach der ersten Anmeldung erfasst. Downloads aus dem Play Store sind hier nicht enthalten.", color = Muted, fontSize = 12.sp)
+            }
         }
     }
 }
