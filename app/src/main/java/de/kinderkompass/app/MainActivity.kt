@@ -951,7 +951,12 @@ private fun KinderkompassApp() {
                         }
                     }
                 }
-                when (selected) {
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    PagePlayIllustration(
+                        page = if (selected == 4) moreSection else tabs[selected].title,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    when (selected) {
                     0 -> HomeScreen(tasks, events, documents, onOpenTasks = { selected = 1 }, onOpenCalendar = { selected = 2 })
                     1 -> TasksScreen(
                         tasks, familyMembers, children,
@@ -1197,6 +1202,7 @@ private fun KinderkompassApp() {
                             }
                         }
                     }
+                    }
                 }
             }
         }
@@ -1402,6 +1408,71 @@ private fun ChildOverviewScreen(children: List<ChildProfile>, tasks: List<TaskIt
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PagePlayIllustration(page: String, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val unit = size.minDimension.coerceAtLeast(1f) / 220f
+        val alpha = 0.13f
+        val blue = Turquoise.copy(alpha = alpha)
+        val navy = Navy.copy(alpha = alpha)
+        val pale = Color(0xFF9CC7E8).copy(alpha = alpha)
+        val peach = Color(0xFFF0B99D).copy(alpha = alpha)
+        val yellow = Color(0xFFE9C66D).copy(alpha = alpha)
+        val x = size.width - 112f * unit
+        val y = size.height - 18f * unit
+
+        drawLine(pale, Offset(x - 86f * unit, y), Offset(x + 95f * unit, y), 2f * unit)
+        drawCircle(yellow, 9f * unit, Offset(x - 53f * unit, y - 93f * unit))
+        drawCircle(peach, 10f * unit, Offset(x + 22f * unit, y - 98f * unit))
+
+        drawCircle(peach, 13f * unit, Offset(x - 53f * unit, y - 72f * unit))
+        drawCircle(navy, 13.5f * unit, Offset(x - 53f * unit, y - 77f * unit), style = Stroke(2f * unit))
+        drawLine(navy, Offset(x - 53f * unit, y - 57f * unit), Offset(x - 57f * unit, y - 27f * unit), 7f * unit)
+        drawLine(blue, Offset(x - 55f * unit, y - 49f * unit), Offset(x - 76f * unit, y - 35f * unit), 4f * unit)
+        drawLine(blue, Offset(x - 55f * unit, y - 49f * unit), Offset(x - 34f * unit, y - 62f * unit), 4f * unit)
+        drawLine(navy, Offset(x - 57f * unit, y - 27f * unit), Offset(x - 72f * unit, y - 7f * unit), 4f * unit)
+        drawLine(navy, Offset(x - 57f * unit, y - 27f * unit), Offset(x - 39f * unit, y - 8f * unit), 4f * unit)
+
+        drawCircle(peach, 13f * unit, Offset(x + 22f * unit, y - 76f * unit))
+        drawCircle(blue, 13.5f * unit, Offset(x + 22f * unit, y - 81f * unit), style = Stroke(2f * unit))
+        drawLine(blue, Offset(x + 22f * unit, y - 61f * unit), Offset(x + 28f * unit, y - 29f * unit), 7f * unit)
+        drawLine(navy, Offset(x + 25f * unit, y - 53f * unit), Offset(x + 4f * unit, y - 66f * unit), 4f * unit)
+        drawLine(navy, Offset(x + 25f * unit, y - 53f * unit), Offset(x + 47f * unit, y - 42f * unit), 4f * unit)
+        drawLine(blue, Offset(x + 28f * unit, y - 29f * unit), Offset(x + 12f * unit, y - 8f * unit), 4f * unit)
+        drawLine(blue, Offset(x + 28f * unit, y - 29f * unit), Offset(x + 46f * unit, y - 8f * unit), 4f * unit)
+
+        when (page) {
+            "Aufgaben" -> {
+                drawRoundRect(yellow, Offset(x - 97f * unit, y - 28f * unit), androidx.compose.ui.geometry.Size(19f * unit, 16f * unit), androidx.compose.ui.geometry.CornerRadius(3f * unit))
+                drawLine(blue, Offset(x - 93f * unit, y - 22f * unit), Offset(x - 89f * unit, y - 18f * unit), 2f * unit)
+                drawLine(blue, Offset(x - 89f * unit, y - 18f * unit), Offset(x - 82f * unit, y - 26f * unit), 2f * unit)
+            }
+            "Kalender" -> {
+                drawRoundRect(pale, Offset(x + 56f * unit, y - 49f * unit), androidx.compose.ui.geometry.Size(28f * unit, 25f * unit), androidx.compose.ui.geometry.CornerRadius(4f * unit))
+                drawLine(blue, Offset(x + 56f * unit, y - 40f * unit), Offset(x + 84f * unit, y - 40f * unit), 2f * unit)
+                drawCircle(yellow, 2f * unit, Offset(x + 63f * unit, y - 32f * unit))
+                drawCircle(yellow, 2f * unit, Offset(x + 76f * unit, y - 32f * unit))
+            }
+            "Dokumente" -> {
+                drawRoundRect(pale, Offset(x + 58f * unit, y - 51f * unit), androidx.compose.ui.geometry.Size(23f * unit, 31f * unit), androidx.compose.ui.geometry.CornerRadius(3f * unit))
+                drawLine(blue, Offset(x + 63f * unit, y - 42f * unit), Offset(x + 76f * unit, y - 42f * unit), 2f * unit)
+                drawLine(blue, Offset(x + 63f * unit, y - 35f * unit), Offset(x + 76f * unit, y - 35f * unit), 2f * unit)
+            }
+            "Statistik" -> drawCircle(yellow, 6f * unit, Offset(x + 69f * unit, y - 67f * unit))
+            "Kinder" -> drawCircle(yellow, 7f * unit, Offset(x + 70f * unit, y - 72f * unit))
+            "Abo" -> drawCircle(yellow, 9f * unit, Offset(x + 70f * unit, y - 65f * unit))
+            "Sicherheit" -> {
+                drawCircle(pale, 11f * unit, Offset(x + 70f * unit, y - 65f * unit))
+                drawLine(blue, Offset(x + 70f * unit, y - 71f * unit), Offset(x + 70f * unit, y - 59f * unit), 2f * unit)
+            }
+            else -> {
+                drawCircle(yellow, 8f * unit, Offset(x + 72f * unit, y - 30f * unit))
+                drawLine(blue, Offset(x + 65f * unit, y - 30f * unit), Offset(x + 79f * unit, y - 30f * unit), 1.5f * unit)
             }
         }
     }
