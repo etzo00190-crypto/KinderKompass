@@ -1103,7 +1103,7 @@ private fun KinderkompassApp() {
                         modifier = Modifier.fillMaxSize()
                     )
                     when (selected) {
-                    0 -> HomeScreen(tasks, events, documents, onOpenTasks = { selected = 1 }, onOpenCalendar = { selected = 2 })
+                    0 -> HomeScreen(tasks, events, documents, onOpenTasks = { selected = 1 }, onOpenCalendar = { selected = 2 }, onOpenDocuments = { moreSection = "Dokumente"; selected = 4 })
                     1 -> TasksScreen(
                         tasks, familyMembers, children,
                         onAdd = { title, due, who, whoId, childId, recurrence ->
@@ -1691,7 +1691,8 @@ private fun HomeScreen(
     events: List<CalendarEntry>,
     documents: List<DocumentItem>,
     onOpenTasks: () -> Unit,
-    onOpenCalendar: () -> Unit
+    onOpenCalendar: () -> Unit,
+    onOpenDocuments: () -> Unit
 ) {
     val today = java.time.LocalDate.now()
     val upcomingEvents = events.mapNotNull { event ->
@@ -1728,9 +1729,9 @@ private fun HomeScreen(
             }
         }
         item { Text("Dein Überblick", color = Navy, fontSize = 19.sp, fontWeight = FontWeight.Bold) }
-        item { SummaryCard("Nächste Termine", upcomingEvents.size.toString(), "heute und in der Zukunft", Icons.Default.CalendarMonth) }
-        item { SummaryCard("Offene Aufgaben", priorityTasks.size.toString(), "noch zu erledigen", Icons.Default.CheckCircle) }
-        item { SummaryCard("Dokumente", documents.size.toString(), "gespeicherte Notizen und Hinweise", Icons.Default.Folder) }
+        item { SummaryCard("Nächste Termine", upcomingEvents.size.toString(), "heute und in der Zukunft", Icons.Default.CalendarMonth, onClick = onOpenCalendar) }
+        item { SummaryCard("Offene Aufgaben", priorityTasks.size.toString(), "noch zu erledigen", Icons.Default.CheckCircle, onClick = onOpenTasks) }
+        item { SummaryCard("Dokumente", documents.size.toString(), "gespeicherte Notizen und Hinweise", Icons.Default.Folder, onClick = onOpenDocuments) }
         if (upcomingEvents.isNotEmpty()) item { Text("Als Nächstes", color = Navy, fontWeight = FontWeight.Bold) }
         items(upcomingEvents.take(3), key = { it.id }) { event ->
             HomePreviewCard(
@@ -1798,8 +1799,8 @@ private fun HomePreviewCard(
 }
 
 @Composable
-private fun SummaryCard(title: String, count: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector) {
-    Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
+private fun SummaryCard(title: String, count: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit = {}) {
+    Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, null, tint = Turquoise, modifier = Modifier.size(30.dp))
             Spacer(Modifier.width(14.dp))
