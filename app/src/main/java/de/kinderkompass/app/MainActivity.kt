@@ -2762,11 +2762,8 @@ private fun AppLockSettingsScreen(context: Context) {
 
 private fun recurrenceLabel(value: String): String = when (value) { "weekly" -> "Wöchentlich"; "monthly" -> "Monatlich"; "yearly" -> "Jährlich"; else -> "Keine" }
 
-private fun nextRecurringDate(rawDate: String, recurrence: String): String? {
-    val date = DateNormalizer.parse(rawDate) ?: return null
-    val next = when (recurrence) { "weekly" -> date.plusWeeks(1); "monthly" -> date.plusMonths(1); "yearly" -> date.plusYears(1); else -> return null }
-    return next.format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.uuuu"))
-}
+private fun nextRecurringDate(rawDate: String, recurrence: String): String? =
+    DateNormalizer.nextRecurringDate(rawDate, recurrence)
 
 private fun normalizeDocumentText(value: String): String =
     value.lowercase()
