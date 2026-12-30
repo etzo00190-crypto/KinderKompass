@@ -94,10 +94,16 @@ internal object SupabaseData {
         return rows.optJSONObject(0)?.optString("family_id")?.takeIf { it.isNotBlank() }?.also { requireUuid(it, "Familie") }
     }
 
-    suspend fun loadAll(token: String, familyId: String, currentUserId: String): FamilySnapshot =
-        syncMutex.withLock {
+    suspend fun loadAll(
+        token: String,
+        familyId: String,
+        currentUserId: String,
+        onProgress: (String) -> Unit = {}
+    ): FamilySnapshot = syncMutex.withLock {
+        onProgress("Familienkennung prüfen")
         requireUuid(familyId, "Familie")
         requireUuid(currentUserId, "Benutzer")
+        onProgress("Elternkonten abrufen")
         val memberRows = JSONArray(request(
             "family_members?select=user_id,joined_at&family_id=eq.$familyId&order=joined_at.asc",
             token, "GET"
@@ -105,10 +111,15 @@ internal object SupabaseData {
         val memberIds = (0 until memberRows.length()).mapNotNull { memberRows.optJSONObject(it)?.optString("user_id")?.takeIf { id -> id.isNotBlank() } }
         memberIds.forEach { requireUuid(it, "Elternkonto") }
         val members = memberIds.map { id -> ParentMember(id, if (id == currentUserId) "Ich" else "Anderer Elternteil") }
+        onProgress("Aufgaben abrufen")
         val taskRows = JSONArray(request("tasks?select=*&family_id=eq.$familyId&deleted_at=is.null&order=created_at.asc", token, "GET"))
+        onProgress("Termine abrufen")
         val eventRows = JSONArray(request("events?select=*&family_id=eq.$familyId&deleted_at=is.null&order=created_at.asc", token, "GET"))
+        onProgress("Dokumente abrufen")
         val documentRows = JSONArray(request("documents?select=*&family_id=eq.$familyId&deleted_at=is.null&order=created_at.asc", token, "GET"))
+        onProgress("Kinderprofile abrufen")
         val childRows = JSONArray(request("children?select=id,first_name,school_or_daycare,archived_at&family_id=eq.$familyId&order=created_at.asc", token, "GET"))
+        onProgress("Gelöschte Einträge prüfen")
         val deletedRecords = mutableListOf<DeletedRecord>()
         val deletedDocumentPaths = mutableListOf<String>()
         listOf("tasks" to "task", "events" to "event", "documents" to "document").forEach { (table, type) ->
@@ -131,14 +142,17 @@ internal object SupabaseData {
         }
         // Nur Pfade aus den familiengebundenen, bereits gelöschten Dokumentzeilen.
         // 404 gilt als erledigt: Das Original kann schon vom anderen Gerät entfernt sein.
+        onProgress("Gelöschte Dokumentdateien abgleichen")
         deletedDocumentPaths.distinct().forEach { path -> deleteOriginalDocument(token, path) }
 
+        onProgress("Datensatzkennungen prüfen")
         synchronized(revisions) {
             revisions.keys.removeAll { it.startsWith("$familyId:") }
             for (i in 0 until taskRows.length()) taskRows.optJSONObject(i)?.let { requireUuid(it.optString("id"), "Aufgabe"); it.optString("child_id").takeIf { id -> id.isNotBlank() && id != "null" }?.let { id -> requireUuid(id, "Kind") }; it.optString("assigned_to").takeIf { id -> id.isNotBlank() && id != "null" }?.let { id -> requireUuid(id, "Elternkonto") }; revisions["$familyId:task:${it.optString("id")}"] = it.optInt("revision", 1) }
             for (i in 0 until eventRows.length()) eventRows.optJSONObject(i)?.let { requireUuid(it.optString("id"), "Termin"); it.optString("child_id").takeIf { id -> id.isNotBlank() && id != "null" }?.let { id -> requireUuid(id, "Kind") }; revisions["$familyId:event:${it.optString("id")}"] = it.optInt("revision", 1) }
             for (i in 0 until documentRows.length()) documentRows.optJSONObject(i)?.let { requireUuid(it.optString("id"), "Dokument"); it.optString("child_id").takeIf { id -> id.isNotBlank() && id != "null" }?.let { id -> requireUuid(id, "Kind") }; revisions["$familyId:document:${it.optString("id")}"] = it.optInt("revision", 1) }
         }
+        onProgress("Aufgaben aufbereiten")
         val tasks = (0 until taskRows.length()).mapNotNull { i ->
             taskRows.optJSONObject(i)?.let { row ->
                 run {
@@ -148,17 +162,21 @@ internal object SupabaseData {
                 }
             }
         }
+        onProgress("Termine aufbereiten")
         val events = (0 until eventRows.length()).mapNotNull { i ->
             eventRows.optJSONObject(i)?.let { row ->
                 CalendarEntry(row.optString("id"), row.optString("title"), row.optString("event_date"), row.optString("note"), row.optString("child_id").takeIf { it.isNotBlank() && it != "null" }, row.optString("recurrence", "none"))
             }
         }
+        onProgress("Dokumente aufbereiten")
         val documents = (0 until documentRows.length()).mapNotNull { i ->
             documentRows.optJSONObject(i)?.let { row ->
                 decodeDocument(row.optString("id"), row.optString("title"), row.optString("extracted_text"), row.optString("child_id").takeIf { it.isNotBlank() && it != "null" }, row.optString("storage_path").takeIf { it.isNotBlank() && it != "null" })
             }
         }
+        onProgress("Kinderprofile aufbereiten")
         val children = (0 until childRows.length()).mapNotNull { i -> childRows.optJSONObject(i)?.let { row -> requireUuid(row.optString("id"), "Kind"); ChildProfile(row.optString("id"), row.optString("first_name"), row.optString("school_or_daycare"), !row.isNull("archived_at")) } }
+        onProgress("Familiendaten abschließen")
         FamilySnapshot(members, tasks, events, documents, deletedRecords, children)
     }
 
