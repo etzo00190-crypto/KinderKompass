@@ -1218,8 +1218,8 @@ private fun KinderkompassApp() {
                                 onDataExport = { moreSection = "Datenexport" },
                                 onSubscription = { moreSection = "Abo" },
                                 onPrivacyOptions = { (context as? MainActivity)?.showPrivacyOptions() },
-                                onImpressum = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://etzo00190-crypto.github.io/KinderKomPass/impressum.html"))) },
-                                onDatenschutz = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://etzo00190-crypto.github.io/KinderKomPass/datenschutz.html"))) }
+                                onImpressum = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://etzo00190-crypto.github.io/KinderKompass/impressum.html"))) },
+                                onDatenschutz = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://etzo00190-crypto.github.io/KinderKompass/datenschutz.html"))) }
                             )
                         } else {
                             Column(Modifier.fillMaxSize()) {
