@@ -10,6 +10,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 internal data class FamilySubscription(val planKey: String, val status: String, val expiresAt: String?)
+internal data class FamilyMonthlyUsage(val documentsCount: Int, val ocrCount: Int)
 internal class FamilyUsageLimitReached(message: String) : IllegalStateException(message)
 
 internal data class ParentMember(val id: String, val label: String)
@@ -48,6 +49,20 @@ internal object SupabaseData {
         require(plan in setOf("basis", "standard", "pro", "premium")) { "Unbekannter Familientarif." }
         return FamilySubscription(plan, row.optString("status", "pending"),
             row.optString("expires_at").takeIf { it.isNotBlank() && it != "null" })
+    }
+
+    suspend fun loadFamilyMonthlyUsage(token: String, familyId: String): FamilyMonthlyUsage {
+        requireUuid(familyId, "Familie")
+        val periodStart = java.time.YearMonth.now(java.time.ZoneOffset.UTC).atDay(1).toString()
+        val rows = JSONArray(request(
+            "family_usage_monthly?select=documents_count,ocr_count&family_id=eq.$familyId&period_start=eq.$periodStart&limit=1",
+            token, "GET"
+        ))
+        val row = rows.optJSONObject(0)
+        return FamilyMonthlyUsage(
+            documentsCount = (row?.optInt("documents_count") ?: 0).coerceAtLeast(0),
+            ocrCount = (row?.optInt("ocr_count") ?: 0).coerceAtLeast(0)
+        )
     }
 
     suspend fun consumeFamilyOcrQuota(token: String, familyId: String) {
