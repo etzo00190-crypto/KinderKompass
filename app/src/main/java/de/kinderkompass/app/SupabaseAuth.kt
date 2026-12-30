@@ -80,7 +80,7 @@ internal object SupabaseAuth {
 
     suspend fun signUp(email: String, password: String): AuthResult {
         val normalizedEmail = requireEmail(email)
-        val redirect = java.net.URLEncoder.encode("https://etzo00190-crypto.github.io/KinderKomPass/bestaetigt.html", "UTF-8")
+        val redirect = java.net.URLEncoder.encode("https://etzo00190-crypto.github.io/KinderKompass/bestaetigt.html", "UTF-8")
         return request("auth/v1/signup?redirect_to=$redirect", JSONObject().put("email", normalizedEmail).put("password", requirePassword(password)), normalizedEmail, null)
     }
 
