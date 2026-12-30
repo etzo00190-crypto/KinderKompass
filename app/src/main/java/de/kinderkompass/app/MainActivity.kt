@@ -1213,7 +1213,28 @@ private fun KinderkompassApp() {
                                     })
                                     "Statistik" -> StatisticsScreen(tasks, events, documents, children)
                                     "Sicherheit" -> AppLockSettingsScreen(context)
-                                    "Datenexport" -> DataExportScreen(tasks, events, documents, children, localChangesPending || syncConflictPending)
+                                    "Datenexport" -> DataExportScreen(
+                                        tasks, events, documents, children,
+                                        localChangesPending || syncConflictPending,
+                                        onImport = { imported ->
+                                            val childIds = (children.map { it.id } + imported.children.map { it.id }).toSet()
+                                            require(imported.tasks.all { it.childId == null || it.childId in childIds }) { "Die Sicherung enthält Aufgaben mit unbekannten Kinderprofilen." }
+                                            require(imported.events.all { it.childId == null || it.childId in childIds }) { "Die Sicherung enthält Termine mit unbekannten Kinderprofilen." }
+                                            require(imported.documents.all { it.childId == null || it.childId in childIds }) { "Die Sicherung enthält Dokumente mit unbekannten Kinderprofilen." }
+                                            val mergedChildren = (children + imported.children).distinctBy { it.id }
+                                            val mergedTasks = (tasks + imported.tasks).distinctBy { it.id }
+                                            val mergedEvents = (events + imported.events).distinctBy { it.id }
+                                            val mergedDocuments = (documents + imported.documents).distinctBy { it.id }
+                                            LocalStore.save(context, mergedTasks, mergedEvents, mergedDocuments, deletedRecords.toList(), activeLocalScope, mergedChildren)
+                                            children.clear(); children.addAll(mergedChildren)
+                                            tasks.clear(); tasks.addAll(mergedTasks)
+                                            events.clear(); events.addAll(mergedEvents)
+                                            documents.clear(); documents.addAll(mergedDocuments)
+                                            localChangesPending = activeLocalScope.startsWith("family:")
+                                            if (localChangesPending) syncRetry++
+                                            "Import abgeschlossen: ${mergedChildren.size - children.size + imported.children.size} Kinder, ${mergedTasks.size} Aufgaben, ${mergedEvents.size} Termine und ${mergedDocuments.size} Dokumente im Bestand. Vorhandene IDs wurden nicht überschrieben. Originaldateien werden nicht importiert."
+                                        }
+                                    )
                                     "Abo" -> SubscriptionOverviewScreen(
                                         familyId = familyId,
                                         accessToken = accessToken,
@@ -1638,13 +1659,73 @@ private fun SummaryCard(title: String, count: String, subtitle: String, icon: an
 }
 
 @Composable
+private data class RestoreBundle(
+    val children: List<ChildProfile>, val tasks: List<TaskItem>,
+    val events: List<CalendarEntry>, val documents: List<DocumentItem>
+)
+
 private fun DataExportScreen(
     tasks: List<TaskItem>, events: List<CalendarEntry>, documents: List<DocumentItem>,
-    children: List<ChildProfile>, changesPending: Boolean
+    children: List<ChildProfile>, changesPending: Boolean,
+    onImport: (RestoreBundle) -> String
 ) {
     val context = LocalContext.current
     var exportContent by remember { mutableStateOf<String?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
+    var restoreBundle by remember { mutableStateOf<RestoreBundle?>(null) }
+    var restorePreview by remember { mutableStateOf<String?>(null) }
+    val openBackupFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) {
+            message = "Die Wiederherstellung wurde abgebrochen."
+        } else {
+            try {
+                val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
+                    val output = java.io.ByteArrayOutputStream()
+                    val buffer = ByteArray(8192)
+                    var total = 0
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        require(total <= 5 * 1024 * 1024) { "Die Sicherungsdatei ist größer als 5 MB." }
+                        output.write(buffer, 0, count)
+                    }
+                    output.toByteArray()
+                } ?: throw IllegalArgumentException("Datei konnte nicht geöffnet werden.")
+                val root = JSONObject(String(bytes, Charsets.UTF_8))
+                require(root.optString("format") == "KinderKomPass-Export") { "Diese Datei ist keine KinderKomPass-Sicherung." }
+                require(root.optInt("version", -1) == 1) { "Diese Sicherungsversion wird nicht unterstützt." }
+                fun array(name: String) = root.optJSONArray(name) ?: throw IllegalArgumentException("In der Sicherung fehlt der Bereich $name.")
+                val importedChildren = (0 until array("children").length()).map { i ->
+                    val o = array("children").getJSONObject(i)
+                    ChildProfile(o.getString("id"), o.getString("firstName"), o.optString("schoolOrDaycare"), o.optBoolean("archived"))
+                }
+                val importedTasks = (0 until array("tasks").length()).map { i ->
+                    val o = array("tasks").getJSONObject(i)
+                    TaskItem(o.getString("id"), o.getString("title"), o.optString("due"), o.optString("assignedTo"), o.optBoolean("done"), o.optString("assignedToId").takeIf { it.isNotBlank() && it != "null" }, o.optString("childId").takeIf { it.isNotBlank() && it != "null" }, o.optString("recurrence", "none"))
+                }
+                val importedEvents = (0 until array("events").length()).map { i ->
+                    val o = array("events").getJSONObject(i)
+                    CalendarEntry(o.getString("id"), o.getString("title"), o.optString("date"), o.optString("note"), o.optString("childId").takeIf { it.isNotBlank() && it != "null" }, o.optString("recurrence", "none"))
+                }
+                val importedDocuments = (0 until array("documents").length()).map { i ->
+                    val o = array("documents").getJSONObject(i)
+                    DocumentItem(o.getString("id"), o.getString("title"), o.optString("note"), o.optString("previousNote"), o.optString("changeSummary"), o.optString("childId").takeIf { it.isNotBlank() && it != "null" }, null)
+                }
+                require(importedChildren.map { it.id }.distinct().size == importedChildren.size &&
+                    importedTasks.map { it.id }.distinct().size == importedTasks.size &&
+                    importedEvents.map { it.id }.distinct().size == importedEvents.size &&
+                    importedDocuments.map { it.id }.distinct().size == importedDocuments.size) { "Die Sicherung enthält doppelte IDs und kann nicht sicher importiert werden." }
+                restoreBundle = RestoreBundle(importedChildren, importedTasks, importedEvents, importedDocuments)
+                restorePreview = "Gefunden: ${importedChildren.size} Kinder, ${importedTasks.size} Aufgaben, ${importedEvents.size} Termine und ${importedDocuments.size} Dokumente."
+                message = null
+            } catch (e: Exception) {
+                restoreBundle = null
+                restorePreview = null
+                message = e.message ?: "Die Sicherungsdatei ist ungültig."
+            }
+        }
+    }
     val createJsonFile = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
     ) { uri ->
@@ -1713,6 +1794,27 @@ private fun DataExportScreen(
                     Icon(Icons.Default.FileDownload, null)
                     Spacer(Modifier.width(8.dp))
                     Text("Kompletten Datenexport erstellen")
+                }
+                Divider(color = Color(0xFFE6EDF3))
+                Text("Sicherung wiederherstellen", color = Navy, fontWeight = FontWeight.Bold)
+                Text("Wähle eine zuvor erstellte KinderKomPass-JSON-Datei. Der Import ergänzt nur Einträge mit bisher unbekannten IDs; vorhandene Einträge bleiben unverändert.", color = Muted, fontSize = 13.sp)
+                OutlinedButton(onClick = { openBackupFile.launch(arrayOf("application/json", "text/plain", "*/*")) }, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Default.FolderOpen, null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Sicherungsdatei auswählen")
+                }
+                restorePreview?.let { preview ->
+                    Text(preview, color = Navy, fontSize = 13.sp)
+                    Text("Achtung: Original-PDFs und -Bilder sowie Cloud-Speicherdateien sind nicht Bestandteil dieser Sicherung.", color = Color(0xFF9A6500), fontSize = 12.sp)
+                    Button(onClick = {
+                        try {
+                            message = onImport(restoreBundle ?: throw IllegalStateException("Keine geprüfte Sicherung ausgewählt."))
+                            restoreBundle = null
+                            restorePreview = null
+                        } catch (e: Exception) {
+                            message = e.message ?: "Die Sicherung konnte nicht importiert werden."
+                        }
+                    }, modifier = Modifier.fillMaxWidth()) { Text("Geprüfte Daten wiederherstellen") }
                 }
                 Divider(color = Color(0xFFE6EDF3))
                 Text("Kalender für andere Apps", color = Navy, fontWeight = FontWeight.Bold)
