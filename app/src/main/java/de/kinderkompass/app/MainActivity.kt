@@ -1905,22 +1905,49 @@ private fun SubscriptionOverviewScreen(
     parentCount: Int
 ) {
     var currentSubscription by remember(familyId) { mutableStateOf<FamilySubscription?>(null) }
+    var currentUsage by remember(familyId) { mutableStateOf<FamilyMonthlyUsage?>(null) }
     var subscriptionLoaded by remember(familyId) { mutableStateOf(false) }
+    var usageLoaded by remember(familyId) { mutableStateOf(false) }
     LaunchedEffect(familyId, accessToken) {
         currentSubscription = null
+        currentUsage = null
         subscriptionLoaded = false
+        usageLoaded = false
         if (!accessToken.isNullOrBlank() && !familyId.isNullOrBlank()) {
             try {
                 currentSubscription = SupabaseData.loadFamilySubscription(accessToken, familyId)
                 subscriptionLoaded = true
             } catch (_: Exception) { subscriptionLoaded = false }
+            try {
+                currentUsage = SupabaseData.loadFamilyMonthlyUsage(accessToken, familyId)
+                usageLoaded = true
+            } catch (_: Exception) { usageLoaded = false }
         }
     }
-    val displayedPlan = when (currentSubscription?.planKey) {
+    val subscription = currentSubscription
+    val isEntitlementActive = subscription != null &&
+        subscription.status in setOf("active", "grace_period", "canceled") &&
+        (subscription.expiresAt == null || runCatching {
+            java.time.Instant.parse(subscription.expiresAt).isAfter(java.time.Instant.now())
+        }.getOrDefault(false))
+    val effectivePlan = if (isEntitlementActive) subscription!!.planKey else "basis"
+    val displayedPlan = when (effectivePlan) {
         "standard" -> "Standard"
         "pro" -> "Pro"
         "premium" -> "Premium"
         else -> "Basis"
+    }
+    val documentLimit = when (effectivePlan) {
+        "standard" -> 50
+        "pro" -> 150
+        "premium" -> null
+        else -> 10
+    }
+    val ocrLimit = when (effectivePlan) {
+        "standard" -> 25
+        "pro" -> 75
+        "premium" -> null
+        else -> 5
     }
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -1936,16 +1963,50 @@ private fun SubscriptionOverviewScreen(
                         Text("Euer KinderKomPass-Abo", color = Navy, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                     }
                     Text(if (familyId == null) "Melde dich an und verbinde eine Familie, damit beide Eltern denselben Tarif nutzen können." else if (!subscriptionLoaded) "Aktueller Tarif: wird geladen …" else "Aktueller Tarif: $displayedPlan", color = Navy, fontWeight = FontWeight.SemiBold)
-                    Text(if (familyId == null) "Ein Abo wird immer einer Familie zugeordnet – nicht einzelnen Kindern." else "Ein gemeinsamer Tarif für \${if (parentCount > 0) parentCount else 2} Elternkonten. Ein zweites Elternkonto zahlt nicht extra.", color = Muted, fontSize = 13.sp)
+                    Text(if (familyId == null) "Ein Abo wird immer einer Familie zugeordnet – nicht einzelnen Kindern." else "Ein gemeinsamer Tarif für ${if (parentCount > 0) parentCount else 2} Elternkonten. Ein zweites Elternkonto zahlt nicht extra.", color = Muted, fontSize = 13.sp)
                 }
             }
         }
-        item { SubscriptionPlanCard("Basis", "Kostenlos", "Grundfunktionen für eure Familienorganisation", listOf("Aufgaben und Kalender", "Grundlegende Erinnerungen", "Dokumente und Texterkennung", "Dezente Werbung am unteren Rand")) }
-        item { SubscriptionPlanCard("Standard", "2,99 € / Monat · 29,99 € / Jahr", "Mehr Platz für eure Familienunterlagen", listOf("Erweiterter Dokumentumfang", "Mehr Texterkennungen", "Werbefrei")) }
-        item { SubscriptionPlanCard("Pro", "4,99 € / Monat · 49,99 € / Jahr", "Mehr Überblick für den Familienalltag", listOf("Erweiterte Dokumentauswertung", "Gemeinsame Aufgabenverteilung", "Mehr Erinnerungs- und Organisationsfunktionen", "Werbefrei")) }
-        item { SubscriptionPlanCard("Premium", "7,99 € / Monat · 79,99 € / Jahr", "Der umfangreichste Funktionsumfang", listOf("Erweiterte intelligente Dokumentanalyse", "Zusammenfassungen und Vorschläge", "Erweiterte Export- und Komfortfunktionen", "Werbefrei")) }
         item {
-            Text("Die kostenpflichtigen Tarife sind noch nicht buchbar. Die genauen Funktionsgrenzen und die sichere Google-Play-Kaufprüfung werden vor der Freischaltung fertiggestellt. Es wird noch nichts berechnet.", color = Muted, fontSize = 12.sp)
+            Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Monatliche Nutzung", color = Navy, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text("Gemeinsames Kontingent eurer Familie · aktueller UTC-Monat", color = Muted, fontSize = 12.sp)
+                    if (familyId == null) {
+                        Text("Melde dich an und verbinde eine Familie, um den gemeinsamen Verbrauch zu sehen.", color = Muted, fontSize = 13.sp)
+                    } else if (!usageLoaded || !subscriptionLoaded || currentUsage == null) {
+                        Text("Verbrauchsdaten werden geladen oder sind momentan nicht verfügbar.", color = Muted, fontSize = 13.sp)
+                    } else {
+                        val usage = currentUsage!!
+                        Text("Dokumente: ${usage.documentsCount} / ${documentLimit?.toString() ?: "unbegrenzt"}", color = Navy, fontWeight = FontWeight.SemiBold)
+                        if (documentLimit != null) {
+                            LinearProgressIndicator(
+                                progress = { (usage.documentsCount.toFloat() / documentLimit).coerceIn(0f, 1f) },
+                                modifier = Modifier.fillMaxWidth(),
+                                color = Turquoise,
+                                trackColor = PaleGreen
+                            )
+                        }
+                        Text("Texterkennungen: ${usage.ocrCount} / ${ocrLimit?.toString() ?: "unbegrenzt"}", color = Navy, fontWeight = FontWeight.SemiBold)
+                        if (ocrLimit != null) {
+                            LinearProgressIndicator(
+                                progress = { (usage.ocrCount.toFloat() / ocrLimit).coerceIn(0f, 1f) },
+                                modifier = Modifier.fillMaxWidth(),
+                                color = Turquoise,
+                                trackColor = PaleGreen
+                            )
+                        }
+                        Text("Ein PDF zählt als eine Texterkennung – unabhängig von der Seitenzahl. Beide Eltern nutzen dasselbe Familienkontingent.", color = Muted, fontSize = 12.sp)
+                    }
+                }
+            }
+        }
+        item { SubscriptionPlanCard("Basis", "Kostenlos", "Grundfunktionen für eure Familienorganisation", listOf("10 Dokumente pro Monat", "5 Texterkennungen pro Monat", "Dezente Werbung am unteren Rand")) }
+        item { SubscriptionPlanCard("Standard", "2,99 € / Monat · 29,99 € / Jahr", "Mehr Platz für eure Familienunterlagen", listOf("50 Dokumente pro Monat", "25 Texterkennungen pro Monat", "Werbefrei")) }
+        item { SubscriptionPlanCard("Pro", "4,99 € / Monat · 49,99 € / Jahr", "Mehr Überblick für den Familienalltag", listOf("150 Dokumente pro Monat", "75 Texterkennungen pro Monat", "Werbefrei")) }
+        item { SubscriptionPlanCard("Premium", "7,99 € / Monat · 79,99 € / Jahr", "Der umfangreichste Funktionsumfang", listOf("Unbegrenzte Dokumente und Texterkennungen", "Werbefrei")) }
+        item {
+            Text("Die kostenpflichtigen Tarife sind noch nicht buchbar. Die sichere Google-Play-Kaufprüfung wird vor der Freischaltung fertiggestellt. Es wird noch nichts berechnet.", color = Muted, fontSize = 12.sp)
         }
     }
 }
