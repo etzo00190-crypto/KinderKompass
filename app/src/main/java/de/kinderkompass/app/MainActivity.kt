@@ -60,9 +60,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.google.android.gms.tasks.Tasks
-import com.google.android.gms.ads.MobileAds
-import com.google.android.ump.ConsentRequestParameters
-import com.google.android.ump.UserMessagingPlatform
 
 private val Navy = Color(0xFF304B68)
 private val Turquoise = Color(0xFF6B9BC8)
@@ -448,10 +445,6 @@ class MainActivity : FragmentActivity() {
     private var authenticationInProgress = false
     private val accessGranted = mutableStateOf(false)
     private val recoveryUri = mutableStateOf<Uri?>(null)
-    var adsReady by mutableStateOf(false)
-        private set
-    private var adsInitialized = false
-
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -474,34 +467,6 @@ class MainActivity : FragmentActivity() {
                 .getBoolean("app_lock_enabled", false)) {
             accessGranted.value = false
         }
-    }
-
-    private fun prepareAdConsent() {
-        val consentInformation = UserMessagingPlatform.getConsentInformation(this)
-        val parameters = ConsentRequestParameters.Builder().build()
-        consentInformation.requestConsentInfoUpdate(
-            this, parameters,
-            {
-                UserMessagingPlatform.loadAndShowConsentFormIfRequired(this) {
-                    if (consentInformation.canRequestAds()) initializeMobileAds()
-                }
-            },
-            { if (consentInformation.canRequestAds()) initializeMobileAds() }
-        )
-    }
-
-    fun showPrivacyOptions() {
-        UserMessagingPlatform.showPrivacyOptionsForm(this) { formError ->
-            if (formError != null) {
-                Toast.makeText(this, "Datenschutzeinstellungen konnten nicht geöffnet werden. Bitte später erneut versuchen.", Toast.LENGTH_LONG).show()
-            }
-        }
-    }
-
-    private fun initializeMobileAds() {
-        if (adsInitialized) return
-        adsInitialized = true
-        MobileAds.initialize(this) { runOnUiThread { adsReady = true } }
     }
 
     private fun authenticateAppAccess() {
@@ -549,7 +514,6 @@ class MainActivity : FragmentActivity() {
             android.view.WindowManager.LayoutParams.FLAG_SECURE
         )
         recoveryUri.value = intent?.data?.takeIf { it.scheme == "kinderkompass" && it.host == "auth" && it.path == "/reset" }
-        prepareAdConsent()
         // Familieninhalte erst nach erfolgreicher Entsperrung überhaupt erstellen.
         setContent {
             if (accessGranted.value) {
@@ -594,8 +558,6 @@ private fun KinderkompassApp() {
     var syncQuotaBlocked by remember { mutableStateOf(false) }
     var syncQuotaBlockedPeriod by remember { mutableStateOf<String?>(null) }
     var familyRefresh by remember { mutableIntStateOf(0) }
-    var hasPaidSubscription by remember { mutableStateOf(false) }
-    var subscriptionCheckReady by remember { mutableStateOf(false) }
     var familyMembers by remember { mutableStateOf<List<ParentMember>>(emptyList()) }
     var localChangesPending by remember { mutableStateOf(false) }
     var syncConflictPending by remember { mutableStateOf(false) }
@@ -620,35 +582,6 @@ private fun KinderkompassApp() {
             }
         }
     }
-    LaunchedEffect(familyId, accessToken, syncReady, familyRefresh, signedInEmail) {
-        if (signedInEmail == null) {
-            hasPaidSubscription = false
-            subscriptionCheckReady = true
-        } else if (!syncReady) {
-            subscriptionCheckReady = false
-        } else if (familyId.isNullOrBlank() || accessToken.isNullOrBlank()) {
-            hasPaidSubscription = false
-            subscriptionCheckReady = true
-        } else {
-            subscriptionCheckReady = false
-            try {
-                val current = SupabaseData.loadFamilySubscription(accessToken!!, familyId!!)
-                val notExpired = current?.expiresAt?.let { expiry ->
-                    runCatching { java.time.Instant.parse(expiry).isAfter(java.time.Instant.now()) }.getOrDefault(false)
-                }
-                hasPaidSubscription = current != null && when (current.status) {
-                    "active", "grace_period" -> current.expiresAt == null || notExpired == true
-                    "canceled" -> notExpired == true
-                    else -> false
-                }
-                subscriptionCheckReady = true
-            } catch (_: Exception) {
-                hasPaidSubscription = true
-                subscriptionCheckReady = true
-            }
-        }
-    }
-
     val latestLocalChangesPending by rememberUpdatedState(localChangesPending)
     val conflictScope = rememberCoroutineScope()
     val tasks = remember { mutableStateListOf<TaskItem>().apply { addAll(LocalStore.loadTasks(context, "guest")) } }
@@ -1063,11 +996,6 @@ private fun KinderkompassApp() {
                         )
                     }
                 }
-                val showBasisBanner = (signedInEmail == null || (subscriptionCheckReady && !hasPaidSubscription)) &&
-                    !(selected == 4 && moreSection == "Dokumente")
-                if ((context as? MainActivity)?.adsReady == true && showBasisBanner) {
-                    AdMobBottomBanner()
-                }
                 }
             }
         ) { padding ->
@@ -1216,8 +1144,6 @@ private fun KinderkompassApp() {
                                 onStatistics = { moreSection = "Statistik" },
                                 onSecurity = { moreSection = "Sicherheit" },
                                 onDataExport = { moreSection = "Datenexport" },
-                                onSubscription = { moreSection = "Abo" },
-                                onPrivacyOptions = { (context as? MainActivity)?.showPrivacyOptions() },
                                 onImpressum = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://etzo00190-crypto.github.io/KinderKompass/impressum.html"))) },
                                 onDatenschutz = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://etzo00190-crypto.github.io/KinderKompass/datenschutz.html"))) }
                             )
@@ -1388,11 +1314,6 @@ private fun KinderkompassApp() {
                                             if (localChangesPending) syncRetry++
                                             "Import abgeschlossen: ${addedChildren} neue Kinder, ${addedTasks} neue Aufgaben, ${addedEvents} neue Termine und ${addedDocuments} neue Dokumente ergänzt. Vorhandene IDs blieben unverändert. Originaldateien werden nicht importiert."
                                         }
-                                    )
-                                    "Abo" -> SubscriptionOverviewScreen(
-                                        familyId = familyId,
-                                        accessToken = accessToken,
-                                        parentCount = familyMembers.size
                                     )
                                 }
                             }
@@ -2032,151 +1953,12 @@ private fun DataExportScreen(
 }
 
 @Composable
-private fun SubscriptionOverviewScreen(
-    familyId: String?,
-    accessToken: String?,
-    parentCount: Int
-) {
-    var currentSubscription by remember(familyId) { mutableStateOf<FamilySubscription?>(null) }
-    var currentUsage by remember(familyId) { mutableStateOf<FamilyMonthlyUsage?>(null) }
-    var subscriptionLoaded by remember(familyId) { mutableStateOf(false) }
-    var usageLoaded by remember(familyId) { mutableStateOf(false) }
-    LaunchedEffect(familyId, accessToken) {
-        currentSubscription = null
-        currentUsage = null
-        subscriptionLoaded = false
-        usageLoaded = false
-        if (!accessToken.isNullOrBlank() && !familyId.isNullOrBlank()) {
-            try {
-                currentSubscription = SupabaseData.loadFamilySubscription(accessToken, familyId)
-                subscriptionLoaded = true
-            } catch (_: Exception) { subscriptionLoaded = false }
-            try {
-                currentUsage = SupabaseData.loadFamilyMonthlyUsage(accessToken, familyId)
-                usageLoaded = true
-            } catch (_: Exception) { usageLoaded = false }
-        }
-    }
-    val subscription = currentSubscription
-    val subscriptionNotExpired = subscription?.expiresAt?.let { expiry ->
-        runCatching { java.time.Instant.parse(expiry).isAfter(java.time.Instant.now()) }.getOrDefault(false)
-    }
-    val isEntitlementActive = subscription != null && when (subscription.status) {
-        "active", "grace_period" -> subscription.expiresAt == null || subscriptionNotExpired == true
-        "canceled" -> subscriptionNotExpired == true
-        else -> false
-    }
-    val effectivePlan = if (isEntitlementActive) subscription!!.planKey else "basis"
-    val displayedPlan = when (effectivePlan) {
-        "standard" -> "Standard"
-        "pro" -> "Pro"
-        "premium" -> "Premium"
-        else -> "Basis"
-    }
-    val documentLimit = when (effectivePlan) {
-        "standard" -> 50
-        "pro" -> 150
-        "premium" -> null
-        else -> 10
-    }
-    val ocrLimit = when (effectivePlan) {
-        "standard" -> 25
-        "pro" -> 75
-        "premium" -> null
-        else -> 5
-    }
-    LazyColumn(
-        Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        item {
-            Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.Star, contentDescription = null, tint = Turquoise, modifier = Modifier.size(30.dp))
-                        Spacer(Modifier.width(10.dp))
-                        Text("Euer KinderKomPass-Abo", color = Navy, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    }
-                    Text(if (familyId == null) "Melde dich an und verbinde eine Familie, damit beide Eltern denselben Tarif nutzen können." else if (!subscriptionLoaded) "Aktueller Tarif: wird geladen …" else "Aktueller Tarif: $displayedPlan", color = Navy, fontWeight = FontWeight.SemiBold)
-                    Text(if (familyId == null) "Ein Abo wird immer einer Familie zugeordnet – nicht einzelnen Kindern." else "Ein gemeinsamer Tarif für ${if (parentCount > 0) parentCount else 2} Elternkonten. Ein zweites Elternkonto zahlt nicht extra.", color = Muted, fontSize = 13.sp)
-                }
-            }
-        }
-        item {
-            Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Monatliche Nutzung", color = Navy, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Text("Gemeinsames Kontingent eurer Familie · aktueller UTC-Monat", color = Muted, fontSize = 12.sp)
-                    if (familyId == null) {
-                        Text("Melde dich an und verbinde eine Familie, um den gemeinsamen Verbrauch zu sehen.", color = Muted, fontSize = 13.sp)
-                    } else if (!usageLoaded || !subscriptionLoaded || currentUsage == null) {
-                        Text("Verbrauchsdaten werden geladen oder sind momentan nicht verfügbar.", color = Muted, fontSize = 13.sp)
-                    } else {
-                        val usage = currentUsage!!
-                        Text("Dokumente: ${usage.documentsCount} / ${documentLimit?.toString() ?: "unbegrenzt"}", color = Navy, fontWeight = FontWeight.SemiBold)
-                        if (documentLimit != null) {
-                            LinearProgressIndicator(
-                                progress = { (usage.documentsCount.toFloat() / documentLimit).coerceIn(0f, 1f) },
-                                modifier = Modifier.fillMaxWidth(),
-                                color = Turquoise,
-                                trackColor = PaleGreen
-                            )
-                        }
-                        Text("Texterkennungen: ${usage.ocrCount} / ${ocrLimit?.toString() ?: "unbegrenzt"}", color = Navy, fontWeight = FontWeight.SemiBold)
-                        if (ocrLimit != null) {
-                            LinearProgressIndicator(
-                                progress = { (usage.ocrCount.toFloat() / ocrLimit).coerceIn(0f, 1f) },
-                                modifier = Modifier.fillMaxWidth(),
-                                color = Turquoise,
-                                trackColor = PaleGreen
-                            )
-                        }
-                        Text("Ein PDF zählt als eine Texterkennung – unabhängig von der Seitenzahl. Beide Eltern nutzen dasselbe Familienkontingent.", color = Muted, fontSize = 12.sp)
-                    }
-                }
-            }
-        }
-        item { SubscriptionPlanCard("Basis", "Kostenlos", "Grundfunktionen für eure Familienorganisation", listOf("10 Dokumente pro Monat", "5 Texterkennungen pro Monat", "Dezente Werbung am unteren Rand")) }
-        item { SubscriptionPlanCard("Standard", "2,99 € / Monat · 29,99 € / Jahr", "Mehr Platz für eure Familienunterlagen", listOf("50 Dokumente pro Monat", "25 Texterkennungen pro Monat", "Werbefrei")) }
-        item { SubscriptionPlanCard("Pro", "4,99 € / Monat · 49,99 € / Jahr", "Mehr Überblick für den Familienalltag", listOf("150 Dokumente pro Monat", "75 Texterkennungen pro Monat", "Werbefrei")) }
-        item { SubscriptionPlanCard("Premium", "7,99 € / Monat · 79,99 € / Jahr", "Der umfangreichste Funktionsumfang", listOf("Unbegrenzte Dokumente und Texterkennungen", "Werbefrei")) }
-        item {
-            Text("Die kostenpflichtigen Tarife sind noch nicht buchbar. Die sichere Google-Play-Kaufprüfung wird vor der Freischaltung fertiggestellt. Es wird noch nichts berechnet.", color = Muted, fontSize = 12.sp)
-        }
-    }
-}
-
-@Composable
-private fun SubscriptionPlanCard(name: String, price: String, description: String, features: List<String>) {
-    Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(name, color = Navy, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.weight(1f))
-                Text(price, color = Turquoise, fontWeight = FontWeight.Bold)
-            }
-            Text(description, color = Muted, fontSize = 13.sp)
-            features.forEach { feature ->
-                Row(verticalAlignment = Alignment.Top) {
-                    Icon(Icons.Default.CheckCircleOutline, contentDescription = null, tint = Turquoise, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(feature, color = Navy, fontSize = 13.sp)
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun MoreHubScreen(
     onDocuments: () -> Unit,
     onChildren: () -> Unit,
     onStatistics: () -> Unit,
     onSecurity: () -> Unit,
     onDataExport: () -> Unit,
-    onSubscription: () -> Unit,
-    onPrivacyOptions: () -> Unit,
     onImpressum: () -> Unit,
     onDatenschutz: () -> Unit
 ) {
@@ -2195,8 +1977,6 @@ private fun MoreHubScreen(
         item { MoreMenuCard("Statistik", "Aufgaben, Termine und Familienübersicht", Icons.Default.BarChart, onStatistics) }
         item { MoreMenuCard("Sicherheit", "App-Sperre und Privatsphäre", Icons.Default.Lock, onSecurity) }
         item { MoreMenuCard("Datenexport", "Eure Familieninformationen als Datei sichern", Icons.Default.FileDownload, onDataExport) }
-        item { MoreMenuCard("Abo & Tarife", "Gemeinsamer Tarif für beide Elternkonten", Icons.Default.Star, onSubscription) }
-        item { MoreMenuCard("Datenschutzeinstellungen", "Werbeeinwilligung und Datenschutz-Auswahl ändern", Icons.Default.PrivacyTip, onPrivacyOptions) }
         item { MoreMenuCard("Impressum", "Anbieterkennzeichnung und Kontakt", Icons.Default.Info, onImpressum) }
         item { MoreMenuCard("Datenschutzerklärung", "Informationen zur Verarbeitung eurer Daten", Icons.Default.Policy, onDatenschutz) }
     }
