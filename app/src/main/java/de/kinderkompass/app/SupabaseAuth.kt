@@ -516,7 +516,7 @@ internal fun FamilyScreen(
             }
         }
     } else {
-        Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Default.FamilyRestroom, null, tint = Turquoise, modifier = Modifier.size(36.dp))
@@ -567,7 +567,7 @@ internal fun FamilyScreen(
                         ) { Text("Passwort vergessen?", color = Turquoise) }
                     }
                     TextButton(onClick = { isRegistration = !isRegistration; password = ""; message = null; error = false }) {
-                        Text(if (isRegistration) "Ich habe bereits ein Konto – anmelden" else "Noch kein Konto? Jetzt registrieren", color = Turquoise)
+                        Text(if (isRegistration) "Ich habe bereits ein Konto – anmelden" else "Neu bei KinderKomPass? Elternkonto erstellen", color = Turquoise, fontWeight = FontWeight.SemiBold)
                     }
                     message?.let { Text(it, color = if (error) Color(0xFFB3261E) else Turquoise) }
                 }
