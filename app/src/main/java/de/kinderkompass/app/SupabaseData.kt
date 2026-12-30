@@ -81,6 +81,10 @@ internal object SupabaseData {
         request("rpc/record_app_analytics_event", token, "POST", body)
     }
 
+    suspend fun loadAppAnalyticsSummary(token: String): JSONObject {
+        return JSONObject(request("rpc/get_app_analytics_summary", token, "POST", "{}"))
+    }
+
     suspend fun findFamily(token: String, userId: String): String? {
         requireUuid(userId, "Benutzer")
         val rows = JSONArray(request(
