@@ -568,6 +568,7 @@ private fun KinderkompassApp() {
     )
     var selected by remember { mutableIntStateOf(0) }
     var moreSection by remember { mutableStateOf("Übersicht") }
+    var pendingHomePhotoImport by remember { mutableStateOf(false) }
     var signedInEmail by remember { mutableStateOf<String?>(null) }
     var accessToken by remember { mutableStateOf<String?>(null) }
     var refreshToken by remember { mutableStateOf<String?>(null) }
@@ -1114,7 +1115,7 @@ private fun KinderkompassApp() {
                         modifier = Modifier.fillMaxSize()
                     )
                     when (selected) {
-                    0 -> HomeScreen(tasks, events, documents, onOpenTasks = { selected = 1 }, onOpenCalendar = { selected = 2 }, onOpenDocuments = { moreSection = "Dokumente"; selected = 4 })
+                    0 -> HomeScreen(tasks, events, documents, onOpenTasks = { selected = 1 }, onOpenCalendar = { selected = 2 }, onOpenDocuments = { moreSection = "Dokumente"; selected = 4 }, onAddPhotos = { pendingHomePhotoImport = true; moreSection = "Dokumente"; selected = 4 })
                     1 -> TasksScreen(
                         tasks, familyMembers, children,
                         onAdd = { title, due, who, whoId, childId, recurrence ->
@@ -1245,6 +1246,8 @@ private fun KinderkompassApp() {
                                 when (moreSection) {
                                     "Dokumente" -> DocumentsScreen(
                                         documents = documents,
+                                        pendingPhotoImport = pendingHomePhotoImport,
+                                        onPhotoImportHandled = { pendingHomePhotoImport = false },
                                         children = children,
                                         onConsumeOcr = {
                                             val token = accessToken
@@ -1710,7 +1713,8 @@ private fun HomeScreen(
     documents: List<DocumentItem>,
     onOpenTasks: () -> Unit,
     onOpenCalendar: () -> Unit,
-    onOpenDocuments: () -> Unit
+    onOpenDocuments: () -> Unit,
+    onAddPhotos: () -> Unit
 ) {
     val today = java.time.LocalDate.now()
     val upcomingEvents = events.mapNotNull { event ->
@@ -1729,13 +1733,19 @@ private fun HomeScreen(
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
             Card(colors = CardDefaults.cardColors(containerColor = Navy), modifier = Modifier.fillMaxWidth()) {
-                Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.PhotoCamera, contentDescription = null, tint = Turquoise, modifier = Modifier.size(38.dp))
-                    Spacer(Modifier.width(14.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("Foto hinzufügen – wir sortieren den Rest.", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                        Spacer(Modifier.height(7.dp))
-                        Text("KinderKomPass erkennt wichtige Informationen und ordnet sie passenden Dokumenten, Aufgaben und Terminen zu.", color = Color.White.copy(alpha = .9f), fontSize = 13.sp)
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.PhotoCamera, contentDescription = null, tint = Turquoise, modifier = Modifier.size(38.dp))
+                        Spacer(Modifier.width(14.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("Foto hinzufügen – wir sortieren den Rest.", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            Text("Wähle deine Fotos direkt hier aus. KinderKomPass erkennt wichtige Informationen und schlägt Dokumente, Aufgaben und Termine vor.", color = Color.White.copy(alpha = .9f), fontSize = 13.sp)
+                        }
+                    }
+                    Button(onClick = onAddPhotos, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Turquoise)) {
+                        Icon(Icons.Default.AddAPhoto, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Fotos hinzufügen")
                     }
                 }
             }
@@ -2539,7 +2549,7 @@ private fun EventCard(event: CalendarEntry, onEdit: () -> Unit, onDelete: () -> 
 }
 
 @Composable
-private fun DocumentsScreen(documents: List<DocumentItem>, children: List<ChildProfile>, onConsumeOcr: suspend () -> Unit, onAdd: suspend (String, String, String?, Uri?) -> Unit, onEdit: (DocumentItem) -> Unit, onDelete: (String) -> Unit, onOpenOriginal: suspend (DocumentItem) -> Unit, onApplyHints: (DocumentHints, String?) -> Unit) {
+private fun DocumentsScreen(documents: List<DocumentItem>, children: List<ChildProfile>, pendingPhotoImport: Boolean, onPhotoImportHandled: () -> Unit, onConsumeOcr: suspend () -> Unit, onAdd: suspend (String, String, String?, Uri?) -> Unit, onEdit: (DocumentItem) -> Unit, onDelete: (String) -> Unit, onOpenOriginal: suspend (DocumentItem) -> Unit, onApplyHints: (DocumentHints, String?) -> Unit) {
     var showDialog by remember { mutableStateOf(false) }
     var editingDocument by remember { mutableStateOf<DocumentItem?>(null) }
     var deletingDocument by remember { mutableStateOf<DocumentItem?>(null) }
@@ -2602,6 +2612,12 @@ private fun DocumentsScreen(documents: List<DocumentItem>, children: List<ChildP
             }
         }
     }
+    LaunchedEffect(pendingPhotoImport) {
+        if (pendingPhotoImport) {
+            onPhotoImportHandled()
+            imagePicker.launch("image/*")
+        }
+    }
     val pdfPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isNotEmpty()) {
             scanning = true
@@ -2651,11 +2667,8 @@ private fun DocumentsScreen(documents: List<DocumentItem>, children: List<ChildP
                 Text("Dokumente sammeln", color = Navy, fontWeight = FontWeight.Bold, fontSize = 17.sp)
                 ChildPicker(children, selectedChildId) { selectedChildId = it }
                 Spacer(Modifier.height(5.dp))
-                Text("Wähle mehrere Fotos oder PDFs gleichzeitig aus. KinderKomPass liest die Dokumente nacheinander und sammelt erkannte Hinweise.", color = Muted, fontSize = 13.sp)
+                Text("Hier findest du deine gespeicherten Dokumente. Neue Fotos fügst du direkt auf der Startseite hinzu.", color = Muted, fontSize = 13.sp)
                 Spacer(Modifier.height(12.dp))
-                Button(onClick = { imagePicker.launch("image/*") }, enabled = !scanning, colors = ButtonDefaults.buttonColors(containerColor = Turquoise), modifier = Modifier.fillMaxWidth()) {
-                    Icon(Icons.Default.CameraAlt, null); Spacer(Modifier.width(6.dp)); Text(if (scanning) "Wird gelesen …" else "Mehrere Fotos auswählen")
-                }
                 OutlinedButton(
                     onClick = { pdfPicker.launch(arrayOf("application/pdf")) },
                     enabled = !scanning,
