@@ -2551,6 +2551,7 @@ private fun EventCard(event: CalendarEntry, onEdit: () -> Unit, onDelete: () -> 
 private fun DocumentsScreen(documents: List<DocumentItem>, children: List<ChildProfile>, onConsumeOcr: suspend () -> Unit, onAdd: suspend (String, String, String?, Uri?) -> Unit, onEdit: (DocumentItem) -> Unit, onDelete: (String) -> Unit, onOpenOriginal: suspend (DocumentItem) -> Unit, onApplyHints: (DocumentHints, String?) -> Unit) {
     var showDialog by remember { mutableStateOf(false) }
     var editingDocument by remember { mutableStateOf<DocumentItem?>(null) }
+    var deletingDocument by remember { mutableStateOf<DocumentItem?>(null) }
     var scanning by remember { mutableStateOf(false) }
     var scanMessage by remember { mutableStateOf<String?>(null) }
     var reviewHints by remember { mutableStateOf<DocumentHints?>(null) }
@@ -2679,9 +2680,11 @@ private fun DocumentsScreen(documents: List<DocumentItem>, children: List<ChildP
             }
         }
         if (documents.isEmpty()) {
-            EmptyState("Noch keine Dokumente", "Fotos und gespeicherte Hinweise erscheinen hier.", Icons.Default.Folder)
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                EmptyState("Noch keine Dokumente", "Fotos und gespeicherte Hinweise erscheinen hier.", Icons.Default.Folder)
+            }
         } else {
-            Column(Modifier.fillMaxSize()) {
+            Column(Modifier.weight(1f).fillMaxWidth()) {
                 Column(Modifier.padding(horizontal = 20.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = searchQuery,
@@ -2701,7 +2704,7 @@ private fun DocumentsScreen(documents: List<DocumentItem>, children: List<ChildP
                 }
                 if (filteredDocuments.isEmpty()) {
                     EmptyState("Keine passenden Dokumente", "Ändere den Suchbegriff oder die Kind-Auswahl.", Icons.Default.Search)
-                } else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                } else LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(filteredDocuments, key = { it.id }) { doc ->
                 Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp)) {
@@ -2720,7 +2723,7 @@ private fun DocumentsScreen(documents: List<DocumentItem>, children: List<ChildP
                             TextButton(onClick = { editingDocument = doc }) {
                                 Icon(Icons.Default.Edit, null); Spacer(Modifier.width(4.dp)); Text("Bearbeiten")
                             }
-                            TextButton(onClick = { onDelete(doc.id) }) {
+                            TextButton(onClick = { deletingDocument = doc }) {
                                 Icon(Icons.Default.Delete, null); Spacer(Modifier.width(4.dp)); Text("Löschen")
                             }
                         }
@@ -2762,6 +2765,22 @@ private fun DocumentsScreen(documents: List<DocumentItem>, children: List<ChildP
     }
     if (showDialog) AddItemDialog(title = "Hinweis speichern", firstLabel = "Titel", secondLabel = "Inhalt / wichtige Information", onDismiss = { showDialog = false }) { title, note, _ ->
         coroutineScope.launch { onAdd(title, note, selectedChildId, null) }; showDialog = false
+    }
+    deletingDocument?.let { document ->
+        AlertDialog(
+            onDismissRequest = { deletingDocument = null },
+            title = { Text("Dokument löschen?", color = Navy, fontWeight = FontWeight.Bold) },
+            text = { Text("Möchtest du \"${document.title}\" wirklich löschen? Bei einem verbundenen Familienkonto wird die Löschung auch mit dem anderen Elternteil synchronisiert.", color = Muted) },
+            confirmButton = {
+                TextButton(onClick = {
+                    onDelete(document.id)
+                    deletingDocument = null
+                }) { Text("Endgültig löschen", color = Color(0xFFB3261E)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { deletingDocument = null }) { Text("Abbrechen", color = Turquoise) }
+            }
+        )
     }
     editingDocument?.let { document ->
         DocumentEditDialog(
