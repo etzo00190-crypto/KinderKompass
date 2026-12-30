@@ -1217,7 +1217,9 @@ private fun KinderkompassApp() {
                                 onSecurity = { moreSection = "Sicherheit" },
                                 onDataExport = { moreSection = "Datenexport" },
                                 onSubscription = { moreSection = "Abo" },
-                                onPrivacyOptions = { (context as? MainActivity)?.showPrivacyOptions() }
+                                onPrivacyOptions = { (context as? MainActivity)?.showPrivacyOptions() },
+                                onImpressum = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://etzo00190-crypto.github.io/KinderKomPass/impressum.html"))) },
+                                onDatenschutz = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://etzo00190-crypto.github.io/KinderKomPass/datenschutz.html"))) }
                             )
                         } else {
                             Column(Modifier.fillMaxSize()) {
@@ -2174,7 +2176,9 @@ private fun MoreHubScreen(
     onSecurity: () -> Unit,
     onDataExport: () -> Unit,
     onSubscription: () -> Unit,
-    onPrivacyOptions: () -> Unit
+    onPrivacyOptions: () -> Unit,
+    onImpressum: () -> Unit,
+    onDatenschutz: () -> Unit
 ) {
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -2193,6 +2197,8 @@ private fun MoreHubScreen(
         item { MoreMenuCard("Datenexport", "Eure Familieninformationen als Datei sichern", Icons.Default.FileDownload, onDataExport) }
         item { MoreMenuCard("Abo & Tarife", "Gemeinsamer Tarif für beide Elternkonten", Icons.Default.Star, onSubscription) }
         item { MoreMenuCard("Datenschutzeinstellungen", "Werbeeinwilligung und Datenschutz-Auswahl ändern", Icons.Default.PrivacyTip, onPrivacyOptions) }
+        item { MoreMenuCard("Impressum", "Anbieterkennzeichnung und Kontakt", Icons.Default.Info, onImpressum) }
+        item { MoreMenuCard("Datenschutzerklärung", "Informationen zur Verarbeitung eurer Daten", Icons.Default.Policy, onDatenschutz) }
     }
 }
 
