@@ -328,7 +328,9 @@ internal object SupabaseData {
             val payload = JSONObject(storedText.removePrefix(DOCUMENT_MARKER))
             DocumentItem(id, title, payload.optString("note"), payload.optString("previousNote"), payload.optString("changeSummary"), childId, storagePath)
         } catch (_: Exception) {
-            DocumentItem(id, title, storedText, childId = childId)
+            // Auch bei einem unlesbaren Verlaufsblock den Verweis auf das private
+            // Original erhalten, damit es weiterhin geöffnet oder gelöscht werden kann.
+            DocumentItem(id, title, storedText, childId = childId, storagePath = storagePath)
         }
     }
 
