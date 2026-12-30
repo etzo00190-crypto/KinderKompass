@@ -1217,15 +1217,20 @@ private fun KinderkompassApp() {
                                         tasks, events, documents, children,
                                         localChangesPending || syncConflictPending,
                                         onImport = { imported ->
-                                            val childIds = (children.map { it.id } + imported.children.map { it.id }).toSet()
+                                            if (familyId != null) {
+                                                require(imported.children.all { item -> children.any { it.id == item.id } }) {
+                                                    "Diese Familiensicherung enthält Kinderprofile, die in der verbundenen Cloud-Familie nicht vorhanden sind. Zum Schutz der Familienzuordnungen wurde der Import gestoppt."
+                                                }
+                                            }
+                                            val childIds = (children.map { it.id } + if (familyId == null) imported.children.map { it.id } else emptyList()).toSet()
                                             require(imported.tasks.all { it.childId == null || it.childId in childIds }) { "Die Sicherung enthält Aufgaben mit unbekannten Kinderprofilen." }
                                             require(imported.events.all { it.childId == null || it.childId in childIds }) { "Die Sicherung enthält Termine mit unbekannten Kinderprofilen." }
                                             require(imported.documents.all { it.childId == null || it.childId in childIds }) { "Die Sicherung enthält Dokumente mit unbekannten Kinderprofilen." }
-                                            val addedChildren = imported.children.count { item -> children.none { it.id == item.id } }
+                                            val addedChildren = if (familyId == null) imported.children.count { item -> children.none { it.id == item.id } } else 0
                                             val addedTasks = imported.tasks.count { item -> tasks.none { it.id == item.id } }
                                             val addedEvents = imported.events.count { item -> events.none { it.id == item.id } }
                                             val addedDocuments = imported.documents.count { item -> documents.none { it.id == item.id } }
-                                            val mergedChildren = (children + imported.children).distinctBy { it.id }
+                                            val mergedChildren = (children + if (familyId == null) imported.children else emptyList()).distinctBy { it.id }
                                             val mergedTasks = (tasks + imported.tasks).distinctBy { it.id }
                                             val mergedEvents = (events + imported.events).distinctBy { it.id }
                                             val mergedDocuments = (documents + imported.documents).distinctBy { it.id }
