@@ -552,18 +552,26 @@ internal fun FamilyScreen(
                     if (!isRegistration) {
                         TextButton(
                             onClick = {
-                                busy = true; password = ""; message = null; error = false
-                                scope.launch {
-                                    try {
-                                        SupabaseAuth.requestPasswordReset(email.trim())
-                                        message = "Falls ein Konto zu dieser Adresse besteht, erhältst du eine E-Mail zum Zurücksetzen des Passworts."
-                                    } catch (e: Exception) {
-                                        error = true
-                                        message = e.message ?: "Die Anfrage konnte nicht gesendet werden."
-                                    } finally { busy = false }
+                                password = ""
+                                message = null
+                                error = false
+                                if (!email.contains("@")) {
+                                    error = true
+                                    message = "Bitte gib zuerst deine gültige E-Mail-Adresse ein."
+                                } else {
+                                    busy = true
+                                    scope.launch {
+                                        try {
+                                            SupabaseAuth.requestPasswordReset(email.trim())
+                                            message = "Falls ein Konto zu dieser Adresse besteht, erhältst du eine E-Mail zum Zurücksetzen des Passworts."
+                                        } catch (e: Exception) {
+                                            error = true
+                                            message = e.message ?: "Die Anfrage konnte nicht gesendet werden."
+                                        } finally { busy = false }
+                                    }
                                 }
                             },
-                            enabled = !busy && email.contains("@")
+                            enabled = !busy
                         ) { Text("Passwort vergessen?", color = Turquoise) }
                     }
                     TextButton(onClick = { isRegistration = !isRegistration; password = ""; message = null; error = false }) {
