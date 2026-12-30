@@ -49,6 +49,32 @@ jobs:
           echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/signing/kinderkompass-release.jks"
           chmod 600 "$RUNNER_TEMP/signing/kinderkompass-release.jks"
 
+      - name: Normalize signing keystore format
+        env:
+          KEYSTORE_PATH: ${{ runner.temp }}/signing/kinderkompass-release.jks
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          STORE_TYPE="$(keytool -list -keystore "$KEYSTORE_PATH" -storepass "$KEYSTORE_PASSWORD" 2>&1 | sed -n 's/^Keystore type: //p')"
+          echo "Detected keystore type: $STORE_TYPE"
+          if [ "$STORE_TYPE" = "PKCS12" ]; then
+            keytool -importkeystore -noprompt \
+              -srckeystore "$KEYSTORE_PATH" -srcstoretype PKCS12 \
+              -srcstorepass "$KEYSTORE_PASSWORD" -srcalias "$KEY_ALIAS" \
+              -srckeypass "$KEYSTORE_PASSWORD" \
+              -destkeystore "$RUNNER_TEMP/signing/kinderkompass-release-normalized.jks" \
+              -deststoretype JKS -deststorepass "$KEYSTORE_PASSWORD" \
+              -destkeypass "$KEY_PASSWORD" -destalias "$KEY_ALIAS"
+            mv "$RUNNER_TEMP/signing/kinderkompass-release-normalized.jks" "$KEYSTORE_PATH"
+            echo "PKCS12 keystore converted to JKS with separate key password."
+          elif [ "$STORE_TYPE" = "JKS" ]; then
+            echo "Keystore is already JKS; keeping it unchanged."
+          else
+            echo "Unsupported or undetected keystore type: $STORE_TYPE"
+            exit 1
+          fi
+
       - name: Verify private key password
         env:
           KEYSTORE_PATH: ${{ runner.temp }}/signing/kinderkompass-release.jks
