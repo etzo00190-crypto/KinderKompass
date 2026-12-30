@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.shape.RoundedCornerShape
 import org.json.JSONArray
 import org.json.JSONObject
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
@@ -62,6 +63,24 @@ import kotlinx.coroutines.withContext
 import com.google.android.gms.tasks.Tasks
 
 private var analyticsLaunchTrackedForUser: String? = null
+
+private fun analyticsInstallationId(context: Context): String {
+    val prefs = context.getSharedPreferences("kinderkompass_analytics", Context.MODE_PRIVATE)
+    return prefs.getString("installation_id", null) ?: java.util.UUID.randomUUID().toString().also {
+        prefs.edit().putString("installation_id", it).apply()
+    }
+}
+
+private fun trackFeatureUsage(scope: CoroutineScope, context: Context, token: String?, eventType: String) {
+    if (token.isNullOrBlank()) return
+    scope.launch {
+        try {
+            SupabaseData.recordAppFeatureUsageEvent(token, eventType, analyticsInstallationId(context))
+        } catch (_: Exception) {
+            // Nutzungsstatistik darf die eigentliche Aktion niemals blockieren.
+        }
+    }
+}
 
 private val Navy = Color(0xFF304B68)
 private val Turquoise = Color(0xFF6B9BC8)
@@ -698,10 +717,7 @@ private fun KinderkompassApp() {
             analyticsLaunchTrackedForUser = null
         } else if (analyticsLaunchTrackedForUser != currentUserId) {
             val analyticsPrefs = context.getSharedPreferences("kinderkompass_analytics", Context.MODE_PRIVATE)
-            val installationId = analyticsPrefs.getString("installation_id", null)
-                ?: java.util.UUID.randomUUID().toString().also {
-                    analyticsPrefs.edit().putString("installation_id", it).apply()
-                }
+            val installationId = analyticsInstallationId(context)
             try {
                 if (!analyticsPrefs.getBoolean("install_reported", false)) {
                     SupabaseData.recordAppAnalyticsEvent(token, "app_install", installationId)
@@ -1103,6 +1119,7 @@ private fun KinderkompassApp() {
                         tasks, familyMembers, children,
                         onAdd = { title, due, who, whoId, childId, recurrence ->
                             tasks.add(TaskItem(java.util.UUID.randomUUID().toString(), title, due, who, assignedToId = whoId, childId = childId, recurrence = recurrence))
+                            trackFeatureUsage(conflictScope, context, accessToken, "task_created")
                             requestNotificationPermissionForFirstReminder()
                         },
                         onEdit = { updated ->
@@ -1128,6 +1145,7 @@ private fun KinderkompassApp() {
                         events, children,
                         onAdd = { title, date, note, childId, recurrence ->
                             events.add(CalendarEntry(java.util.UUID.randomUUID().toString(), title, date, note, childId, recurrence))
+                            trackFeatureUsage(conflictScope, context, accessToken, "calendar_event_created")
                             requestNotificationPermissionForFirstReminder()
                         },
                         onEdit = { updated -> events.indexOfFirst { it.id == updated.id }.takeIf { it >= 0 }?.let { events[it] = updated } },
@@ -1286,6 +1304,9 @@ private fun KinderkompassApp() {
                                                     childId = childId,
                                                     storagePath = storagePath
                                                 ))
+                                                if (previous == null) {
+                                                    trackFeatureUsage(conflictScope, context, accessToken, "document_added")
+                                                }
                                             }
                                         },
                                         onApplyHints = { hints, childId ->
@@ -1306,6 +1327,7 @@ private fun KinderkompassApp() {
                                                     "Noch nicht zugeteilt",
                                                     childId = childId
                                                 ))
+                                                trackFeatureUsage(conflictScope, context, accessToken, "task_created")
                                             }
                                             // Nur Datumsangaben ohne zugehörige Aufgaben-/Fristzeile
                                             // werden zusätzlich als allgemeine Kalendereinträge angelegt.
@@ -1317,6 +1339,7 @@ private fun KinderkompassApp() {
                                                     "Automatisch erkannt – bitte Angaben prüfen.",
                                                     childId
                                                 ))
+                                                trackFeatureUsage(conflictScope, context, accessToken, "calendar_event_created")
                                             }
                                         }
                                     )
@@ -2099,6 +2122,7 @@ private fun MoreMenuCard(
 @Composable
 private fun DeveloperAnalyticsScreen(token: String) {
     var summary by remember(token) { mutableStateOf<JSONObject?>(null) }
+    var featureSummary by remember(token) { mutableStateOf<JSONObject?>(null) }
     var loading by remember(token) { mutableStateOf(true) }
     var error by remember(token) { mutableStateOf<String?>(null) }
     var refresh by remember { mutableIntStateOf(0) }
@@ -2108,8 +2132,10 @@ private fun DeveloperAnalyticsScreen(token: String) {
         error = null
         try {
             summary = SupabaseData.loadAppAnalyticsSummary(token)
+            featureSummary = SupabaseData.loadAppFeatureUsageSummary(token)
         } catch (e: Exception) {
             summary = null
+            featureSummary = null
             error = e.message ?: "Statistik konnte nicht geladen werden."
         } finally {
             loading = false
@@ -2171,6 +2197,33 @@ private fun DeveloperAnalyticsScreen(token: String) {
                             Text(month.optString("month"), color = Muted, fontSize = 12.sp)
                             Text(month.optLong("active_users").toString() + " aktive · " + month.optLong("app_opens") + " Aufrufe", color = Navy, fontSize = 12.sp)
                         }
+                    }
+                }
+            }
+            item {
+                Text("Funktionsnutzung insgesamt", color = Navy, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                val totals = featureSummary?.optJSONObject("totals") ?: JSONObject()
+                SummaryCard("Dokumente hinzugefügt", totals.optLong("documents").toString(), "Gesamt", Icons.Default.Description)
+                SummaryCard("Aufgaben erstellt", totals.optLong("tasks").toString(), "Gesamt", Icons.Default.CheckCircle)
+                SummaryCard("Termine erstellt", totals.optLong("calendar_events").toString(), "Gesamt", Icons.Default.Event)
+            }
+            item {
+                Text("Funktionsnutzung · letzte 30 Tage", color = Navy, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                val dailyFeatures = featureSummary?.optJSONArray("daily") ?: JSONArray()
+                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    for (i in 0 until dailyFeatures.length()) {
+                        val day = dailyFeatures.optJSONObject(i) ?: continue
+                        Text(day.optString("day") + " · " + day.optLong("documents") + " Dokumente · " + day.optLong("tasks") + " Aufgaben · " + day.optLong("calendar_events") + " Termine", color = Navy, fontSize = 12.sp)
+                    }
+                }
+            }
+            item {
+                Text("Funktionsnutzung · letzte 12 Monate", color = Navy, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                val monthlyFeatures = featureSummary?.optJSONArray("monthly") ?: JSONArray()
+                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    for (i in 0 until monthlyFeatures.length()) {
+                        val month = monthlyFeatures.optJSONObject(i) ?: continue
+                        Text(month.optString("month") + " · " + month.optLong("documents") + " Dokumente · " + month.optLong("tasks") + " Aufgaben · " + month.optLong("calendar_events") + " Termine", color = Navy, fontSize = 12.sp)
                     }
                 }
             }
