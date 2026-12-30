@@ -443,7 +443,13 @@ private object LocalStore {
 class MainActivity : FragmentActivity() {
     private var authenticationInProgress = false
     private val accessGranted = mutableStateOf(false)
-    private val recoveryUri = mutableStateOf<Uri?>(null),,    override fun onNewIntent(intent: Intent) {,        super.onNewIntent(intent),        setIntent(intent),        recoveryUri.value = intent.data?.takeIf { it.scheme == "kinderkompass" && it.host == "auth" && it.path == "/reset" },    },
+    private val recoveryUri = mutableStateOf<Uri?>(null)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        recoveryUri.value = intent.data?.takeIf { it.scheme == "kinderkompass" && it.host == "auth" && it.path == "/reset" }
+    }
     override fun onResume() {
         super.onResume()
         val lockEnabled = getSharedPreferences("kinderkompass_security", Context.MODE_PRIVATE)
