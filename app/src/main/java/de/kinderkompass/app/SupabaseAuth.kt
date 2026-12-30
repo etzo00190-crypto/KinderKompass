@@ -1,6 +1,7 @@
 package de.kinderkompass.app
 
 import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
@@ -89,7 +90,8 @@ internal object SupabaseAuth {
 
     suspend fun requestPasswordReset(email: String) = withContext(Dispatchers.IO) {
         val normalizedEmail = requireEmail(email)
-        val connection = (endpoint("auth/v1/recover").openConnection() as HttpURLConnection)
+        val redirect = java.net.URLEncoder.encode("kinderkompass://auth/reset", "UTF-8")
+        val connection = (endpoint("auth/v1/recover?redirect_to=$redirect").openConnection() as HttpURLConnection)
         try {
             connection.requestMethod = "POST"
             connection.connectTimeout = 15000
@@ -113,6 +115,31 @@ internal object SupabaseAuth {
 
     suspend fun refreshSession(refreshToken: String, fallbackEmail: String, fallbackUserId: String): AuthResult =
         request("auth/v1/token?grant_type=refresh_token", JSONObject().put("refresh_token", refreshToken), fallbackEmail, fallbackUserId)
+
+    suspend fun updatePassword(accessToken: String, newPassword: String): AuthResult = withContext(Dispatchers.IO) {
+        require(accessToken.isNotBlank()) { "Der Wiederherstellungslink ist ungültig oder abgelaufen." }
+        val safePassword = requirePassword(newPassword)
+        val connection = (endpoint("auth/v1/user").openConnection() as HttpURLConnection)
+        val email: String
+        try {
+            connection.requestMethod = "PUT"
+            connection.connectTimeout = 15000
+            connection.readTimeout = 15000
+            connection.instanceFollowRedirects = false
+            connection.doOutput = true
+            connection.setRequestProperty("Content-Type", "application/json")
+            connection.setRequestProperty("apikey", BuildConfig.SUPABASE_PUBLISHABLE_KEY)
+            connection.setRequestProperty("Authorization", "Bearer $accessToken")
+            connection.outputStream.use { it.write(JSONObject().put("password", safePassword).toString().toByteArray(Charsets.UTF_8)) }
+            val code = connection.responseCode
+            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+            val body = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            if (code !in 200..299) throw IllegalStateException("Der Link ist ungültig oder abgelaufen. Fordere bitte einen neuen an.")
+            email = JSONObject(body).optString("email").takeIf { it.isNotBlank() }
+                ?: throw IllegalStateException("Das Elternkonto konnte nicht bestätigt werden.")
+        } finally { connection.disconnect() }
+        signIn(email, safePassword).copy(message = "Passwort geändert. Du bist wieder angemeldet.")
+    }
 
     suspend fun createFamily(token: String, name: String): String = rpc(
         token, "create_family_with_invite", JSONObject().put("p_name", requireFamilyName(name))
@@ -201,6 +228,52 @@ internal object SupabaseAuth {
     }
 }
 
+@Composable
+internal fun RecoveryPasswordScreen(uri: Uri, onComplete: (AuthResult) -> Unit) {
+    val scope = rememberCoroutineScope()
+    var password by remember { mutableStateOf("") }
+    var confirmation by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<String?>(null) }
+    val params = uri.fragment.orEmpty().split("&").mapNotNull { item ->
+        val pair = item.split("=", limit = 2)
+        if (pair.size == 2) pair[0] to java.net.URLDecoder.decode(pair[1], "UTF-8") else null
+    }.toMap()
+    val token = params["access_token"] ?: uri.getQueryParameter("access_token")
+    val recoveryType = params["type"] ?: uri.getQueryParameter("type")
+    val valid = !token.isNullOrBlank() && recoveryType == "recovery"
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.Center) {
+        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Neues Passwort festlegen", color = Navy, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text("Deine Familienmitgliedschaft und gemeinsamen Daten bleiben erhalten.", color = Muted)
+                if (!valid) {
+                    Text("Der Wiederherstellungslink ist ungültig oder abgelaufen. Fordere bitte einen neuen Link an.", color = Color(0xFFB3261E))
+                } else {
+                    OutlinedTextField(password, { password = it }, label = { Text("Neues Passwort") }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(confirmation, { confirmation = it }, label = { Text("Passwort wiederholen") }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth())
+                    Button(
+                        onClick = {
+                            busy = true
+                            message = null
+                            scope.launch {
+                                try { onComplete(SupabaseAuth.updatePassword(token!!, password)) }
+                                catch (e: Exception) { message = e.message ?: "Passwortänderung fehlgeschlagen." }
+                                finally { busy = false }
+                            }
+                        },
+                        enabled = !busy && password.length >= 6 && password == confirmation,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = Turquoise)
+                    ) { Text(if (busy) "Wird gespeichert …" else "Passwort sicher ändern") }
+                }
+                message?.let { Text(it, color = Color(0xFFB3261E)) }
+            }
+        }
+    }
+}
+
+@Composable
 @Composable
 internal fun FamilyScreen(
     signedInEmail: String?,
