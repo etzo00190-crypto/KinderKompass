@@ -1925,11 +1925,14 @@ private fun SubscriptionOverviewScreen(
         }
     }
     val subscription = currentSubscription
-    val isEntitlementActive = subscription != null &&
-        subscription.status in setOf("active", "grace_period", "canceled") &&
-        (subscription.expiresAt == null || runCatching {
-            java.time.Instant.parse(subscription.expiresAt).isAfter(java.time.Instant.now())
-        }.getOrDefault(false))
+    val subscriptionNotExpired = subscription?.expiresAt?.let { expiry ->
+        runCatching { java.time.Instant.parse(expiry).isAfter(java.time.Instant.now()) }.getOrDefault(false)
+    }
+    val isEntitlementActive = subscription != null && when (subscription.status) {
+        "active", "grace_period" -> subscription.expiresAt == null || subscriptionNotExpired == true
+        "canceled" -> subscriptionNotExpired == true
+        else -> false
+    }
     val effectivePlan = if (isEntitlementActive) subscription!!.planKey else "basis"
     val displayedPlan = when (effectivePlan) {
         "standard" -> "Standard"
