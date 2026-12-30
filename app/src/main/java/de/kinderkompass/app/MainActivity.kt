@@ -7,6 +7,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.widget.Toast
 import android.content.SharedPreferences
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
@@ -487,6 +488,14 @@ class MainActivity : FragmentActivity() {
             },
             { if (consentInformation.canRequestAds()) initializeMobileAds() }
         )
+    }
+
+    fun showPrivacyOptions() {
+        UserMessagingPlatform.showPrivacyOptionsForm(this) { formError ->
+            if (formError != null) {
+                Toast.makeText(this, "Datenschutzeinstellungen konnten nicht geöffnet werden. Bitte später erneut versuchen.", Toast.LENGTH_LONG).show()
+            }
+        }
     }
 
     private fun initializeMobileAds() {
@@ -1207,7 +1216,8 @@ private fun KinderkompassApp() {
                                 onStatistics = { moreSection = "Statistik" },
                                 onSecurity = { moreSection = "Sicherheit" },
                                 onDataExport = { moreSection = "Datenexport" },
-                                onSubscription = { moreSection = "Abo" }
+                                onSubscription = { moreSection = "Abo" },
+                                onPrivacyOptions = { (context as? MainActivity)?.showPrivacyOptions() }
                             )
                         } else {
                             Column(Modifier.fillMaxSize()) {
@@ -2162,7 +2172,8 @@ private fun MoreHubScreen(
     onStatistics: () -> Unit,
     onSecurity: () -> Unit,
     onDataExport: () -> Unit,
-    onSubscription: () -> Unit
+    onSubscription: () -> Unit,
+    onPrivacyOptions: () -> Unit
 ) {
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -2180,6 +2191,7 @@ private fun MoreHubScreen(
         item { MoreMenuCard("Sicherheit", "App-Sperre und Privatsphäre", Icons.Default.Lock, onSecurity) }
         item { MoreMenuCard("Datenexport", "Eure Familieninformationen als Datei sichern", Icons.Default.FileDownload, onDataExport) }
         item { MoreMenuCard("Abo & Tarife", "Gemeinsamer Tarif für beide Elternkonten", Icons.Default.Star, onSubscription) }
+        item { MoreMenuCard("Datenschutzeinstellungen", "Werbeeinwilligung und Datenschutz-Auswahl ändern", Icons.Default.PrivacyTip, onPrivacyOptions) }
     }
 }
 
