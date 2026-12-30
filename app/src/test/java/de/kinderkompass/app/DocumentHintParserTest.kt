@@ -33,4 +33,10 @@ class DocumentHintParserTest {
         assertTrue(hints.urgentLines.any { it.contains("spätestens", ignoreCase = true) })
         assertEquals(listOf("12.01.2027"), DocumentHintParser.datesInLine(hints.actionLines.first { it.contains("Formular", ignoreCase = true) }))
     }
+    @Test
+    fun monthlyRecurrenceKeepsEndOfMonthInsteadOfDriftingEarlier() {
+        assertEquals("28.02.2027", DateNormalizer.nextRecurringDate("31.01.2027", "monthly"))
+        assertEquals("31.03.2027", DateNormalizer.nextRecurringDate("28.02.2027", "monthly"))
+    }
+
 }
