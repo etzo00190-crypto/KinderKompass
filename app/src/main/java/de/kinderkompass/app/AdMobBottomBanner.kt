@@ -18,7 +18,7 @@ internal fun AdMobBottomBanner() {
     val adView = remember {
         AdView(context).apply {
             // Google-Testbanner bis KinderKomPass eigene AdMob-IDs erhält.
-            adUnitId = "ca-app-pub-3940256099942544/9214589741"
+            adUnitId = "ca-app-pub-9187528228950474/7097118008"
             val density = context.resources.displayMetrics.density
             val widthDp = (context.resources.displayMetrics.widthPixels / density).toInt()
             setAdSize(AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(context, widthDp))
