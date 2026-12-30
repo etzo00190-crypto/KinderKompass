@@ -76,6 +76,21 @@ internal object DateNormalizer {
         null
     }
 
+    fun nextRecurringDate(value: String, recurrence: String): String? {
+        val current = parse(value) ?: return null
+        val next = when (recurrence) {
+            "weekly" -> current.plusWeeks(1)
+            "monthly" -> {
+                val nextMonth = current.plusMonths(1)
+                if (current.dayOfMonth == current.lengthOfMonth()) nextMonth.withDayOfMonth(nextMonth.lengthOfMonth())
+                else nextMonth
+            }
+            "yearly" -> current.plusYears(1)
+            else -> return null
+        }
+        return next.format(DateTimeFormatter.ofPattern("dd.MM.uuuu"))
+    }
+
     fun toIsoDate(value: String): String? =
         parse(value)?.format(DateTimeFormatter.ISO_LOCAL_DATE)
 }
