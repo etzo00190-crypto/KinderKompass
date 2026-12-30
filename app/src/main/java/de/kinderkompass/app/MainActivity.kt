@@ -552,6 +552,8 @@ private fun KinderkompassApp() {
     var conflictCloudEvents by remember { mutableStateOf<List<CalendarEntry>>(emptyList()) }
     var conflictCloudDocuments by remember { mutableStateOf<List<DocumentItem>>(emptyList()) }
     var conflictCloudDeleted by remember { mutableStateOf<List<DeletedRecord>>(emptyList()) }
+    var conflictCloudChildren by remember { mutableStateOf<List<ChildProfile>>(emptyList()) }
+    var conflictCloudMembers by remember { mutableStateOf<List<ParentMember>>(emptyList()) }
     var syncRetry by remember { mutableIntStateOf(0) }
     var activeLocalScope by remember { mutableStateOf("guest") }
     val context = LocalContext.current
@@ -782,6 +784,8 @@ private fun KinderkompassApp() {
                     conflictCloudEvents = cloud.events
                     conflictCloudDocuments = cloud.documents
                     conflictCloudDeleted = cloud.deletedRecords
+                    conflictCloudChildren = cloud.children
+                    conflictCloudMembers = cloud.members
                     syncedTasks = cloud.tasks
                     syncedEvents = cloud.events
                     syncedDocuments = cloud.documents
@@ -1311,7 +1315,7 @@ private fun KinderkompassApp() {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Eintrag für Eintrag vergleichen. Gezeigt werden nur Inhalte, die voneinander abweichen.", color = Muted)
                         Text("Lokale Fassung: ${tasks.size} Aufgaben · ${events.size} Termine · ${documents.size} Dokumente", color = Navy, fontWeight = FontWeight.SemiBold)
-                        Text("Cloud-Fassung: ${conflictCloudTasks.size} Aufgaben · ${conflictCloudEvents.size} Termine · ${conflictCloudDocuments.size} Dokumente", color = Navy, fontWeight = FontWeight.SemiBold)
+                        Text("Cloud-Fassung: ${conflictCloudTasks.size} Aufgaben · ${conflictCloudEvents.size} Termine · ${conflictCloudDocuments.size} Dokumente · ${conflictCloudChildren.size} Kinder", color = Navy, fontWeight = FontWeight.SemiBold)
                         Divider(color = SoftBackground)
                         Text("INHALTSVERGLEICH · ${details.size} Unterschiede", color = Navy, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         if (details.isEmpty()) {
@@ -1331,6 +1335,8 @@ private fun KinderkompassApp() {
                 confirmButton = {
                     TextButton(onClick = {
                         tasks.clear(); tasks.addAll(conflictCloudTasks)
+                        children.clear(); children.addAll(conflictCloudChildren)
+                        familyMembers = conflictCloudMembers
                         events.clear(); events.addAll(conflictCloudEvents)
                         documents.clear(); documents.addAll(conflictCloudDocuments)
                         deletedRecords.clear(); deletedRecords.addAll(conflictCloudDeleted)
