@@ -274,7 +274,6 @@ internal fun RecoveryPasswordScreen(uri: Uri, onComplete: (AuthResult) -> Unit) 
 }
 
 @Composable
-@Composable
 internal fun FamilyScreen(
     signedInEmail: String?,
     accessToken: String?,
