@@ -279,13 +279,19 @@ internal object SupabaseData {
             "Ungültiger Dokumentpfad."
         }
         val base = URL(BuildConfig.SUPABASE_URL.trimEnd('/') + "/")
-        val connection = URL(base, "storage/v1/object/family-documents/$storagePath").openConnection() as HttpURLConnection
+        // Supabase Storage entfernt Objekte über POST /object/{bucket} mit einem prefixes-Array.
+        // Ein DELETE direkt auf /object/{bucket}/{path} führt zu HTTP 400.
+        val connection = URL(base, "storage/v1/object/family-documents").openConnection() as HttpURLConnection
         try {
-            connection.requestMethod = "DELETE"
+            connection.requestMethod = "POST"
             connection.connectTimeout = 15000
             connection.readTimeout = 15000
+            connection.doOutput = true
             connection.setRequestProperty("apikey", BuildConfig.SUPABASE_PUBLISHABLE_KEY)
             connection.setRequestProperty("Authorization", "Bearer $token")
+            connection.setRequestProperty("Content-Type", "application/json")
+            val body = JSONObject().put("prefixes", JSONArray().put(storagePath)).toString()
+            connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
             val code = connection.responseCode
             if (code !in 200..299 && code != 404) throw IllegalStateException("Das Originaldokument konnte nicht gelöscht werden (HTTP $code).")
         } finally { connection.disconnect() }
