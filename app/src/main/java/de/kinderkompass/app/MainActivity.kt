@@ -1304,6 +1304,17 @@ private fun KinderkompassApp() {
                                     syncedTasks = latestCloud.tasks
                                     syncedEvents = latestCloud.events
                                     syncedDocuments = latestCloud.documents
+                                    // Löschmarkierungen des anderen Elternteils müssen auch beim
+                                    // Behalten lokaler Änderungen Vorrang haben. Sonst könnte ein
+                                    // lokal noch vorhandener Datensatz beim nächsten Sync wiederkehren.
+                                    val cloudDeleted = latestCloud.deletedRecords
+                                    deletedRecords.addAll(cloudDeleted.filterNot { it in deletedRecords })
+                                    val cloudDeletedTaskIds = cloudDeleted.filter { it.type == "task" }.map { it.id }.toSet()
+                                    val cloudDeletedEventIds = cloudDeleted.filter { it.type == "event" }.map { it.id }.toSet()
+                                    val cloudDeletedDocumentIds = cloudDeleted.filter { it.type == "document" }.map { it.id }.toSet()
+                                    tasks.removeAll { it.id in cloudDeletedTaskIds }
+                                    events.removeAll { it.id in cloudDeletedEventIds }
+                                    documents.removeAll { it.id in cloudDeletedDocumentIds }
                                     syncConflictPending = false
                                     LocalStore.saveSyncConflict(context, activeLocalScope, false)
                                     showConflictDialog = false
