@@ -61,6 +61,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.google.android.gms.tasks.Tasks
 
+private var analyticsLaunchTracked = false
+
 private val Navy = Color(0xFF304B68)
 private val Turquoise = Color(0xFF6B9BC8)
 private val SoftBackground = Color(0xFFEFF6FC)
@@ -671,6 +673,30 @@ private fun KinderkompassApp() {
     var syncedTasks by remember { mutableStateOf(tasks.toList()) }
     var syncedEvents by remember { mutableStateOf(events.toList()) }
     var syncedDocuments by remember { mutableStateOf(documents.toList()) }
+
+    // Datenschutzarme Nutzungszählung: nur App-Start und erste Installation,
+    // ohne Inhalte, Namen, Dokumentdaten oder Familienkennungen zu übertragen.
+    LaunchedEffect(context, accessToken, userId) {
+        val token = accessToken
+        if (!token.isNullOrBlank() && !userId.isNullOrBlank() && !analyticsLaunchTracked) {
+            analyticsLaunchTracked = true
+            val analyticsPrefs = context.getSharedPreferences("kinderkompass_analytics", Context.MODE_PRIVATE)
+            val installationId = analyticsPrefs.getString("installation_id", null)
+                ?: java.util.UUID.randomUUID().toString().also {
+                    analyticsPrefs.edit().putString("installation_id", it).apply()
+                }
+            try {
+                if (!analyticsPrefs.getBoolean("install_reported", false)) {
+                    SupabaseData.recordAppAnalyticsEvent(token, "app_install", installationId)
+                    analyticsPrefs.edit().putBoolean("install_reported", true).apply()
+                }
+                SupabaseData.recordAppAnalyticsEvent(token, "app_open", installationId)
+            } catch (_: Exception) {
+                // Statistik darf Anmeldung, Synchronisierung oder App-Nutzung niemals blockieren.
+                analyticsLaunchTracked = false
+            }
+        }
+    }
 
     // Netzwerkstatus regelmäßig prüfen. Bei Rückkehr einer validierten Verbindung
     // werden fehlgeschlagene Ladevorgänge und lokale Warteschlangen automatisch angestoßen.
