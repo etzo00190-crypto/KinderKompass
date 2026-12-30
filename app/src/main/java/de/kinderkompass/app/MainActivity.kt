@@ -1062,6 +1062,17 @@ private fun KinderkompassApp() {
                                 syncError != null || syncQuotaBlocked -> MaterialTheme.colorScheme.error
                                 else -> Muted
                             }, fontSize = 12.sp)
+                            // Nur unsere ausdrücklich freigegebenen HTTP-Diagnosen anzeigen.
+                            val safeSyncDiagnostic = syncError?.takeIf {
+                                it.startsWith("Die Anmeldung ist beim Server nicht mehr gültig (HTTP ") ||
+                                it.startsWith("Der Server verweigert den Zugriff auf die Familiendaten (HTTP ") ||
+                                it.startsWith("Der angeforderte Synchronisationsdienst wurde nicht gefunden (HTTP ") ||
+                                it.startsWith("Der Synchronisationsserver hat vorübergehend einen Fehler (HTTP ") ||
+                                it.startsWith("Die Synchronisierung wurde vom Server abgelehnt (HTTP ")
+                            }
+                            if (safeSyncDiagnostic != null) {
+                                Text(safeSyncDiagnostic, color = MaterialTheme.colorScheme.error, fontSize = 11.sp)
+                            }
                         }
                     }
                 }
