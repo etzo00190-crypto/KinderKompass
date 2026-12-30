@@ -2179,6 +2179,7 @@ private fun CalendarAddDialog(children: List<ChildProfile>, initialEvent: Calend
     var childId by remember(initialEvent?.id) { mutableStateOf(initialEvent?.childId) }
     var recurrence by remember(initialEvent?.id) { mutableStateOf(initialEvent?.recurrence ?: "none") }
     var repeatExpanded by remember { mutableStateOf(false) }
+    val recurrenceDateValid = recurrence == "none" || DateNormalizer.parse(date) != null
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (initialEvent == null) "Neuer Termin" else "Termin bearbeiten", color = Navy, fontWeight = FontWeight.Bold) },
@@ -2186,12 +2187,13 @@ private fun CalendarAddDialog(children: List<ChildProfile>, initialEvent: Calend
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(title, { title = it.take(200) }, label = { Text("Titel des Termins") }, supportingText = { Text("${title.length}/200") }, singleLine = true)
                 OutlinedTextField(date, { date = it.take(40) }, label = { Text("Datum (z. B. 18.01.2027)") }, singleLine = true)
+                if (!recurrenceDateValid) Text("Für eine Wiederholung bitte ein gültiges Datum eingeben.", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
                 OutlinedTextField(note, { note = it.take(10000) }, label = { Text("Zusätzliche Info (optional)") }, supportingText = { Text("${note.length}/10000") })
                 ChildPicker(children, childId) { childId = it }
                 Box { OutlinedButton(onClick = { repeatExpanded = true }, modifier = Modifier.fillMaxWidth()) { Text("Wiederholung: ${recurrenceLabel(recurrence)}") }; DropdownMenu(expanded = repeatExpanded, onDismissRequest = { repeatExpanded = false }) { listOf("none", "weekly", "monthly", "yearly").forEach { value -> DropdownMenuItem(text = { Text(recurrenceLabel(value)) }, onClick = { recurrence = value; repeatExpanded = false }) } } }
             }
         },
-        confirmButton = { TextButton(onClick = { if (title.isNotBlank()) onSave(title.trim(), date.trim(), note.trim(), childId, recurrence) }, enabled = title.isNotBlank()) { Text("Speichern", color = Turquoise) } },
+        confirmButton = { TextButton(onClick = { if (title.isNotBlank() && recurrenceDateValid) onSave(title.trim(), date.trim(), note.trim(), childId, recurrence) }, enabled = title.isNotBlank() && recurrenceDateValid) { Text("Speichern", color = Turquoise) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } }
     )
 }
@@ -2290,6 +2292,7 @@ private fun TaskAddDialog(members: List<ParentMember>, children: List<ChildProfi
     var recurrence by remember { mutableStateOf("none") }
     var repeatExpanded by remember { mutableStateOf(false) }
     var expanded by remember { mutableStateOf(false) }
+    val recurrenceDateValid = recurrence == "none" || DateNormalizer.parse(due) != null
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Neue Aufgabe", color = Navy, fontWeight = FontWeight.Bold) },
@@ -2297,6 +2300,7 @@ private fun TaskAddDialog(members: List<ParentMember>, children: List<ChildProfi
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(title, { title = it.take(200) }, label = { Text("Was ist zu erledigen?") }, supportingText = { Text("${title.length}/200") }, singleLine = true)
                 OutlinedTextField(due, { due = it.take(40) }, label = { Text("Bis wann? (z. B. 12.01.)") }, singleLine = true)
+                if (!recurrenceDateValid) Text("Für eine Wiederholung bitte ein gültiges Datum eingeben.", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
                 ChildPicker(children, selectedChildId) { selectedChildId = it }
                 Box {
                     OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) { Text(selected?.label ?: "Nicht zugeteilt") }
@@ -2309,7 +2313,7 @@ private fun TaskAddDialog(members: List<ParentMember>, children: List<ChildProfi
                 Box { OutlinedButton(onClick = { repeatExpanded = true }, modifier = Modifier.fillMaxWidth()) { Text("Wiederholung: ${recurrenceLabel(recurrence)}") }; DropdownMenu(expanded = repeatExpanded, onDismissRequest = { repeatExpanded = false }) { listOf("none", "weekly", "monthly", "yearly").forEach { value -> DropdownMenuItem(text = { Text(recurrenceLabel(value)) }, onClick = { recurrence = value; repeatExpanded = false }) } } }
             }
         },
-        confirmButton = { TextButton(onClick = { if (title.isNotBlank()) onSave(title.trim(), due.trim(), selected, selectedChildId, recurrence) }, enabled = title.isNotBlank()) { Text("Speichern", color = Turquoise) } },
+        confirmButton = { TextButton(onClick = { if (title.isNotBlank() && recurrenceDateValid) onSave(title.trim(), due.trim(), selected, selectedChildId, recurrence) }, enabled = title.isNotBlank() && recurrenceDateValid) { Text("Speichern", color = Turquoise) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } }
     )
 }
@@ -2328,6 +2332,7 @@ private fun TaskEditDialog(
     var recurrence by remember(task.id) { mutableStateOf(task.recurrence) }
     var memberExpanded by remember { mutableStateOf(false) }
     var recurrenceExpanded by remember { mutableStateOf(false) }
+    val recurrenceDateValid = recurrence == "none" || DateNormalizer.parse(due) != null
     val selectedMember = members.firstOrNull { it.id == selectedMemberId }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -2336,6 +2341,7 @@ private fun TaskEditDialog(
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(title, { title = it.take(200) }, label = { Text("Aufgabe") }, singleLine = true)
                 OutlinedTextField(due, { due = it.take(40) }, label = { Text("Fällig am") }, singleLine = true)
+                if (!recurrenceDateValid) Text("Für eine Wiederholung bitte ein gültiges Datum eingeben.", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
                 Box {
                     OutlinedButton(onClick = { memberExpanded = true }, modifier = Modifier.fillMaxWidth()) {
                         Text(selectedMember?.label ?: "Nicht zugeteilt")
@@ -2358,13 +2364,13 @@ private fun TaskEditDialog(
         },
         confirmButton = {
             TextButton(onClick = {
-                if (title.isNotBlank()) onSave(task.copy(
+                if (title.isNotBlank() && recurrenceDateValid) onSave(task.copy(
                     title = title.trim(), due = due.trim(),
                     assignedTo = selectedMember?.label ?: "Noch nicht zugeteilt",
                     assignedToId = selectedMember?.id,
                     childId = selectedChildId, recurrence = recurrence
                 ))
-            }, enabled = title.isNotBlank()) { Text("Speichern", color = Turquoise) }
+            }, enabled = title.isNotBlank() && recurrenceDateValid) { Text("Speichern", color = Turquoise) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } }
     )
