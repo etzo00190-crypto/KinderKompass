@@ -500,7 +500,6 @@ class MainActivity : FragmentActivity() {
         prompt.authenticate(info)
     }
 
-    private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Schützt sensible Familieninhalte vor Screenshots, Bildschirmaufnahmen und Vorschauen im App-Wechsler.
@@ -508,9 +507,6 @@ class MainActivity : FragmentActivity() {
             android.view.WindowManager.LayoutParams.FLAG_SECURE,
             android.view.WindowManager.LayoutParams.FLAG_SECURE
         )
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
         // Familieninhalte erst nach erfolgreicher Entsperrung überhaupt erstellen.
         setContent {
             if (accessGranted.value) {
@@ -557,6 +553,17 @@ private fun KinderkompassApp() {
     var syncRetry by remember { mutableIntStateOf(0) }
     var activeLocalScope by remember { mutableStateOf("guest") }
     val context = LocalContext.current
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    fun requestNotificationPermissionForFirstReminder() {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            val prefs = context.getSharedPreferences("kinderkompass_notifications", Context.MODE_PRIVATE)
+            if (!prefs.getBoolean("permission_requested", false)) {
+                prefs.edit().putBoolean("permission_requested", true).apply()
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+    }
     val latestLocalChangesPending by rememberUpdatedState(localChangesPending)
     val conflictScope = rememberCoroutineScope()
     val tasks = remember { mutableStateListOf<TaskItem>().apply { addAll(LocalStore.loadTasks(context, "guest")) } }
@@ -1009,6 +1016,7 @@ private fun KinderkompassApp() {
                         tasks, familyMembers, children,
                         onAdd = { title, due, who, whoId, childId, recurrence ->
                             tasks.add(TaskItem(java.util.UUID.randomUUID().toString(), title, due, who, assignedToId = whoId, childId = childId, recurrence = recurrence))
+                            requestNotificationPermissionForFirstReminder()
                         },
                         onEdit = { updated ->
                             val i = tasks.indexOfFirst { it.id == updated.id }
@@ -1033,6 +1041,7 @@ private fun KinderkompassApp() {
                         events, children,
                         onAdd = { title, date, note, childId, recurrence ->
                             events.add(CalendarEntry(java.util.UUID.randomUUID().toString(), title, date, note, childId, recurrence))
+                            requestNotificationPermissionForFirstReminder()
                         },
                         onEdit = { updated -> events.indexOfFirst { it.id == updated.id }.takeIf { it >= 0 }?.let { events[it] = updated } },
                         onDelete = { id -> events.removeAll { it.id == id }; deletedRecords.add(DeletedRecord("event", id)) }
