@@ -736,23 +736,41 @@ private fun KinderkompassApp() {
                     localChangesPending = false
                     syncConflictPending = true
                     LocalStore.saveSyncConflict(context, activeLocalScope, true)
-                    try {
-                        val cloud = SupabaseData.loadAll(accessToken!!, familyId!!, userId!!)
-                        conflictCloudTasks = cloud.tasks
-                        conflictCloudEvents = cloud.events
-                        conflictCloudDocuments = cloud.documents
-                        conflictCloudDeleted = cloud.deletedRecords
-                        syncedTasks = cloud.tasks
-                        syncedEvents = cloud.events
-                        syncedDocuments = cloud.documents
-                        showConflictDialog = true
-                    } catch (loadError: Exception) {
-                        syncError = "Konflikt erkannt. Cloud-Stand konnte noch nicht geladen werden: ${loadError.message ?: "Netzwerkfehler"}"
-                    }
+                    // Das Nachladen übernimmt ein eigener Retry-Effekt. So bleibt ein erkannter
+                    // Konflikt auch bei einem vorübergehenden Netzwerkausfall zuverlässig sichtbar.
                 } else {
                     // Lokale Änderungen behalten und den Upload nach kurzer Pause erneut versuchen.
                     delay(5_000)
                     syncRetry++
+                }
+            }
+        }
+    }
+
+    // Einen erkannten Konflikt so lange erneut laden, bis der Vergleich verfügbar ist.
+    // Die lokale Fassung bleibt währenddessen gesperrt und wird nicht überschrieben.
+    LaunchedEffect(accessToken, userId, familyId, syncConflictPending, showConflictDialog) {
+        val token = accessToken
+        val uid = userId
+        val fid = familyId
+        if (syncConflictPending && !showConflictDialog &&
+            !token.isNullOrBlank() && !uid.isNullOrBlank() && !fid.isNullOrBlank()
+        ) {
+            while (syncConflictPending && !showConflictDialog) {
+                try {
+                    val cloud = SupabaseData.loadAll(token, fid, uid)
+                    conflictCloudTasks = cloud.tasks
+                    conflictCloudEvents = cloud.events
+                    conflictCloudDocuments = cloud.documents
+                    conflictCloudDeleted = cloud.deletedRecords
+                    syncedTasks = cloud.tasks
+                    syncedEvents = cloud.events
+                    syncedDocuments = cloud.documents
+                    showConflictDialog = true
+                    syncError = null
+                } catch (loadError: Exception) {
+                    syncError = "Konflikt erkannt. Cloud-Stand wird erneut geladen: ${loadError.message ?: "Netzwerkfehler"}"
+                    delay(5_000)
                 }
             }
         }
