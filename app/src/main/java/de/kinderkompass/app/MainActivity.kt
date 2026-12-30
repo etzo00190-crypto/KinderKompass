@@ -987,7 +987,12 @@ private fun KinderkompassApp() {
             } catch (error: Exception) {
                 // Bei Ladefehlern niemals lokale Daten in die Cloud zurückschreiben.
                 syncError = error.message ?: "Familiendaten konnten nicht geladen werden."
-                syncFailureDiagnostic = "Diagnose: $syncStage (${error.javaClass.simpleName})"
+                val safeMessage = error.message.orEmpty()
+                syncFailureDiagnostic = if (safeMessage.startsWith("Das Originaldokument konnte nicht gelöscht werden (HTTP ")) {
+                    "Diagnose: $syncStage (${safeMessage.substringAfterLast("(HTTP ").substringBefore(")")})"
+                } else {
+                    "Diagnose: $syncStage (${error.javaClass.simpleName})"
+                }
                 syncReady = false
             }
         }
