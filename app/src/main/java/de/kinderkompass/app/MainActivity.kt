@@ -1667,12 +1667,12 @@ private fun SummaryCard(title: String, count: String, subtitle: String, icon: an
     }
 }
 
-@Composable
 private data class RestoreBundle(
     val children: List<ChildProfile>, val tasks: List<TaskItem>,
     val events: List<CalendarEntry>, val documents: List<DocumentItem>
 )
 
+@Composable
 private fun DataExportScreen(
     tasks: List<TaskItem>, events: List<CalendarEntry>, documents: List<DocumentItem>,
     children: List<ChildProfile>, changesPending: Boolean,
