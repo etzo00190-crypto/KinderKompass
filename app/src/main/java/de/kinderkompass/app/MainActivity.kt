@@ -1210,9 +1210,9 @@ private fun KinderkompassApp() {
                                 showDeveloperStatistics = developerStatsAvailable,
                                 onSecurity = { moreSection = "Sicherheit" },
                                 onDataExport = { moreSection = "Datenexport" },
-                                onImpressum = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://etzo00190-crypto.github.io/KinderKompass/impressum.html"))) },
-                                onDatenschutz = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://etzo00190-crypto.github.io/KinderKompass/datenschutz.html"))) },
-                                onAccountDeletion = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://etzo00190-crypto.github.io/KinderKompass/konto-loeschen.html"))) }
+                                onImpressum = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://etzo00190-crypto.github.io/KinderKomPass/impressum.html"))) },
+                                onDatenschutz = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://etzo00190-crypto.github.io/KinderKomPass/datenschutz.html"))) },
+                                onAccountDeletion = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://etzo00190-crypto.github.io/KinderKomPass/konto-loeschen.html"))) }
                             )
                         } else {
                             Column(Modifier.fillMaxSize()) {
