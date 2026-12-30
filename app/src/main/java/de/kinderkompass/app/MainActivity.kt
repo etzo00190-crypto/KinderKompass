@@ -923,7 +923,9 @@ private fun KinderkompassApp() {
                 if (fid != null) {
                     val scope = "family:$fid"
                     syncStage = "Familiendaten laden"
-                    val snapshot = SupabaseData.loadAll(token, fid, uid)
+                    val snapshot = SupabaseData.loadAll(token, fid, uid) { stage ->
+                        syncStage = stage
+                    }
                     activeLocalScope = scope
                     syncConflictPending = LocalStore.loadSyncConflict(context, scope)
                     val hasOfflineChanges = LocalStore.loadSyncPending(context, scope)
