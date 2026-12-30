@@ -62,10 +62,8 @@ internal object ReminderScheduler {
     private fun enqueue(context: Context, uniqueName: String, rawDate: String, daysBefore: Long) {
         val date = DateNormalizer.parse(rawDate) ?: return
         val reminderDate = date.minusDays(daysBefore)
-        val trigger = LocalDateTime.of(reminderDate, LocalTime.of(9, 0))
-            .atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-        val delay = trigger - System.currentTimeMillis()
-        if (delay <= 0L) return
+        val now = LocalDateTime.now(ZoneId.systemDefault())
+        val delay = DateNormalizer.reminderDelayMillis(reminderDate, now) ?: return
         val request = OneTimeWorkRequestBuilder<ReminderWorker>()
             .setInitialDelay(delay, TimeUnit.MILLISECONDS)
             .setInputData(workDataOf("id" to uniqueName.hashCode()))
