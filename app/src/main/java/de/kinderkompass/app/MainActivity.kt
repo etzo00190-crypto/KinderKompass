@@ -1211,7 +1211,8 @@ private fun KinderkompassApp() {
                                 onSecurity = { moreSection = "Sicherheit" },
                                 onDataExport = { moreSection = "Datenexport" },
                                 onImpressum = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://etzo00190-crypto.github.io/KinderKompass/impressum.html"))) },
-                                onDatenschutz = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://etzo00190-crypto.github.io/KinderKompass/datenschutz.html"))) }
+                                onDatenschutz = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://etzo00190-crypto.github.io/KinderKompass/datenschutz.html"))) },
+                                onAccountDeletion = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://etzo00190-crypto.github.io/KinderKompass/konto-loeschen.html"))) }
                             )
                         } else {
                             Column(Modifier.fillMaxSize()) {
@@ -2030,7 +2031,8 @@ private fun MoreHubScreen(
     onSecurity: () -> Unit,
     onDataExport: () -> Unit,
     onImpressum: () -> Unit,
-    onDatenschutz: () -> Unit
+    onDatenschutz: () -> Unit,
+    onAccountDeletion: () -> Unit
 ) {
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -2052,6 +2054,7 @@ private fun MoreHubScreen(
         item { MoreMenuCard("Datenexport", "Eure Familieninformationen als Datei sichern", Icons.Default.FileDownload, onDataExport) }
         item { MoreMenuCard("Impressum", "Anbieterkennzeichnung und Kontakt", Icons.Default.Info, onImpressum) }
         item { MoreMenuCard("Datenschutzerklärung", "Informationen zur Verarbeitung eurer Daten", Icons.Default.Policy, onDatenschutz) }
+        item { MoreMenuCard("Konto löschen", "Löschung deines Elternkontos und deiner zugehörigen Daten beantragen", Icons.Default.DeleteForever, onAccountDeletion) }
     }
 }
 
