@@ -19,15 +19,35 @@ internal object DateNormalizer {
         "d.M.uu",
         "dd.MM.yy"
     )
+    private val englishPatterns = listOf(
+        "M/d/uuuu",
+        "MM/dd/uuuu",
+        "M/d/uu",
+        "MM/dd/yy"
+    )
     private val germanMonths = mapOf(
         "januar" to 1, "februar" to 2, "märz" to 3, "maerz" to 3,
         "april" to 4, "mai" to 5, "juni" to 6, "juli" to 7,
         "august" to 8, "september" to 9, "oktober" to 10,
         "november" to 11, "dezember" to 12
     )
+    private val englishMonths = mapOf(
+        "january" to 1, "jan" to 1,
+        "february" to 2, "feb" to 2,
+        "march" to 3, "mar" to 3,
+        "april" to 4, "apr" to 4,
+        "may" to 5,
+        "june" to 6, "jun" to 6,
+        "july" to 7, "jul" to 7,
+        "august" to 8, "aug" to 8,
+        "september" to 9, "sept" to 9, "sep" to 9,
+        "october" to 10, "oct" to 10,
+        "november" to 11, "nov" to 11,
+        "december" to 12, "dec" to 12
+    )
 
     fun parse(value: String): LocalDate? {
-        val text = value.trim().replace(Regex("""^(?i)(am|den)\s+"""), "")
+        val text = value.trim().replace(Regex("""^(?i)(am|den|on)\s+"""), "")
         if (text.isEmpty()) return null
 
         for (pattern in patterns) {
@@ -35,6 +55,14 @@ internal object DateNormalizer {
                 return LocalDate.parse(text, DateTimeFormatter.ofPattern(pattern, Locale.GERMAN))
             } catch (_: Exception) {
                 // Nächstes bekanntes Eingabeformat versuchen.
+            }
+        }
+
+        for (pattern in englishPatterns) {
+            try {
+                return LocalDate.parse(text, DateTimeFormatter.ofPattern(pattern, Locale.US))
+            } catch (_: Exception) {
+                // Nächstes englisches Eingabeformat versuchen.
             }
         }
 
@@ -51,10 +79,12 @@ internal object DateNormalizer {
         val year: Int?
         if (named != null) {
             day = named.groupValues[1].toIntOrNull() ?: return null
-            month = germanMonths[named.groupValues[2].lowercase(Locale.GERMAN)] ?: return null
+            val monthName = named.groupValues[2].lowercase(Locale.ROOT)
+            month = germanMonths[monthName] ?: englishMonths[monthName] ?: return null
             year = named.groupValues[3].toIntOrNull()
         } else if (reverseNamed != null) {
-            month = germanMonths[reverseNamed.groupValues[1].lowercase(Locale.GERMAN)] ?: return null
+            val monthName = reverseNamed.groupValues[1].lowercase(Locale.ROOT)
+            month = germanMonths[monthName] ?: englishMonths[monthName] ?: return null
             day = reverseNamed.groupValues[2].toIntOrNull() ?: return null
             year = reverseNamed.groupValues[3].toIntOrNull()
         } else {
