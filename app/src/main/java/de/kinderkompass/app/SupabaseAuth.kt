@@ -288,10 +288,11 @@ internal fun FamilyScreen(
     canLeaveFamily: Boolean,
     onSignOut: () -> Unit
 ) {
+    val currentLanguage = LocalAppLanguage.current
     var isRegistration by remember { mutableStateOf(false) }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
-    var familyName by remember { mutableStateOf(appText(LocalAppLanguage.current, "Meine Familie", "My family")) }
+    var familyName by remember { mutableStateOf(appText(currentLanguage, "Meine Familie", "My family")) }
     var childName by remember { mutableStateOf("") }
     var childSchool by remember { mutableStateOf("") }
     var inviteCode by remember { mutableStateOf("") }
@@ -304,7 +305,6 @@ internal fun FamilyScreen(
     var childToArchive by remember { mutableStateOf<ChildProfile?>(null) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    val currentLanguage = LocalAppLanguage.current
     val shareInvite: (String) -> Unit = { code ->
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
