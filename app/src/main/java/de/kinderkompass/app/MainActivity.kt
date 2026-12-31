@@ -2642,7 +2642,7 @@ private fun DocumentsScreen(documents: List<DocumentItem>, children: List<ChildP
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
         if (uris.isNotEmpty()) {
             scanning = true
-            scanMessage = "${uris.size} Bild(er) werden gelesen …"
+            scanMessage = appText(AppLanguage.load(context), "${uris.size} Bild(er) werden gelesen …", "Reading ${uris.size} image(s) …")
             coroutineScope.launch {
                 val combinedHints = mutableListOf<DocumentHints>()
                 var successful = 0
@@ -2650,7 +2650,7 @@ private fun DocumentsScreen(documents: List<DocumentItem>, children: List<ChildP
                 var quotaMessage: String? = null
                 uris.forEachIndexed { index, uri ->
                     if (quotaMessage != null) return@forEachIndexed
-                    scanMessage = "Bild ${index + 1} von ${uris.size} wird gelesen …"
+                    scanMessage = appText(AppLanguage.load(context), "Bild ${index + 1} von ${uris.size} wird gelesen …", "Reading image ${index + 1} of ${uris.size} …")
                     try {
                         onConsumeOcr()
                         val extracted = PhotoTextExtractor.extract(context, uri)
@@ -2674,9 +2674,11 @@ private fun DocumentsScreen(documents: List<DocumentItem>, children: List<ChildP
                         paymentLines = combinedHints.flatMap { it.paymentLines }.distinct()
                     )
                 }
-                scanMessage = "$successful von ${uris.size} Bildern gelesen" +
-                    (if (failed > 0) " · $failed fehlgeschlagen" else "") +
-                    (if (quotaMessage != null) " · ${quotaMessage} Weitere Bilder wurden übersprungen." else if (combinedHints.isNotEmpty()) ". Hinweise bitte prüfen." else ".")
+                scanMessage = appText(
+                    AppLanguage.load(context),
+                    "$successful von ${uris.size} Bildern gelesen" + (if (failed > 0) " · $failed fehlgeschlagen" else "") + (if (quotaMessage != null) " · ${quotaMessage} Weitere Bilder wurden übersprungen." else if (combinedHints.isNotEmpty()) ". Hinweise bitte prüfen." else "."),
+                    "$successful of ${uris.size} images read" + (if (failed > 0) " · $failed failed" else "") + (if (quotaMessage != null) " · ${quotaMessage} More images were skipped." else if (combinedHints.isNotEmpty()) ". Please review the suggestions." else ".")
+                )
                 scanning = false
             }
         }
@@ -2690,7 +2692,7 @@ private fun DocumentsScreen(documents: List<DocumentItem>, children: List<ChildP
     val pdfPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isNotEmpty()) {
             scanning = true
-            scanMessage = "${uris.size} PDF(s) werden gelesen …"
+            scanMessage = appText(AppLanguage.load(context), "${uris.size} PDF(s) werden gelesen …", "Reading ${uris.size} PDF(s) …")
             coroutineScope.launch {
                 val combinedHints = mutableListOf<DocumentHints>()
                 var successful = 0
@@ -2699,7 +2701,7 @@ private fun DocumentsScreen(documents: List<DocumentItem>, children: List<ChildP
                 var quotaMessage: String? = null
                 uris.forEachIndexed { index, uri ->
                     if (quotaMessage != null) return@forEachIndexed
-                    scanMessage = "PDF ${index + 1} von ${uris.size} wird gelesen …"
+                    scanMessage = appText(AppLanguage.load(context), "PDF ${index + 1} von ${uris.size} wird gelesen …", "Reading PDF ${index + 1} of ${uris.size} …")
                     try {
                         onConsumeOcr()
                         val result = PdfTextExtractor.extract(context, uri)
@@ -2723,9 +2725,11 @@ private fun DocumentsScreen(documents: List<DocumentItem>, children: List<ChildP
                         paymentLines = combinedHints.flatMap { it.paymentLines }.distinct()
                     )
                 }
-                scanMessage = "$successful von ${uris.size} PDFs gelesen · $pagesRead Seiten" +
-                    (if (failed > 0) " · $failed fehlgeschlagen" else "") +
-                    (if (quotaMessage != null) " · ${quotaMessage} Weitere PDFs wurden übersprungen." else if (combinedHints.isNotEmpty()) ". Hinweise bitte prüfen." else ".")
+                scanMessage = appText(
+                    AppLanguage.load(context),
+                    "$successful von ${uris.size} PDFs gelesen · $pagesRead Seiten" + (if (failed > 0) " · $failed fehlgeschlagen" else "") + (if (quotaMessage != null) " · ${quotaMessage} Weitere PDFs wurden übersprungen." else if (combinedHints.isNotEmpty()) ". Hinweise bitte prüfen." else "."),
+                    "$successful of ${uris.size} PDFs read · $pagesRead pages" + (if (failed > 0) " · $failed failed" else "") + (if (quotaMessage != null) " · ${quotaMessage} More PDFs were skipped." else if (combinedHints.isNotEmpty()) ". Please review the suggestions." else ".")
+                )
                 scanning = false
             }
         }
