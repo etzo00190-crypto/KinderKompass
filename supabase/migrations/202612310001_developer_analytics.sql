@@ -144,7 +144,7 @@ begin
                        count(*) as app_opens
                 from public.app_analytics_events
                 where event_type = 'app_open'
-                  and created_at >= date_trunc('month', now() at time zone 'UTC') - interval '11 months'
+                  and created_at >= (date_trunc('month', now() at time zone 'UTC') - interval '11 months') at time zone 'UTC'
                 group by 1
             ) m
         ), '[]'::jsonb)
