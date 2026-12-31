@@ -2370,7 +2370,7 @@ private fun CalendarAddDialog(children: List<ChildProfile>, initialEvent: Calend
                 if (!recurrenceDateValid) Text(localizedText(LocalAppLanguage.current, "Für eine Wiederholung bitte ein gültiges Datum eingeben."), color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
                 OutlinedTextField(note, { note = it.take(10000) }, label = { Text(localizedText(LocalAppLanguage.current, "Zusätzliche Info (optional)")) }, supportingText = { Text("${note.length}/10000") })
                 ChildPicker(children, childId) { childId = it }
-                Box { OutlinedButton(onClick = { repeatExpanded = true }, modifier = Modifier.fillMaxWidth()) { Text(appText(LocalAppLanguage.current, "Wiederholung: ${recurrenceLabel(recurrence, LocalAppLanguage.current)}", "Repeat: ${recurrenceLabel(recurrence, LocalAppLanguage.current)}")) }; DropdownMenu(expanded = repeatExpanded, onDismissRequest = { repeatExpanded = false }) { listOf("none", "weekly", "monthly", "yearly").forEach { value -> DropdownMenuItem(text = { Text(recurrenceLabel(value)) }, onClick = { recurrence = value; repeatExpanded = false }) } } }
+                Box { OutlinedButton(onClick = { repeatExpanded = true }, modifier = Modifier.fillMaxWidth()) { Text(appText(LocalAppLanguage.current, "Wiederholung: ${recurrenceLabel(recurrence, LocalAppLanguage.current)}", "Repeat: ${recurrenceLabel(recurrence, LocalAppLanguage.current)}")) }; DropdownMenu(expanded = repeatExpanded, onDismissRequest = { repeatExpanded = false }) { listOf("none", "weekly", "monthly", "yearly").forEach { value -> DropdownMenuItem(text = { Text(recurrenceLabel(value, LocalAppLanguage.current)) }, onClick = { recurrence = value; repeatExpanded = false }) } } }
             }
         },
         confirmButton = { TextButton(onClick = { if (title.isNotBlank() && recurrenceDateValid) onSave(title.trim(), date.trim(), note.trim(), childId, recurrence) }, enabled = title.isNotBlank() && recurrenceDateValid) { Text(localizedText(LocalAppLanguage.current, "Speichern"), color = Turquoise) } },
@@ -2490,7 +2490,7 @@ private fun TaskAddDialog(members: List<ParentMember>, children: List<ChildProfi
                     }
                 }
                 if (members.isEmpty()) Text(localizedText(LocalAppLanguage.current, "Verbinde zuerst beide Elternkonten, um Aufgaben zuzuweisen."), color = Muted, fontSize = 12.sp)
-                Box { OutlinedButton(onClick = { repeatExpanded = true }, modifier = Modifier.fillMaxWidth()) { Text("Wiederholung: ${recurrenceLabel(recurrence, LocalAppLanguage.current)}") }; DropdownMenu(expanded = repeatExpanded, onDismissRequest = { repeatExpanded = false }) { listOf("none", "weekly", "monthly", "yearly").forEach { value -> DropdownMenuItem(text = { Text(recurrenceLabel(value)) }, onClick = { recurrence = value; repeatExpanded = false }) } } }
+                Box { OutlinedButton(onClick = { repeatExpanded = true }, modifier = Modifier.fillMaxWidth()) { Text(appText(LocalAppLanguage.current, "Wiederholung: ${recurrenceLabel(recurrence, LocalAppLanguage.current)}", "Repeat: ${recurrenceLabel(recurrence, LocalAppLanguage.current)}")) }; DropdownMenu(expanded = repeatExpanded, onDismissRequest = { repeatExpanded = false }) { listOf("none", "weekly", "monthly", "yearly").forEach { value -> DropdownMenuItem(text = { Text(recurrenceLabel(value)) }, onClick = { recurrence = value; repeatExpanded = false }) } } }
             }
         },
         confirmButton = { TextButton(onClick = { if (title.isNotBlank() && recurrenceDateValid) onSave(title.trim(), due.trim(), selected, selectedChildId, recurrence) }, enabled = title.isNotBlank() && recurrenceDateValid) { Text(localizedText(LocalAppLanguage.current, "Speichern"), color = Turquoise) } },
@@ -2533,7 +2533,7 @@ private fun TaskEditDialog(
                 }
                 ChildPicker(children, selectedChildId) { selectedChildId = it }
                 Box {
-                    OutlinedButton(onClick = { recurrenceExpanded = true }, modifier = Modifier.fillMaxWidth()) { Text("Wiederholung: ${recurrenceLabel(recurrence)}") }
+                    OutlinedButton(onClick = { recurrenceExpanded = true }, modifier = Modifier.fillMaxWidth()) { Text(appText(LocalAppLanguage.current, "Wiederholung: ${recurrenceLabel(recurrence, LocalAppLanguage.current)}", "Repeat: ${recurrenceLabel(recurrence, LocalAppLanguage.current)}")) }
                     DropdownMenu(expanded = recurrenceExpanded, onDismissRequest = { recurrenceExpanded = false }) {
                         listOf("none", "weekly", "monthly", "yearly").forEach { value ->
                             DropdownMenuItem(text = { Text(recurrenceLabel(value)) }, onClick = { recurrence = value; recurrenceExpanded = false })
@@ -3026,12 +3026,12 @@ private fun AddItemDialog(
     var third by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(title, color = Navy, fontWeight = FontWeight.Bold) },
+        title = { Text(localizedText(LocalAppLanguage.current, title), color = Navy, fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(first, { first = it.take(200) }, label = { Text(firstLabel) }, supportingText = { Text("${first.length}/200") }, singleLine = true)
-                OutlinedTextField(second, { second = it.take(240000) }, label = { Text(secondLabel) }, supportingText = { Text("${second.length}/240000") }, singleLine = !showThird)
-                if (showThird) OutlinedTextField(third, { third = it }, label = { Text(thirdLabel) })
+                OutlinedTextField(first, { first = it.take(200) }, label = { Text(localizedText(LocalAppLanguage.current, firstLabel)) }, supportingText = { Text("${first.length}/200") }, singleLine = true)
+                OutlinedTextField(second, { second = it.take(240000) }, label = { Text(localizedText(LocalAppLanguage.current, secondLabel)) }, supportingText = { Text("${second.length}/240000") }, singleLine = !showThird)
+                if (showThird) OutlinedTextField(third, { third = it }, label = { Text(localizedText(LocalAppLanguage.current, thirdLabel)) })
             }
         },
         confirmButton = { TextButton(onClick = { if (first.isNotBlank()) onSave(first.trim(), second.trim(), third.trim()) }, enabled = first.isNotBlank()) { Text(localizedText(LocalAppLanguage.current, "Speichern"), color = Turquoise) } },
