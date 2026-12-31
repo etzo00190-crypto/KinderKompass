@@ -248,6 +248,8 @@ private val englishTranslations = mapOf(
     "Beitritt fehlgeschlagen." to "Joining the family failed.",
     "Familie konnte nicht verlassen werden." to "Could not leave the family.",
     "Verbindung fehlgeschlagen." to "Connection failed.",
+    "Ich" to "Me",
+    "Anderer Elternteil" to "Other parent",
     "Die Anfrage konnte nicht gesendet werden." to "The request could not be sent.",
     "Keine geeignete Displaysperre gefunden. Richte zuerst eine PIN, ein Muster oder einen Fingerabdruck in den Android-Einstellungen ein. Danach kannst du die App-Sperre aktivieren." to "No supported screen lock found. First set up a PIN, pattern or fingerprint in Android settings. You can then enable the app lock."
 )
