@@ -251,8 +251,8 @@ internal fun RecoveryPasswordScreen(uri: Uri, onComplete: (AuthResult) -> Unit) 
                 if (!valid) {
                     Text("Der Wiederherstellungslink ist ungültig oder abgelaufen. Fordere bitte einen neuen Link an.", color = Color(0xFFB3261E))
                 } else {
-                    OutlinedTextField(password, { password = it }, label = { Text("Neues Passwort") }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(confirmation, { confirmation = it }, label = { Text("Passwort wiederholen") }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(password, { password = it }, label = { Text(localizedText(LocalAppLanguage.current, "Neues Passwort")) }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(confirmation, { confirmation = it }, label = { Text(localizedText(LocalAppLanguage.current, "Passwort wiederholen")) }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth())
                     Button(
                         onClick = {
                             busy = true
@@ -266,9 +266,9 @@ internal fun RecoveryPasswordScreen(uri: Uri, onComplete: (AuthResult) -> Unit) 
                         enabled = !busy && password.length >= 6 && password == confirmation,
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(containerColor = Turquoise)
-                    ) { Text(if (busy) "Wird gespeichert …" else "Passwort sicher ändern") }
+                    ) { Text(if (busy) localizedText(LocalAppLanguage.current, "Wird gespeichert …") else localizedText(LocalAppLanguage.current, "Passwort sicher ändern")) }
                 }
-                message?.let { Text(it, color = Color(0xFFB3261E)) }
+                message?.let { Text(localizedText(LocalAppLanguage.current, it), color = Color(0xFFB3261E)) }
             }
         }
     }
@@ -307,9 +307,9 @@ internal fun FamilyScreen(
     val shareInvite: (String) -> Unit = { code ->
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
-            putExtra(Intent.EXTRA_TEXT, "Du bist zu unserer KinderKomPass-Familie eingeladen. Öffne KinderKomPass und gib diesen Einladungscode ein: $code")
+            putExtra(Intent.EXTRA_TEXT, appText(LocalAppLanguage.current, "Du bist zu unserer KinderKomPass-Familie eingeladen. Öffne KinderKomPass und gib diesen Einladungscode ein: $code", "You are invited to our KinderKomPass family. Open KinderKomPass and enter this invitation code: $code"))
         }
-        context.startActivity(Intent.createChooser(intent, "Einladung teilen"))
+        context.startActivity(Intent.createChooser(intent, localizedText(LocalAppLanguage.current, "Einladung teilen")))
     }
 
     if (signedInEmail != null) {
@@ -321,9 +321,9 @@ internal fun FamilyScreen(
                     Text(signedInEmail, color = Muted)
                     if (familyId != null || familyConnected) {
                         Text("Familie verbunden", color = Turquoise, fontWeight = FontWeight.SemiBold)
-                        Text("${familyMembers.size} von 2 Elternkonten verbunden", color = Navy, fontWeight = FontWeight.SemiBold)
+                        Text(appText(LocalAppLanguage.current, "${familyMembers.size} von 2 Elternkonten verbunden", "${familyMembers.size} of 2 parent accounts connected"), color = Navy, fontWeight = FontWeight.SemiBold)
                         familyMembers.forEachIndexed { index, member ->
-                            Text("${index + 1}. ${member.label} · Elternkonto", color = Muted)
+                            Text(appText(LocalAppLanguage.current, "${index + 1}. ${member.label} · Elternkonto", "${index + 1}. ${member.label} · Parent account"), color = Muted)
                         }
                         if (familyMembers.size < 2) {
                             Text("Der zweite Elternteil kann mit einem gültigen Einladungscode beitreten.", color = Muted)
@@ -341,14 +341,14 @@ internal fun FamilyScreen(
                                 enabled = !busy && !accessToken.isNullOrBlank(),
                                 modifier = Modifier.fillMaxWidth(),
                                 colors = ButtonDefaults.buttonColors(containerColor = Turquoise)
-                            ) { Text("Neuen Einladungscode erstellen") }
+                            ) { Text(localizedText(LocalAppLanguage.current, "Neuen Einladungscode erstellen")) }
                             createdInviteCode?.let { code ->
                                 Text("Einladungscode", color = Muted, fontWeight = FontWeight.Medium)
                                 Text(code, color = Navy, fontSize = 26.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
                                 OutlinedButton(
                                     onClick = { shareInvite(code) },
                                     modifier = Modifier.fillMaxWidth()
-                                ) { Text("Einladung teilen") }
+                                ) { Text(localizedText(LocalAppLanguage.current, "Einladung teilen")) }
                             }
                         } else {
                             Text("Beide Elternkonten sind verbunden. Beide haben dieselben Familienrechte.", color = Turquoise, fontWeight = FontWeight.SemiBold)
@@ -373,16 +373,16 @@ internal fun FamilyScreen(
                             }
                         }
                         children.filter { it.archived }.takeIf { it.isNotEmpty() }?.let { archived ->
-                            Text("Archiviert: " + archived.joinToString(", ") { it.firstName }, color = Muted, fontSize = 12.sp)
+                            Text(appText(LocalAppLanguage.current, "Archiviert: " + archived.joinToString(", ") { it.firstName }, "Archived: " + archived.joinToString(", ") { it.firstName }), color = Muted, fontSize = 12.sp)
                         }
                         OutlinedTextField(
                             value = childName, onValueChange = { childName = it },
-                            label = { Text("Vorname des Kindes") }, singleLine = true,
+                            label = { Text(localizedText(LocalAppLanguage.current, "Vorname des Kindes")) }, singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
                         OutlinedTextField(
                             value = childSchool, onValueChange = { childSchool = it },
-                            label = { Text("Kita oder Schule (optional)") }, singleLine = true,
+                            label = { Text(localizedText(LocalAppLanguage.current, "Kita oder Schule (optional)")) }, singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
                         Button(
@@ -394,12 +394,12 @@ internal fun FamilyScreen(
                             enabled = childName.isNotBlank() && !busy,
                             modifier = Modifier.fillMaxWidth(),
                             colors = ButtonDefaults.buttonColors(containerColor = Turquoise)
-                        ) { Text("Kind hinzufügen") }
+                        ) { Text(localizedText(LocalAppLanguage.current, "Kind hinzufügen")) }
                     } else {
                         Text("Erstelle eine Familie und teile den Einladungscode mit dem zweiten Elternteil – oder tritt mit einem vorhandenen Code bei.", color = Muted)
                         OutlinedTextField(
                             value = familyName, onValueChange = { familyName = it },
-                            label = { Text("Familienname") }, singleLine = true,
+                            label = { Text(localizedText(LocalAppLanguage.current, "Familienname")) }, singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
                         Button(
@@ -417,19 +417,19 @@ internal fun FamilyScreen(
                             enabled = !busy && !accessToken.isNullOrBlank() && familyName.isNotBlank(),
                             modifier = Modifier.fillMaxWidth(),
                             colors = ButtonDefaults.buttonColors(containerColor = Turquoise)
-                        ) { Text("Familie erstellen") }
+                        ) { Text(localizedText(LocalAppLanguage.current, "Familie erstellen")) }
                         createdInviteCode?.let { code ->
                             Text("Einladungscode", color = Muted, fontWeight = FontWeight.Medium)
                             Text(code, color = Navy, fontSize = 26.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
                             OutlinedButton(
                                 onClick = { shareInvite(code) },
                                 modifier = Modifier.fillMaxWidth()
-                            ) { Text("Einladung teilen") }
+                            ) { Text(localizedText(LocalAppLanguage.current, "Einladung teilen")) }
                         }
                         Divider()
                         OutlinedTextField(
                             value = inviteCode, onValueChange = { inviteCode = it.uppercase().filter { ch -> ch in 'A'..'Z' || ch in '0'..'9' }.take(10) },
-                            label = { Text("Einladungscode eingeben") }, singleLine = true,
+                            label = { Text(localizedText(LocalAppLanguage.current, "Einladungscode eingeben")) }, singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
                         OutlinedButton(
@@ -447,10 +447,10 @@ internal fun FamilyScreen(
                             },
                             enabled = !busy && !accessToken.isNullOrBlank() && inviteCode.length == 10,
                             modifier = Modifier.fillMaxWidth()
-                        ) { Text("Mit Familie verbinden") }
+                        ) { Text(localizedText(LocalAppLanguage.current, "Mit Familie verbinden")) }
                     }
                     if (busy) CircularProgressIndicator(modifier = Modifier.size(22.dp), color = Turquoise)
-                    message?.let { Text(it, color = if (error) Color(0xFFB3261E) else Turquoise) }
+                    message?.let { Text(localizedText(LocalAppLanguage.current, it), color = if (error) Color(0xFFB3261E) else Turquoise) }
                     if (familyId != null) {
                         Divider()
                         Text("Familienverbindung", color = Navy, fontWeight = FontWeight.SemiBold)
@@ -467,8 +467,8 @@ internal fun FamilyScreen(
                     childToArchive?.let { child ->
                         AlertDialog(
                             onDismissRequest = { childToArchive = null },
-                            title = { Text("Kinderprofil archivieren?") },
-                            text = { Text("„${child.firstName}“ wird aus der aktiven Kinderübersicht ausgeblendet. Zugehörige Aufgaben, Termine und Dokumente bleiben erhalten und werden nicht gelöscht.") },
+                            title = { Text(localizedText(LocalAppLanguage.current, "Kinderprofil archivieren?")) },
+                            text = { Text(appText(LocalAppLanguage.current, "„${child.firstName}“ wird aus der aktiven Kinderübersicht ausgeblendet. Zugehörige Aufgaben, Termine und Dokumente bleiben erhalten und werden nicht gelöscht.", "“${child.firstName}” will be hidden from the active children overview. Related tasks, appointments and documents will be kept and not deleted.")) },
                             confirmButton = {
                                 TextButton(onClick = {
                                     childToArchive = null
@@ -476,14 +476,14 @@ internal fun FamilyScreen(
                                 }) { Text("Archivieren", color = Color(0xFF9A5A28)) }
                             },
                             dismissButton = {
-                                TextButton(onClick = { childToArchive = null }) { Text("Abbrechen") }
+                                TextButton(onClick = { childToArchive = null }) { Text(localizedText(LocalAppLanguage.current, "Abbrechen")) }
                             }
                         )
                     }
                     if (showLeaveConfirmation) {
                         AlertDialog(
                             onDismissRequest = { if (!busy) showLeaveConfirmation = false },
-                            title = { Text("Familie wirklich verlassen?") },
+                            title = { Text(localizedText(LocalAppLanguage.current, "Familie wirklich verlassen?")) },
                             text = { Text("Dein Elternkonto wird aus der Familie entfernt. Bleibt der andere Elternteil verbunden, bleiben Familie und gemeinsame Daten erhalten. Bist du der letzte Elternteil, wird die Familie samt zugehöriger Daten gelöscht. Diese Aktion kann nicht rückgängig gemacht werden.") },
                             confirmButton = {
                                 TextButton(
@@ -507,11 +507,11 @@ internal fun FamilyScreen(
                                 ) { Text("Endgültig verlassen", color = Color(0xFFB3261E)) }
                             },
                             dismissButton = {
-                                TextButton(onClick = { showLeaveConfirmation = false }, enabled = !busy) { Text("Abbrechen") }
+                                TextButton(onClick = { showLeaveConfirmation = false }, enabled = !busy) { Text(localizedText(LocalAppLanguage.current, "Abbrechen")) }
                             }
                         )
                     }
-                    Button(onClick = onSignOut, colors = ButtonDefaults.buttonColors(containerColor = Navy)) { Text("Abmelden") }
+                    Button(onClick = onSignOut, colors = ButtonDefaults.buttonColors(containerColor = Navy)) { Text(localizedText(LocalAppLanguage.current, "Abmelden")) }
                 }
             }
         }
@@ -520,10 +520,10 @@ internal fun FamilyScreen(
             Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Default.FamilyRestroom, null, tint = Turquoise, modifier = Modifier.size(36.dp))
-                    Text(if (isRegistration) "Elternkonto erstellen" else "Bei Kinderkompass anmelden", color = Navy, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text(if (isRegistration) localizedText(LocalAppLanguage.current, "Elternkonto erstellen") else localizedText(LocalAppLanguage.current, "Bei Kinderkompass anmelden"), color = Navy, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                     Text("Ein eigenes Konto wird für jeden Elternteil benötigt. So können beide sicher mit derselben Familie verbunden werden.", color = Muted)
-                    OutlinedTextField(value = email, onValueChange = { email = it.trim() }, label = { Text("E-Mail-Adresse") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = password, onValueChange = { password = it }, label = { Text("Passwort (mindestens 6 Zeichen)") }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = email, onValueChange = { email = it.trim() }, label = { Text(localizedText(LocalAppLanguage.current, "E-Mail-Adresse")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = password, onValueChange = { password = it }, label = { Text(localizedText(LocalAppLanguage.current, "Passwort (mindestens 6 Zeichen)")) }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth())
                     Button(
                         onClick = {
                             busy = true; message = null; error = false
@@ -547,7 +547,7 @@ internal fun FamilyScreen(
                         colors = ButtonDefaults.buttonColors(containerColor = Turquoise)
                     ) {
                         if (busy) CircularProgressIndicator(modifier = Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
-                        else Text(if (isRegistration) "Kostenlos registrieren" else "Anmelden")
+                        else Text(if (isRegistration) localizedText(LocalAppLanguage.current, "Kostenlos registrieren") else localizedText(LocalAppLanguage.current, "Anmelden"))
                     }
                     if (!isRegistration) {
                         TextButton(
@@ -575,7 +575,7 @@ internal fun FamilyScreen(
                         ) { Text("Passwort vergessen?", color = Turquoise) }
                     }
                     TextButton(onClick = { isRegistration = !isRegistration; password = ""; message = null; error = false }) {
-                        Text(if (isRegistration) "Ich habe bereits ein Konto – anmelden" else "Neu bei KinderKomPass? Elternkonto erstellen", color = Turquoise, fontWeight = FontWeight.SemiBold)
+                        Text(if (isRegistration) localizedText(LocalAppLanguage.current, "Ich habe bereits ein Konto – anmelden") else localizedText(LocalAppLanguage.current, "Neu bei KinderKomPass? Elternkonto erstellen"), color = Turquoise, fontWeight = FontWeight.SemiBold)
                     }
                     message?.let { Text(it, color = if (error) Color(0xFFB3261E) else Turquoise) }
                 }
