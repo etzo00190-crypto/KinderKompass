@@ -109,7 +109,7 @@ internal object DateNormalizer {
         null
     }
 
-    fun nextRecurringDate(value: String, recurrence: String): String? {
+    fun nextRecurringDate(value: String, recurrence: String, language: AppLanguage = AppLanguage.GERMAN): String? {
         val current = parse(value) ?: return null
         val next = when (recurrence) {
             "weekly" -> current.plusWeeks(1)
@@ -121,7 +121,7 @@ internal object DateNormalizer {
             "yearly" -> current.plusYears(1)
             else -> return null
         }
-        return next.format(DateTimeFormatter.ofPattern("dd.MM.uuuu"))
+        return next.format(DateTimeFormatter.ofPattern(if (language == AppLanguage.ENGLISH) "MM/dd/uuuu" else "dd.MM.uuuu", if (language == AppLanguage.ENGLISH) Locale.US else Locale.GERMAN))
     }
 
     /** Gibt für heute bereits verstrichene 09:00-Uhr-Erinnerungen sofort frei.
