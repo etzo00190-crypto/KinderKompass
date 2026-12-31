@@ -323,7 +323,7 @@ internal fun FamilyScreen(
                         Text(localizedText(LocalAppLanguage.current, "Familie verbunden"), color = Turquoise, fontWeight = FontWeight.SemiBold)
                         Text(appText(LocalAppLanguage.current, "${familyMembers.size} von 2 Elternkonten verbunden", "${familyMembers.size} of 2 parent accounts connected"), color = Navy, fontWeight = FontWeight.SemiBold)
                         familyMembers.forEachIndexed { index, member ->
-                            Text(appText(LocalAppLanguage.current, "${index + 1}. ${member.label} · Elternkonto", "${index + 1}. ${member.label} · Parent account"), color = Muted)
+                            Text(appText(LocalAppLanguage.current, "${index + 1}. ${localizedText(LocalAppLanguage.current, member.label)} · Elternkonto", "${index + 1}. ${localizedText(LocalAppLanguage.current, member.label)} · Parent account"), color = Muted)
                         }
                         if (familyMembers.size < 2) {
                             Text(localizedText(LocalAppLanguage.current, "Der zweite Elternteil kann mit einem gültigen Einladungscode beitreten."), color = Muted)
