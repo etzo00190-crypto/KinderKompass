@@ -2041,8 +2041,8 @@ private fun DataExportScreen(
                     }
                     tasks.filter { !it.done && it.due.isNotBlank() }.forEach { task ->
                         val child = children.firstOrNull { it.id == task.childId }?.firstName
-                        val description = listOf("Zuständig: ${task.assignedTo}", child?.let { "Kind: $it" }).filterNotNull().joinToString("\n")
-                        addEntry("task-${task.id}", "Aufgabe: ${task.title}", task.due, description, task.recurrence)
+                        val description = listOf(appText(AppLanguage.load(context), "Zuständig: ${task.assignedTo}", "Assigned to: ${task.assignedTo}"), child?.let { appText(AppLanguage.load(context), "Kind: $it", "Child: $it") }).filterNotNull().joinToString("\n")
+                        addEntry("task-${task.id}", appText(AppLanguage.load(context), "Aufgabe: ${task.title}", "Task: ${task.title}"), task.due, description, task.recurrence)
                     }
                     lines.add("END:VCALENDAR")
                     exportContent = lines.joinToString("\r\n") + "\r\n"
