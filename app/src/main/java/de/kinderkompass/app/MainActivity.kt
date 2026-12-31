@@ -1816,7 +1816,7 @@ private fun HomePreviewCard(
             )
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(title, color = Navy, fontWeight = FontWeight.SemiBold)
+                Text(localizedText(LocalAppLanguage.current, title), color = Navy, fontWeight = FontWeight.SemiBold)
                 Text(
                     subtitle,
                     color = if (warning) Color(0xFFB3261E) else Muted,
@@ -1836,7 +1836,7 @@ private fun SummaryCard(title: String, count: String, subtitle: String, icon: an
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(title, color = Navy, fontWeight = FontWeight.Bold)
-                Text(subtitle, color = Muted, fontSize = 12.sp)
+                Text(localizedText(LocalAppLanguage.current, subtitle), color = Muted, fontSize = 12.sp)
             }
             Text(count, color = Navy, fontSize = 24.sp, fontWeight = FontWeight.Bold)
         }
@@ -2254,7 +2254,7 @@ private fun DeveloperAnalyticsScreen(token: String) {
                         val day = daily.optJSONObject(i) ?: continue
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(day.optString("date"), color = Muted, fontSize = 12.sp)
-                            Text(day.optLong("active_users").toString() + " aktive · " + day.optLong("app_opens") + " Aufrufe", color = Navy, fontSize = 12.sp)
+                            Text(appText(LocalAppLanguage.current, day.optLong("active_users").toString() + " aktive · " + day.optLong("app_opens") + " Aufrufe", day.optLong("active_users").toString() + " active · " + day.optLong("app_opens") + " opens"), color = Navy, fontSize = 12.sp)
                         }
                     }
                 }
@@ -2267,7 +2267,7 @@ private fun DeveloperAnalyticsScreen(token: String) {
                         val month = monthly.optJSONObject(i) ?: continue
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(month.optString("month"), color = Muted, fontSize = 12.sp)
-                            Text(month.optLong("active_users").toString() + " aktive · " + month.optLong("app_opens") + " Aufrufe", color = Navy, fontSize = 12.sp)
+                            Text(appText(LocalAppLanguage.current, month.optLong("active_users").toString() + " aktive · " + month.optLong("app_opens") + " Aufrufe", month.optLong("active_users").toString() + " active · " + month.optLong("app_opens") + " opens"), color = Navy, fontSize = 12.sp)
                         }
                     }
                 }
@@ -2285,7 +2285,7 @@ private fun DeveloperAnalyticsScreen(token: String) {
                 Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     for (i in 0 until dailyFeatures.length()) {
                         val day = dailyFeatures.optJSONObject(i) ?: continue
-                        Text(day.optString("day") + " · " + day.optLong("documents") + " Dokumente · " + day.optLong("tasks") + " Aufgaben · " + day.optLong("calendar_events") + " Termine", color = Navy, fontSize = 12.sp)
+                        Text(appText(LocalAppLanguage.current, day.optString("day") + " · " + day.optLong("documents") + " Dokumente · " + day.optLong("tasks") + " Aufgaben · " + day.optLong("calendar_events") + " Termine", day.optString("day") + " · " + day.optLong("documents") + " documents · " + day.optLong("tasks") + " tasks · " + day.optLong("calendar_events") + " appointments"), color = Navy, fontSize = 12.sp)
                     }
                 }
             }
@@ -2295,7 +2295,7 @@ private fun DeveloperAnalyticsScreen(token: String) {
                 Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     for (i in 0 until monthlyFeatures.length()) {
                         val month = monthlyFeatures.optJSONObject(i) ?: continue
-                        Text(month.optString("month") + " · " + month.optLong("documents") + " Dokumente · " + month.optLong("tasks") + " Aufgaben · " + month.optLong("calendar_events") + " Termine", color = Navy, fontSize = 12.sp)
+                        Text(appText(LocalAppLanguage.current, month.optString("month") + " · " + month.optLong("documents") + " Dokumente · " + month.optLong("tasks") + " Aufgaben · " + month.optLong("calendar_events") + " Termine", month.optString("month") + " · " + month.optLong("documents") + " documents · " + month.optLong("tasks") + " tasks · " + month.optLong("calendar_events") + " appointments"), color = Navy, fontSize = 12.sp)
                     }
                 }
             }
@@ -2362,7 +2362,7 @@ private fun CalendarAddDialog(children: List<ChildProfile>, initialEvent: Calend
     val recurrenceDateValid = recurrence == "none" || DateNormalizer.parse(date) != null
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (initialEvent == null) "Neuer Termin" else "Termin bearbeiten", color = Navy, fontWeight = FontWeight.Bold) },
+        title = { Text(appText(LocalAppLanguage.current, if (initialEvent == null) "Neuer Termin" else "Termin bearbeiten", if (initialEvent == null) "New appointment" else "Edit appointment"), color = Navy, fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(title, { title = it.take(200) }, label = { Text(localizedText(LocalAppLanguage.current, "Titel des Termins")) }, supportingText = { Text("${title.length}/200") }, singleLine = true)
@@ -2483,7 +2483,7 @@ private fun TaskAddDialog(members: List<ParentMember>, children: List<ChildProfi
                 if (!recurrenceDateValid) Text(localizedText(LocalAppLanguage.current, "Für eine Wiederholung bitte ein gültiges Datum eingeben."), color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
                 ChildPicker(children, selectedChildId) { selectedChildId = it }
                 Box {
-                    OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) { Text(selected?.label ?: "Nicht zugeteilt") }
+                    OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) { Text(selected?.label ?: localizedText(LocalAppLanguage.current, "Nicht zugeteilt")) }
                     DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                         DropdownMenuItem(text = { Text(localizedText(LocalAppLanguage.current, "Nicht zugeteilt")) }, onClick = { selected = null; expanded = false })
                         members.forEach { member -> DropdownMenuItem(text = { Text(member.label) }, onClick = { selected = member; expanded = false }) }
@@ -2524,7 +2524,7 @@ private fun TaskEditDialog(
                 if (!recurrenceDateValid) Text(localizedText(LocalAppLanguage.current, "Für eine Wiederholung bitte ein gültiges Datum eingeben."), color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
                 Box {
                     OutlinedButton(onClick = { memberExpanded = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text(selectedMember?.label ?: "Nicht zugeteilt")
+                        Text(selectedMember?.label ?: localizedText(LocalAppLanguage.current, "Nicht zugeteilt"))
                     }
                     DropdownMenu(expanded = memberExpanded, onDismissRequest = { memberExpanded = false }) {
                         DropdownMenuItem(text = { Text(localizedText(LocalAppLanguage.current, "Nicht zugeteilt")) }, onClick = { selectedMemberId = null; memberExpanded = false })
@@ -2743,7 +2743,7 @@ private fun DocumentsScreen(documents: List<DocumentItem>, children: List<ChildP
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Icon(Icons.Default.PictureAsPdf, null); Spacer(Modifier.width(6.dp))
-                    Text(if (scanning) "PDF wird gelesen …" else "Mehrere PDFs auswählen")
+                    Text(appText(LocalAppLanguage.current, if (scanning) "PDF wird gelesen …" else "Mehrere PDFs auswählen", if (scanning) "Reading PDF …" else "Select multiple PDFs"))
                 }
                 OutlinedButton(onClick = { showDialog = true }, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Default.Add, null); Spacer(Modifier.width(6.dp)); Text(localizedText(LocalAppLanguage.current, "Hinweis manuell speichern"))
@@ -2787,7 +2787,7 @@ private fun DocumentsScreen(documents: List<DocumentItem>, children: List<ChildP
                             Text(doc.changeSummary, color = Navy, fontSize = 12.sp)
                             Text(localizedText(LocalAppLanguage.current, "Vorherige Fassung bleibt gespeichert."), color = Muted, fontSize = 11.sp)
                         }
-                        Text(doc.note.ifBlank { "Kein Text erkannt. Das Originaldokument ist gespeichert." }, color = Muted, fontSize = 13.sp, maxLines = 8)
+                        Text(if (doc.note.isBlank()) localizedText(LocalAppLanguage.current, "Kein Text erkannt. Das Originaldokument ist gespeichert.") else doc.note, color = Muted, fontSize = 13.sp, maxLines = 8)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                             if (doc.storagePath != null) TextButton(onClick = { coroutineScope.launch { try { onOpenOriginal(doc) } catch (e: Exception) { scanMessage = e.message ?: "Original konnte nicht geöffnet werden." } } }) {
                                 Icon(Icons.Default.OpenInNew, null); Spacer(Modifier.width(4.dp)); Text(localizedText(LocalAppLanguage.current, "Original öffnen"))
@@ -2812,9 +2812,9 @@ private fun DocumentsScreen(documents: List<DocumentItem>, children: List<ChildP
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(localizedText(LocalAppLanguage.current, "Datumsangaben"), color = Navy, fontWeight = FontWeight.Bold)
-                    Text(if (hints.dates.isEmpty()) "Keine eindeutigen Datumsangaben gefunden." else hints.dates.joinToString("\n"), color = Muted)
+                    Text(if (hints.dates.isEmpty()) localizedText(LocalAppLanguage.current, "Keine eindeutigen Datumsangaben gefunden.") else hints.dates.joinToString("\n"), color = Muted)
                     Text(localizedText(LocalAppLanguage.current, "Geldbeträge"), color = Navy, fontWeight = FontWeight.Bold)
-                    Text(if (hints.amounts.isEmpty()) "Keine Geldbeträge gefunden." else hints.amounts.joinToString(", "), color = Muted)
+                    Text(if (hints.amounts.isEmpty()) localizedText(LocalAppLanguage.current, "Keine Geldbeträge gefunden.") else hints.amounts.joinToString(", "), color = Muted)
                     if (hints.urgentLines.isNotEmpty()) {
                         Text(localizedText(LocalAppLanguage.current, "🔴 Hohe Priorität / Fristen"), color = Color(0xFFB3261E), fontWeight = FontWeight.Bold)
                         Text(hints.urgentLines.joinToString("\n"), color = Muted)
@@ -2825,7 +2825,7 @@ private fun DocumentsScreen(documents: List<DocumentItem>, children: List<ChildP
                     }
                     Text(localizedText(LocalAppLanguage.current, "Weitere mögliche Aufgaben"), color = Navy, fontWeight = FontWeight.Bold)
                     val otherActions = hints.actionLines.filterNot { it in hints.urgentLines || it in hints.paymentLines }
-                    Text(if (otherActions.isEmpty()) "Keine weiteren Aufgaben erkannt." else otherActions.joinToString("\n"), color = Muted)
+                    Text(if (otherActions.isEmpty()) localizedText(LocalAppLanguage.current, "Keine weiteren Aufgaben erkannt.") else otherActions.joinToString("\n"), color = Muted)
                     Text(localizedText(LocalAppLanguage.current, "Bitte prüfe alle Angaben im Originaldokument. Die Erkennung kann Fehler enthalten."), color = Muted, fontSize = 12.sp)
                 }
             },
