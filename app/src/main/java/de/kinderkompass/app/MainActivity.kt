@@ -1862,7 +1862,7 @@ private fun DataExportScreen(
     var restorePreview by remember { mutableStateOf<String?>(null) }
     val openBackupFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) {
-            message = "Die Wiederherstellung wurde abgebrochen."
+            message = appText(AppLanguage.load(context), "Die Wiederherstellung wurde abgebrochen.", "Restore was cancelled.")
         } else {
             try {
                 val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
@@ -1916,7 +1916,7 @@ private fun DataExportScreen(
         ActivityResultContracts.CreateDocument("application/json")
     ) { uri ->
         if (uri == null) {
-            message = "Der Export wurde abgebrochen."
+            message = appText(AppLanguage.load(context), "Der Export wurde abgebrochen.", "Export was cancelled.")
             exportContent = null
         } else {
             try {
@@ -1924,9 +1924,9 @@ private fun DataExportScreen(
                 context.contentResolver.openOutputStream(uri)?.use {
                     it.write(content.toByteArray(Charsets.UTF_8))
                 } ?: throw IllegalStateException()
-                message = "Datenexport wurde erfolgreich gespeichert."
+                message = appText(AppLanguage.load(context), "Datenexport wurde erfolgreich gespeichert.", "Data export saved successfully.")
             } catch (_: Exception) {
-                message = "Die Datei konnte nicht gespeichert werden. Bitte versuche es erneut."
+                message = appText(AppLanguage.load(context), "Die Datei konnte nicht gespeichert werden. Bitte versuche es erneut.", "The file could not be saved. Please try again.")
             } finally { exportContent = null }
         }
     }
@@ -1934,7 +1934,7 @@ private fun DataExportScreen(
         ActivityResultContracts.CreateDocument("text/calendar")
     ) { uri ->
         if (uri == null) {
-            message = "Der Kalenderexport wurde abgebrochen."
+            message = appText(AppLanguage.load(context), "Der Kalenderexport wurde abgebrochen.", "Calendar export was cancelled.")
             exportContent = null
         } else {
             try {
@@ -1942,9 +1942,9 @@ private fun DataExportScreen(
                 context.contentResolver.openOutputStream(uri)?.use {
                     it.write(content.toByteArray(Charsets.UTF_8))
                 } ?: throw IllegalStateException()
-                message = "Kalenderdatei wurde erfolgreich gespeichert."
+                message = appText(AppLanguage.load(context), "Kalenderdatei wurde erfolgreich gespeichert.", "Calendar file saved successfully.")
             } catch (_: Exception) {
-                message = "Die Kalenderdatei konnte nicht gespeichert werden. Bitte versuche es erneut."
+                message = appText(AppLanguage.load(context), "Die Kalenderdatei konnte nicht gespeichert werden. Bitte versuche es erneut.", "The calendar file could not be saved. Please try again.")
             } finally { exportContent = null }
         }
     }
@@ -2790,7 +2790,7 @@ private fun DocumentsScreen(documents: List<DocumentItem>, children: List<ChildP
                         }
                         Text(if (doc.note.isBlank()) localizedText(LocalAppLanguage.current, "Kein Text erkannt. Das Originaldokument ist gespeichert.") else doc.note, color = Muted, fontSize = 13.sp, maxLines = 8)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                            if (doc.storagePath != null) TextButton(onClick = { coroutineScope.launch { try { onOpenOriginal(doc) } catch (e: Exception) { scanMessage = e.message ?: "Original konnte nicht geöffnet werden." } } }) {
+                            if (doc.storagePath != null) TextButton(onClick = { coroutineScope.launch { try { onOpenOriginal(doc) } catch (e: Exception) { scanMessage = e.message ?: appText(AppLanguage.load(context), "Original konnte nicht geöffnet werden.", "Could not open original.") } } }) {
                                 Icon(Icons.Default.OpenInNew, null); Spacer(Modifier.width(4.dp)); Text(localizedText(LocalAppLanguage.current, "Original öffnen"))
                             }
                             TextButton(onClick = { editingDocument = doc }) {
