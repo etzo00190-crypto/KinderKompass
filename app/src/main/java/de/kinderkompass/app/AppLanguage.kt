@@ -128,7 +128,18 @@ private val englishTranslations = mapOf(
     "Änderungen speichern" to "Save changes",
     "App-Sperre" to "App lock",
     "Schützt private Familieninformationen." to "Protects private family information.",
-    "Gerätesperre verfügbar. Die App-Sperre kann ein- und ausgeschaltet werden." to "Device lock available. App lock can be enabled or disabled."
+    "Gerätesperre verfügbar. Die App-Sperre kann ein- und ausgeschaltet werden." to "Device lock available. App lock can be enabled or disabled.",
+    "Noch keine Aufgaben" to "No tasks yet",
+    "Lege eine Aufgabe an und teile sie Mama oder Papa zu." to "Create a task and assign it to a parent.",
+    "Keine passenden Aufgaben" to "No matching tasks",
+    "Für diese Zuständigkeit und diesen Status gibt es gerade keine Einträge." to "There are no entries for this assignee and status.",
+    "Dein Kalender ist noch leer" to "Your calendar is still empty",
+    "Trage Elternabende, Ausflüge, Feste und Fristen ein." to "Add parent evenings, trips, celebrations and deadlines.",
+    "Kind" to "Child",
+    "Wiederholt" to "Repeats",
+    "Aufgabe löschen" to "Delete task",
+    "Termin bearbeiten" to "Edit appointment",
+    "Termin löschen" to "Delete appointment"
 )
 
 fun localizedText(language: AppLanguage, german: String): String =
