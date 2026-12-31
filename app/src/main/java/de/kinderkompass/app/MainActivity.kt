@@ -2085,7 +2085,7 @@ private fun LanguageSettingsScreen(language: AppLanguage, onLanguageChange: (App
             }
         }
         Text(
-            appText(language, "Die Sprachauswahl wird auf diesem Gerät gespeichert. Weitere App-Bereiche werden im nächsten Schritt übersetzt.", "Your language choice is saved on this device. More app sections will be translated in the next step."),
+            appText(language, "Deine Sprachauswahl wird auf diesem Gerät gespeichert. Deine Familieninhalte bleiben unverändert.", "Your language choice is saved on this device. Your family content remains unchanged."),
             color = Muted, fontSize = 12.sp
         )
     }
