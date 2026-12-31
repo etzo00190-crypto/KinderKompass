@@ -2563,11 +2563,11 @@ private fun TaskCard(task: TaskItem, onToggle: () -> Unit, onEdit: () -> Unit, o
             Checkbox(checked = task.done, onCheckedChange = { onToggle() }, colors = CheckboxDefaults.colors(checkedColor = Turquoise))
             Column(Modifier.weight(1f)) {
                 Text(task.title, color = Navy, fontWeight = FontWeight.SemiBold)
-                Text((listOf(task.due.takeIf { it.isNotBlank() }, task.assignedTo, childLabel?.let { "Kind: $it" }, task.recurrence.takeIf { it != "none" }?.let { "Wiederholt: ${recurrenceLabel(it)}" })).filterNotNull().joinToString(" · "), color = Muted, fontSize = 12.sp)
+                Text((listOf(task.due.takeIf { it.isNotBlank() }, task.assignedTo, childLabel?.let { appText(LocalAppLanguage.current, "Kind: $it", "Child: $it") }, task.recurrence.takeIf { it != "none" }?.let { appText(LocalAppLanguage.current, "Wiederholt: ${recurrenceLabel(it, LocalAppLanguage.current)}", "Repeats: ${recurrenceLabel(it, LocalAppLanguage.current)}") })).filterNotNull().joinToString(" · "), color = Muted, fontSize = 12.sp)
             }
             if (task.done) Icon(Icons.Default.CheckCircle, null, tint = Turquoise)
-            IconButton(onClick = onEdit) { Icon(Icons.Default.Edit, "Aufgabe bearbeiten", tint = Turquoise) }
-            IconButton(onClick = onDelete) { Icon(Icons.Default.Delete, "Aufgabe löschen", tint = Muted) }
+            IconButton(onClick = onEdit) { Icon(Icons.Default.Edit, localizedText(LocalAppLanguage.current, "Aufgabe bearbeiten"), tint = Turquoise) }
+            IconButton(onClick = onDelete) { Icon(Icons.Default.Delete, localizedText(LocalAppLanguage.current, "Aufgabe löschen"), tint = Muted) }
         }
     }
 }
@@ -2606,12 +2606,12 @@ private fun EventCard(event: CalendarEntry, onEdit: () -> Unit, onDelete: () -> 
             Spacer(Modifier.width(12.dp))
             Column {
                 Text(event.title, color = Navy, fontWeight = FontWeight.Bold)
-                Text(event.date + if (event.recurrence != "none") " · ${recurrenceLabel(event.recurrence)}" else "", color = Turquoise, fontWeight = FontWeight.Medium, fontSize = 13.sp)
+                Text(event.date + if (event.recurrence != "none") " · ${recurrenceLabel(event.recurrence, LocalAppLanguage.current)}" else "", color = Turquoise, fontWeight = FontWeight.Medium, fontSize = 13.sp)
                 childLabel?.let { Text(localizedText(LocalAppLanguage.current, "Kind: $it"), color = Turquoise, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
                 if (event.note.isNotBlank()) Text(event.note, color = Muted, fontSize = 12.sp)
             }
-            IconButton(onClick = onEdit) { Icon(Icons.Default.Edit, "Termin bearbeiten", tint = Turquoise) }
-            IconButton(onClick = onDelete) { Icon(Icons.Default.Delete, "Termin löschen", tint = Muted) }
+            IconButton(onClick = onEdit) { Icon(Icons.Default.Edit, localizedText(LocalAppLanguage.current, "Termin bearbeiten"), tint = Turquoise) }
+            IconButton(onClick = onDelete) { Icon(Icons.Default.Delete, localizedText(LocalAppLanguage.current, "Termin löschen"), tint = Muted) }
         }
     }
 }
@@ -3005,9 +3005,9 @@ private fun EmptyState(title: String, description: String, icon: androidx.compos
     Column(Modifier.fillMaxSize().padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         Icon(icon, null, tint = Turquoise, modifier = Modifier.size(54.dp))
         Spacer(Modifier.height(14.dp))
-        Text(title, color = Navy, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Text(localizedText(LocalAppLanguage.current, title), color = Navy, fontSize = 20.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(6.dp))
-        Text(description, color = Muted, fontSize = 14.sp)
+        Text(localizedText(LocalAppLanguage.current, description), color = Muted, fontSize = 14.sp)
     }
 }
 
