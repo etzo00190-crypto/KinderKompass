@@ -1537,6 +1537,7 @@ private fun KinderkompassApp() {
     }
 }
 
+}
 
 @Composable
 private fun KinderKompassLogo(modifier: Modifier = Modifier) {
