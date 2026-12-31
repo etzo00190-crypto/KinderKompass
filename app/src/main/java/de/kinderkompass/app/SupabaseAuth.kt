@@ -304,12 +304,13 @@ internal fun FamilyScreen(
     var childToArchive by remember { mutableStateOf<ChildProfile?>(null) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val currentLanguage = LocalAppLanguage.current
     val shareInvite: (String) -> Unit = { code ->
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
-            putExtra(Intent.EXTRA_TEXT, appText(LocalAppLanguage.current, "Du bist zu unserer KinderKomPass-Familie eingeladen. Öffne KinderKomPass und gib diesen Einladungscode ein: $code", "You are invited to our KinderKomPass family. Open KinderKomPass and enter this invitation code: $code"))
+            putExtra(Intent.EXTRA_TEXT, appText(currentLanguage, "Du bist zu unserer KinderKomPass-Familie eingeladen. Öffne KinderKomPass und gib diesen Einladungscode ein: $code", "You are invited to our KinderKomPass family. Open KinderKomPass and enter this invitation code: $code"))
         }
-        context.startActivity(Intent.createChooser(intent, localizedText(LocalAppLanguage.current, "Einladung teilen")))
+        context.startActivity(Intent.createChooser(intent, localizedText(currentLanguage, "Einladung teilen")))
     }
 
     if (signedInEmail != null) {
