@@ -521,7 +521,7 @@ class MainActivity : FragmentActivity() {
             })
         val english = AppLanguage.load(this) == AppLanguage.ENGLISH
         val info = BiometricPrompt.PromptInfo.Builder()
-            .setTitle(if (english) "Unlock KinderKomPass" else "KinderKomPass entsperren")
+            .setTitle(if (english) "Unlock JADENORA Kids" else "JADENORA Kids entsperren")
             .setSubtitle(if (english) "Confirm your identity with fingerprint or device PIN." else "Bestätige deine Identität mit Fingerabdruck oder Geräte-PIN.")
             .setAllowedAuthenticators(authenticators)
             .build()
@@ -1079,7 +1079,7 @@ private fun KinderkompassApp() {
                     KinderKompassLogo(Modifier.size(58.dp))
                     Spacer(Modifier.width(13.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(localizedText(LocalAppLanguage.current, "KINDERKOMPASS"), color = Turquoise, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                        Text(localizedText(LocalAppLanguage.current, "JADENORA KIDS"), color = Turquoise, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                         Text(if (selected == 4) moreSection else tabs[selected].title, color = Navy, fontSize = 28.sp, fontWeight = FontWeight.Bold)
                         if (signedInEmail != null) {
                             val status = when {
@@ -1544,7 +1544,7 @@ private fun KinderkompassApp() {
 private fun KinderKompassLogo(modifier: Modifier = Modifier) {
     Image(
         painter = painterResource(id = R.drawable.ic_launcher_original),
-        contentDescription = "KinderKomPass – Organisieren, Planen, Gemeinsam",
+        contentDescription = "JADENORA Kids – Organisieren, Planen, Gemeinsam",
         modifier = modifier,
         contentScale = ContentScale.Fit
     )
@@ -1748,7 +1748,7 @@ private fun HomeScreen(
                         Spacer(Modifier.width(14.dp))
                         Column(Modifier.weight(1f)) {
                             Text(localizedText(LocalAppLanguage.current, "Foto hinzufügen – wir sortieren den Rest."), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                            Text(localizedText(LocalAppLanguage.current, "Wähle deine Fotos direkt hier aus. KinderKomPass erkennt wichtige Informationen und schlägt Dokumente, Aufgaben und Termine vor."), color = Color.White.copy(alpha = .9f), fontSize = 13.sp)
+                            Text(localizedText(LocalAppLanguage.current, "Wähle deine Fotos direkt hier aus. JADENORA Kids erkennt wichtige Informationen und schlägt Dokumente, Aufgaben und Termine vor."), color = Color.White.copy(alpha = .9f), fontSize = 13.sp)
                         }
                     }
                     Button(onClick = onAddPhotos, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Turquoise)) {
@@ -1983,7 +1983,7 @@ private fun DataExportScreen(
                 }
                 Divider(color = Color(0xFFE6EDF3))
                 Text(localizedText(LocalAppLanguage.current, "Sicherung wiederherstellen"), color = Navy, fontWeight = FontWeight.Bold)
-                Text(localizedText(LocalAppLanguage.current, "Wähle eine zuvor erstellte KinderKomPass-JSON-Datei. Der Import ergänzt nur Einträge mit bisher unbekannten IDs; vorhandene Einträge bleiben unverändert."), color = Muted, fontSize = 13.sp)
+                Text(localizedText(LocalAppLanguage.current, "Wähle eine zuvor erstellte JADENORA Kids-JSON-Datei. Der Import ergänzt nur Einträge mit bisher unbekannten IDs; vorhandene Einträge bleiben unverändert."), color = Muted, fontSize = 13.sp)
                 OutlinedButton(onClick = { openBackupFile.launch(arrayOf("application/json", "text/plain", "*/*")) }, modifier = Modifier.fillMaxWidth()) {
                     Text(localizedText(LocalAppLanguage.current, "Sicherungsdatei auswählen"))
                 }
@@ -2069,7 +2069,7 @@ private fun LanguageSettingsScreen(language: AppLanguage, onLanguageChange: (App
     ) {
         Text(appText(language, "App-Sprache", "App language"), color = Navy, fontSize = 21.sp, fontWeight = FontWeight.Bold)
         Text(
-            appText(language, "Wähle die Sprache für die KinderKomPass-Oberfläche. Deine Familieninhalte bleiben unverändert.", "Choose the language for the KinderKomPass interface. Your family data stays unchanged."),
+            appText(language, "Wähle die Sprache für die JADENORA Kids-Oberfläche. Deine Familieninhalte bleiben unverändert.", "Choose the language for the KinderKomPass interface. Your family data stays unchanged."),
             color = Muted, fontSize = 14.sp
         )
         AppLanguage.entries.forEach { option ->
@@ -2222,7 +2222,7 @@ private fun DeveloperAnalyticsScreen(token: String) {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Text(localizedText(LocalAppLanguage.current, "KinderKomPass · Betreiber"), color = Navy, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text(localizedText(LocalAppLanguage.current, "JADENORA Kids · Betreiber"), color = Navy, fontSize = 18.sp, fontWeight = FontWeight.Bold)
             Text(localizedText(LocalAppLanguage.current, "Aggregierte Nutzungszahlen. Keine Familien- oder Dokumentinhalte."), color = Muted, fontSize = 13.sp)
         }
         item {
@@ -2956,7 +2956,7 @@ private fun AppLockSettingsScreen(context: Context) {
                         }
                     )
                 }
-                Text(localizedText(LocalAppLanguage.current, "Wenn aktiviert, verlangt KinderKomPass beim Öffnen und bei der Rückkehr zur App eine Bestätigung per Fingerabdruck oder Geräte-PIN."), color = Muted, fontSize = 14.sp)
+                Text(localizedText(LocalAppLanguage.current, "Wenn aktiviert, verlangt JADENORA Kids beim Öffnen und bei der Rückkehr zur App eine Bestätigung per Fingerabdruck oder Geräte-PIN."), color = Muted, fontSize = 14.sp)
                 if (lockAvailable) {
                     Text(localizedText(LocalAppLanguage.current, "Gerätesperre verfügbar. Die App-Sperre kann ein- und ausgeschaltet werden."), color = Turquoise, fontSize = 12.sp)
                 } else {
