@@ -1078,7 +1078,7 @@ private fun KinderkompassApp() {
                     KinderKompassLogo(Modifier.size(58.dp))
                     Spacer(Modifier.width(13.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("KINDERKOMPASS", color = Turquoise, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                        Text(localizedText(LocalAppLanguage.current, "KINDERKOMPASS"), color = Turquoise, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                         Text(if (selected == 4) moreSection else tabs[selected].title, color = Navy, fontSize = 28.sp, fontWeight = FontWeight.Bold)
                         if (signedInEmail != null) {
                             val status = when {
@@ -1244,7 +1244,7 @@ private fun KinderkompassApp() {
                                 TextButton(onClick = { moreSection = "Übersicht" }, modifier = Modifier.padding(horizontal = 16.dp)) {
                                     Icon(Icons.Default.ArrowBack, contentDescription = null)
                                     Spacer(Modifier.width(6.dp))
-                                    Text("Zurück zu Mehr")
+                                    Text(localizedText(LocalAppLanguage.current, "Zurück zu Mehr"))
                                 }
                                 when (moreSection) {
                                     "Sprache" -> LanguageSettingsScreen(language = appLanguage, onLanguageChange = { selectedLanguage ->
@@ -1432,7 +1432,7 @@ private fun KinderkompassApp() {
         if (showConflictDialog) {
             AlertDialog(
                 onDismissRequest = { },
-                title = { Text("Änderungskonflikt", color = Navy, fontWeight = FontWeight.Bold) },
+                title = { Text(localizedText(LocalAppLanguage.current, "Änderungskonflikt"), color = Navy, fontWeight = FontWeight.Bold) },
                 text = {
                     val details = remember(tasks.toList(), events.toList(), documents.toList(), deletedRecords.toList(), conflictCloudTasks, conflictCloudEvents, conflictCloudDocuments, conflictCloudDeleted) {
                         buildConflictDetails(
@@ -1443,13 +1443,13 @@ private fun KinderkompassApp() {
                         )
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Eintrag für Eintrag vergleichen. Gezeigt werden nur Inhalte, die voneinander abweichen.", color = Muted)
+                        Text(localizedText(LocalAppLanguage.current, "Eintrag für Eintrag vergleichen. Gezeigt werden nur Inhalte, die voneinander abweichen."), color = Muted)
                         Text("Lokale Fassung: ${tasks.size} Aufgaben · ${events.size} Termine · ${documents.size} Dokumente", color = Navy, fontWeight = FontWeight.SemiBold)
                         Text("Cloud-Fassung: ${conflictCloudTasks.size} Aufgaben · ${conflictCloudEvents.size} Termine · ${conflictCloudDocuments.size} Dokumente · ${conflictCloudChildren.size} Kinder", color = Navy, fontWeight = FontWeight.SemiBold)
                         Divider(color = SoftBackground)
                         Text("INHALTSVERGLEICH · ${details.size} Unterschiede", color = Navy, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         if (details.isEmpty()) {
-                            Text("Keine Feldunterschiede gefunden. Es gibt möglicherweise nur abweichende Versionsstände.", color = Muted, fontSize = 13.sp)
+                            Text(localizedText(LocalAppLanguage.current, "Keine Feldunterschiede gefunden. Es gibt möglicherweise nur abweichende Versionsstände."), color = Muted, fontSize = 13.sp)
                         } else {
                             LazyColumn(Modifier.heightIn(max = 300.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 items(details) { detail ->
@@ -1459,7 +1459,7 @@ private fun KinderkompassApp() {
                                 }
                             }
                         }
-                        Text("Wähle danach, welche vollständige Fassung für die Familie gelten soll.", color = Muted, fontSize = 12.sp)
+                        Text(localizedText(LocalAppLanguage.current, "Wähle danach, welche vollständige Fassung für die Familie gelten soll."), color = Muted, fontSize = 12.sp)
                     }
                 },
                 confirmButton = {
@@ -1479,7 +1479,7 @@ private fun KinderkompassApp() {
                         localChangesPending = false
                         LocalStore.saveSyncPending(context, activeLocalScope, false)
                         syncError = null
-                    }) { Text("Cloud-Fassung übernehmen", color = Turquoise) }
+                    }) { Text(localizedText(LocalAppLanguage.current, "Cloud-Fassung übernehmen"), color = Turquoise) }
                 },
                 dismissButton = {
                     TextButton(onClick = {
@@ -1530,7 +1530,7 @@ private fun KinderkompassApp() {
                                 }
                             }
                         }
-                    }) { Text("Lokale Fassung behalten", color = Navy) }
+                    }) { Text(localizedText(LocalAppLanguage.current, "Lokale Fassung behalten"), color = Navy) }
                 }
             )
         }
@@ -1561,8 +1561,8 @@ private fun ChildOverviewScreen(children: List<ChildProfile>, tasks: List<TaskIt
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
-            Text("Alles pro Kind im Blick", color = Navy, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-            Text("Aufgaben, Termine und Dokumente sind hier nach Kinderprofilen gesammelt.", color = Muted, fontSize = 13.sp)
+            Text(localizedText(LocalAppLanguage.current, "Alles pro Kind im Blick"), color = Navy, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text(localizedText(LocalAppLanguage.current, "Aufgaben, Termine und Dokumente sind hier nach Kinderprofilen gesammelt."), color = Muted, fontSize = 13.sp)
         }
         if (activeChildren.isEmpty()) {
             item { EmptyState("Noch keine Kinderprofile", "Lege zuerst unter Familie ein Kinderprofil an. Danach erscheinen hier die zugeordneten Inhalte.", Icons.Default.Face) }
@@ -1587,8 +1587,8 @@ private fun ChildOverviewScreen(children: List<ChildProfile>, tasks: List<TaskIt
                         Text("${childDocuments.size} Dokumente", color = Navy, fontSize = 12.sp)
                     }
                     Divider(color = SoftBackground)
-                    Text("AUFGABEN", color = Turquoise, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    if (childTasks.isEmpty()) Text("Keine zugeordneten Aufgaben.", color = Muted, fontSize = 12.sp)
+                    Text(localizedText(LocalAppLanguage.current, "AUFGABEN"), color = Turquoise, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    if (childTasks.isEmpty()) Text(localizedText(LocalAppLanguage.current, "Keine zugeordneten Aufgaben."), color = Muted, fontSize = 12.sp)
                     childTasks.forEach { task ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(if (task.done) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked, null, tint = if (task.done) Turquoise else Muted, modifier = Modifier.size(17.dp))
@@ -1599,16 +1599,16 @@ private fun ChildOverviewScreen(children: List<ChildProfile>, tasks: List<TaskIt
                             }
                         }
                     }
-                    Text("TERMINE", color = Turquoise, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    if (childEvents.isEmpty()) Text("Keine zugeordneten Termine.", color = Muted, fontSize = 12.sp)
+                    Text(localizedText(LocalAppLanguage.current, "TERMINE"), color = Turquoise, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    if (childEvents.isEmpty()) Text(localizedText(LocalAppLanguage.current, "Keine zugeordneten Termine."), color = Muted, fontSize = 12.sp)
                     childEvents.sortedBy { it.date }.forEach { event ->
                         Column {
                             Text(event.title, color = Navy, fontSize = 13.sp)
                             Text(event.date, color = Muted, fontSize = 11.sp)
                         }
                     }
-                    Text("DOKUMENTE", color = Turquoise, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    if (childDocuments.isEmpty()) Text("Keine zugeordneten Dokumente.", color = Muted, fontSize = 12.sp)
+                    Text(localizedText(LocalAppLanguage.current, "DOKUMENTE"), color = Turquoise, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    if (childDocuments.isEmpty()) Text(localizedText(LocalAppLanguage.current, "Keine zugeordneten Dokumente."), color = Muted, fontSize = 12.sp)
                     childDocuments.forEach { document ->
                         Column {
                             Text(document.title, color = Navy, fontSize = 13.sp)
@@ -1622,15 +1622,15 @@ private fun ChildOverviewScreen(children: List<ChildProfile>, tasks: List<TaskIt
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Text("Noch keinem Kind zugeordnet", color = Navy, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Text(localizedText(LocalAppLanguage.current, "Noch keinem Kind zugeordnet"), color = Navy, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                         Text("${unassignedTasks.size} Aufgaben · ${unassignedEvents.size} Termine · ${unassignedDocuments.size} Dokumente", color = Muted, fontSize = 12.sp)
-                        Text("Diese Einträge bleiben erhalten und können später einem Kind zugeordnet werden.", color = Muted, fontSize = 12.sp)
+                        Text(localizedText(LocalAppLanguage.current, "Diese Einträge bleiben erhalten und können später einem Kind zugeordnet werden."), color = Muted, fontSize = 12.sp)
                     }
                 }
             }
         }
         if (archivedChildren.isNotEmpty()) {
-            item { Text("Archivierte Kinder", color = Muted, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
+            item { Text(localizedText(LocalAppLanguage.current, "Archivierte Kinder"), color = Muted, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
             items(archivedChildren, key = { "archived-${it.id}" }) { child ->
                 val linkedCount = tasks.count { it.childId == child.id } + events.count { it.childId == child.id } + documents.count { it.childId == child.id }
                 Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
@@ -1638,10 +1638,10 @@ private fun ChildOverviewScreen(children: List<ChildProfile>, tasks: List<TaskIt
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(child.firstName, color = Navy, fontWeight = FontWeight.SemiBold)
-                                Text("$linkedCount verknüpfte Einträge · Archiviert", color = Muted, fontSize = 12.sp)
+                                Text(localizedText(LocalAppLanguage.current, "$linkedCount verknüpfte Einträge · Archiviert"), color = Muted, fontSize = 12.sp)
                             }
                             TextButton(onClick = { onRestoreChild(child.id) }) {
-                                Text("Wiederherstellen", color = Turquoise)
+                                Text(localizedText(LocalAppLanguage.current, "Wiederherstellen"), color = Turquoise)
                             }
                         }
                     }
@@ -1748,23 +1748,23 @@ private fun HomeScreen(
                         Icon(Icons.Default.PhotoCamera, contentDescription = null, tint = Turquoise, modifier = Modifier.size(38.dp))
                         Spacer(Modifier.width(14.dp))
                         Column(Modifier.weight(1f)) {
-                            Text("Foto hinzufügen – wir sortieren den Rest.", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                            Text("Wähle deine Fotos direkt hier aus. KinderKomPass erkennt wichtige Informationen und schlägt Dokumente, Aufgaben und Termine vor.", color = Color.White.copy(alpha = .9f), fontSize = 13.sp)
+                            Text(localizedText(LocalAppLanguage.current, "Foto hinzufügen – wir sortieren den Rest."), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            Text(localizedText(LocalAppLanguage.current, "Wähle deine Fotos direkt hier aus. KinderKomPass erkennt wichtige Informationen und schlägt Dokumente, Aufgaben und Termine vor."), color = Color.White.copy(alpha = .9f), fontSize = 13.sp)
                         }
                     }
                     Button(onClick = onAddPhotos, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Turquoise)) {
                         Icon(Icons.Default.AddAPhoto, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
-                        Text("Fotos hinzufügen")
+                        Text(localizedText(LocalAppLanguage.current, "Fotos hinzufügen"))
                     }
                 }
             }
         }
-        item { Text("Dein Überblick", color = Navy, fontSize = 19.sp, fontWeight = FontWeight.Bold) }
+        item { Text(localizedText(LocalAppLanguage.current, "Dein Überblick"), color = Navy, fontSize = 19.sp, fontWeight = FontWeight.Bold) }
         item { SummaryCard("Nächste Termine", upcomingEvents.size.toString(), "heute und in der Zukunft", Icons.Default.CalendarMonth, onClick = onOpenCalendar) }
         item { SummaryCard("Offene Aufgaben", priorityTasks.size.toString(), "noch zu erledigen", Icons.Default.CheckCircle, onClick = onOpenTasks) }
         item { SummaryCard("Dokumente", documents.size.toString(), "gespeicherte Notizen und Hinweise", Icons.Default.Folder, onClick = onOpenDocuments) }
-        if (upcomingEvents.isNotEmpty()) item { Text("Als Nächstes", color = Navy, fontWeight = FontWeight.Bold) }
+        if (upcomingEvents.isNotEmpty()) item { Text(localizedText(LocalAppLanguage.current, "Als Nächstes"), color = Navy, fontWeight = FontWeight.Bold) }
         items(upcomingEvents.take(3), key = { it.id }) { event ->
             HomePreviewCard(
                 title = event.title,
@@ -1773,7 +1773,7 @@ private fun HomeScreen(
                 onClick = onOpenCalendar
             )
         }
-        if (priorityTasks.isNotEmpty()) item { Text("Offene Aufgaben – zuerst die dringendsten", color = Navy, fontWeight = FontWeight.Bold) }
+        if (priorityTasks.isNotEmpty()) item { Text(localizedText(LocalAppLanguage.current, "Offene Aufgaben – zuerst die dringendsten"), color = Navy, fontWeight = FontWeight.Bold) }
         items(priorityTasks.take(3), key = { it.id }) { task ->
             val due = DateNormalizer.parse(task.due)
             val overdue = due != null && due.isBefore(today)
@@ -1953,10 +1953,10 @@ private fun DataExportScreen(
         Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Icon(Icons.Default.FileDownload, null, tint = Turquoise, modifier = Modifier.size(34.dp))
-                Text("Familieninformationen exportieren", color = Navy, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                Text("Speichere Aufgaben, Termine, Kinderprofile und Dokumentnotizen als JSON-Datei. Du kannst sie anschließend selbst sichern oder weiterverarbeiten.", color = Muted, fontSize = 14.sp)
-                Text("Erkannte Dokumenttexte und Notizen sind enthalten. Original-PDFs und -Bilder werden nicht in diese Datei kopiert.", color = Muted, fontSize = 13.sp)
-                if (changesPending) Text("Es gibt noch nicht vollständig abgeglichene Änderungen. Der Export enthält den aktuell auf diesem Gerät gespeicherten Stand.", color = Color(0xFF9A6500), fontSize = 13.sp)
+                Text(localizedText(LocalAppLanguage.current, "Familieninformationen exportieren"), color = Navy, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                Text(localizedText(LocalAppLanguage.current, "Speichere Aufgaben, Termine, Kinderprofile und Dokumentnotizen als JSON-Datei. Du kannst sie anschließend selbst sichern oder weiterverarbeiten."), color = Muted, fontSize = 14.sp)
+                Text(localizedText(LocalAppLanguage.current, "Erkannte Dokumenttexte und Notizen sind enthalten. Original-PDFs und -Bilder werden nicht in diese Datei kopiert."), color = Muted, fontSize = 13.sp)
+                if (changesPending) Text(localizedText(LocalAppLanguage.current, "Es gibt noch nicht vollständig abgeglichene Änderungen. Der Export enthält den aktuell auf diesem Gerät gespeicherten Stand."), color = Color(0xFF9A6500), fontSize = 13.sp)
                 Button(onClick = {
                     val root = JSONObject()
                         .put("format", "KinderKomPass-Export")
@@ -1980,17 +1980,17 @@ private fun DataExportScreen(
                 }, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Default.FileDownload, null)
                     Spacer(Modifier.width(8.dp))
-                    Text("Kompletten Datenexport erstellen")
+                    Text(localizedText(LocalAppLanguage.current, "Kompletten Datenexport erstellen"))
                 }
                 Divider(color = Color(0xFFE6EDF3))
-                Text("Sicherung wiederherstellen", color = Navy, fontWeight = FontWeight.Bold)
-                Text("Wähle eine zuvor erstellte KinderKomPass-JSON-Datei. Der Import ergänzt nur Einträge mit bisher unbekannten IDs; vorhandene Einträge bleiben unverändert.", color = Muted, fontSize = 13.sp)
+                Text(localizedText(LocalAppLanguage.current, "Sicherung wiederherstellen"), color = Navy, fontWeight = FontWeight.Bold)
+                Text(localizedText(LocalAppLanguage.current, "Wähle eine zuvor erstellte KinderKomPass-JSON-Datei. Der Import ergänzt nur Einträge mit bisher unbekannten IDs; vorhandene Einträge bleiben unverändert."), color = Muted, fontSize = 13.sp)
                 OutlinedButton(onClick = { openBackupFile.launch(arrayOf("application/json", "text/plain", "*/*")) }, modifier = Modifier.fillMaxWidth()) {
-                    Text("Sicherungsdatei auswählen")
+                    Text(localizedText(LocalAppLanguage.current, "Sicherungsdatei auswählen"))
                 }
                 restorePreview?.let { preview ->
                     Text(preview, color = Navy, fontSize = 13.sp)
-                    Text("Achtung: Original-PDFs und -Bilder sowie Cloud-Speicherdateien sind nicht Bestandteil dieser Sicherung.", color = Color(0xFF9A6500), fontSize = 12.sp)
+                    Text(localizedText(LocalAppLanguage.current, "Achtung: Original-PDFs und -Bilder sowie Cloud-Speicherdateien sind nicht Bestandteil dieser Sicherung."), color = Color(0xFF9A6500), fontSize = 12.sp)
                     Button(onClick = {
                         try {
                             message = onImport(restoreBundle ?: throw IllegalStateException("Keine geprüfte Sicherung ausgewählt."))
@@ -1999,11 +1999,11 @@ private fun DataExportScreen(
                         } catch (e: Exception) {
                             message = e.message ?: "Die Sicherung konnte nicht importiert werden."
                         }
-                    }, modifier = Modifier.fillMaxWidth()) { Text("Geprüfte Daten wiederherstellen") }
+                    }, modifier = Modifier.fillMaxWidth()) { Text(localizedText(LocalAppLanguage.current, "Geprüfte Daten wiederherstellen")) }
                 }
                 Divider(color = Color(0xFFE6EDF3))
-                Text("Kalender für andere Apps", color = Navy, fontWeight = FontWeight.Bold)
-                Text("Exportiere eure Termine und offenen Aufgaben mit Datum als Kalenderdatei (.ics), zum Beispiel für Google Kalender oder den Android-Kalender.", color = Muted, fontSize = 13.sp)
+                Text(localizedText(LocalAppLanguage.current, "Kalender für andere Apps"), color = Navy, fontWeight = FontWeight.Bold)
+                Text(localizedText(LocalAppLanguage.current, "Exportiere eure Termine und offenen Aufgaben mit Datum als Kalenderdatei (.ics), zum Beispiel für Google Kalender oder den Android-Kalender."), color = Muted, fontSize = 13.sp)
                 OutlinedButton(onClick = {
                     fun escapeIcs(value: String): String = value
                         .replace("\\", "\\\\")
@@ -2053,7 +2053,7 @@ private fun DataExportScreen(
                 }, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Default.CalendarMonth, null)
                     Spacer(Modifier.width(8.dp))
-                    Text("Kalenderdatei erstellen")
+                    Text(localizedText(LocalAppLanguage.current, "Kalenderdatei erstellen"))
                 }
                 message?.let { Text(it, color = if (it.contains("erfolgreich")) Turquoise else Muted, fontSize = 13.sp) }
             }
@@ -2112,9 +2112,9 @@ private fun MoreHubScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Text("Weitere Bereiche", color = Navy, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text(localizedText(LocalAppLanguage.current, "Weitere Bereiche"), color = Navy, fontSize = 18.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(4.dp))
-            Text("Alles rund um eure Familienorganisation an einem Ort.", color = Muted, fontSize = 14.sp)
+            Text(localizedText(LocalAppLanguage.current, "Alles rund um eure Familienorganisation an einem Ort."), color = Muted, fontSize = 14.sp)
         }
         item { MoreMenuCard("Dokumente", "Briefe, PDFs und erkannte Hinweise", Icons.Default.Folder, onDocuments) }
         item { MoreMenuCard("Kinder", "Profile und zugeordnete Einträge", Icons.Default.Face, onChildren) }
@@ -2138,6 +2138,33 @@ private fun MoreMenuCard(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     onClick: () -> Unit
 ) {
+    val language = LocalAppLanguage.current
+    val translatedTitle = when (title) {
+        "Dokumente" -> appText(language, title, "Documents")
+        "Kinder" -> appText(language, title, "Children")
+        "Statistik" -> appText(language, title, "Statistics")
+        "Entwicklerstatistik" -> appText(language, title, "Developer statistics")
+        "Sprache / Language" -> appText(language, title, "Language")
+        "Sicherheit" -> appText(language, title, "Security")
+        "Datenexport" -> appText(language, title, "Data export")
+        "Impressum" -> appText(language, title, "Legal notice")
+        "Datenschutzerklärung" -> appText(language, title, "Privacy policy")
+        "Konto löschen" -> appText(language, title, "Delete account")
+        else -> title
+    }
+    val translatedDescription = when (description) {
+        "Briefe, PDFs und erkannte Hinweise" -> appText(language, description, "Letters, PDFs and detected information")
+        "Profile und zugeordnete Einträge" -> appText(language, description, "Profiles and assigned entries")
+        "Aufgaben, Termine und Familienübersicht" -> appText(language, description, "Tasks, appointments and family overview")
+        "Installationen und aggregierte Nutzungszahlen" -> appText(language, description, "Installs and aggregated usage figures")
+        "Deutsch oder English auswählen" -> appText(language, description, "Choose Deutsch or English")
+        "App-Sperre und Privatsphäre" -> appText(language, description, "App lock and privacy")
+        "Eure Familieninformationen als Datei sichern" -> appText(language, description, "Save your family information as a file")
+        "Anbieterkennzeichnung und Kontakt" -> appText(language, description, "Provider details and contact")
+        "Informationen zur Verarbeitung eurer Daten" -> appText(language, description, "Information about how your data is processed")
+        "Löschung deines Elternkontos und deiner zugehörigen Daten beantragen" -> appText(language, description, "Request deletion of your parent account and associated data")
+        else -> description
+    }
     Card(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
         colors = CardDefaults.cardColors(containerColor = Color.White),
@@ -2158,8 +2185,8 @@ private fun MoreMenuCard(
             }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(title, color = Navy, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
-                Text(description, color = Muted, fontSize = 12.sp)
+                Text(translatedTitle, color = Navy, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+                Text(translatedDescription, color = Muted, fontSize = 12.sp)
             }
             Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Turquoise)
         }
@@ -2196,20 +2223,20 @@ private fun DeveloperAnalyticsScreen(token: String) {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Text("KinderKomPass · Betreiber", color = Navy, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-            Text("Aggregierte Nutzungszahlen. Keine Familien- oder Dokumentinhalte.", color = Muted, fontSize = 13.sp)
+            Text(localizedText(LocalAppLanguage.current, "KinderKomPass · Betreiber"), color = Navy, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text(localizedText(LocalAppLanguage.current, "Aggregierte Nutzungszahlen. Keine Familien- oder Dokumentinhalte."), color = Muted, fontSize = 13.sp)
         }
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = { refresh++ }, enabled = !loading) {
                     Icon(Icons.Default.Refresh, contentDescription = null)
                     Spacer(Modifier.width(6.dp))
-                    Text("Aktualisieren")
+                    Text(localizedText(LocalAppLanguage.current, "Aktualisieren"))
                 }
             }
         }
         if (loading) {
-            item { Text("Statistik wird geladen …", color = Muted) }
+            item { Text(localizedText(LocalAppLanguage.current, "Statistik wird geladen …"), color = Muted) }
         } else if (error != null) {
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
@@ -2222,7 +2249,7 @@ private fun DeveloperAnalyticsScreen(token: String) {
             item { SummaryCard("Aktive Nutzer im Monat", data.optLong("mau_current_month").toString(), "Seit Monatsbeginn (UTC)", Icons.Default.PeopleAlt) }
             item { SummaryCard("App-Aufrufe insgesamt", data.optLong("app_opens_total").toString(), "App-Starts nach Anmeldung", Icons.Default.OpenInNew) }
             item {
-                Text("Letzte 30 Tage", color = Navy, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(localizedText(LocalAppLanguage.current, "Letzte 30 Tage"), color = Navy, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 val daily = data.optJSONArray("daily") ?: JSONArray()
                 Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     for (i in 0 until daily.length()) {
@@ -2235,7 +2262,7 @@ private fun DeveloperAnalyticsScreen(token: String) {
                 }
             }
             item {
-                Text("Letzte 12 Monate", color = Navy, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(localizedText(LocalAppLanguage.current, "Letzte 12 Monate"), color = Navy, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 val monthly = data.optJSONArray("monthly") ?: JSONArray()
                 Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     for (i in 0 until monthly.length()) {
@@ -2248,14 +2275,14 @@ private fun DeveloperAnalyticsScreen(token: String) {
                 }
             }
             item {
-                Text("Funktionsnutzung insgesamt", color = Navy, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(localizedText(LocalAppLanguage.current, "Funktionsnutzung insgesamt"), color = Navy, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 val totals = featureSummary?.optJSONObject("totals") ?: JSONObject()
                 SummaryCard("Dokumente hinzugefügt", totals.optLong("documents").toString(), "Gesamt", Icons.Default.Description)
                 SummaryCard("Aufgaben erstellt", totals.optLong("tasks").toString(), "Gesamt", Icons.Default.CheckCircle)
                 SummaryCard("Termine erstellt", totals.optLong("calendar_events").toString(), "Gesamt", Icons.Default.Event)
             }
             item {
-                Text("Funktionsnutzung · letzte 30 Tage", color = Navy, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(localizedText(LocalAppLanguage.current, "Funktionsnutzung · letzte 30 Tage"), color = Navy, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 val dailyFeatures = featureSummary?.optJSONArray("daily") ?: JSONArray()
                 Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     for (i in 0 until dailyFeatures.length()) {
@@ -2265,7 +2292,7 @@ private fun DeveloperAnalyticsScreen(token: String) {
                 }
             }
             item {
-                Text("Funktionsnutzung · letzte 12 Monate", color = Navy, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(localizedText(LocalAppLanguage.current, "Funktionsnutzung · letzte 12 Monate"), color = Navy, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 val monthlyFeatures = featureSummary?.optJSONArray("monthly") ?: JSONArray()
                 Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     for (i in 0 until monthlyFeatures.length()) {
@@ -2275,7 +2302,7 @@ private fun DeveloperAnalyticsScreen(token: String) {
                 }
             }
             item {
-                Text("Hinweis: Installationen werden erst nach der ersten Anmeldung erfasst. Downloads aus dem Play Store sind hier nicht enthalten.", color = Muted, fontSize = 12.sp)
+                Text(localizedText(LocalAppLanguage.current, "Hinweis: Installationen werden erst nach der ersten Anmeldung erfasst. Downloads aus dem Play Store sind hier nicht enthalten."), color = Muted, fontSize = 12.sp)
             }
         }
     }
@@ -2299,8 +2326,8 @@ private fun StatisticsScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Text("Euer Familienüberblick", color = Navy, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-            Text("Ein kompakter Überblick über eure Organisation.", color = Muted, fontSize = 13.sp)
+            Text(localizedText(LocalAppLanguage.current, "Euer Familienüberblick"), color = Navy, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text(localizedText(LocalAppLanguage.current, "Ein kompakter Überblick über eure Organisation."), color = Muted, fontSize = 13.sp)
         }
         item { SummaryCard("Offene Aufgaben", open.toString(), "noch zu erledigen", Icons.Default.CheckCircle) }
         item { SummaryCard("Erledigte Aufgaben", completed.toString(), "bereits abgeschlossen", Icons.Default.TaskAlt) }
@@ -2316,9 +2343,9 @@ private fun ChildPicker(children: List<ChildProfile>, selectedId: String?, onSel
     var expanded by remember { mutableStateOf(false) }
     val selectedName = children.firstOrNull { it.id == selectedId }?.firstName ?: "Alle Kinder / nicht zugeordnet"
     Box {
-        OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) { Text("Kind: $selectedName") }
+        OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) { Text(localizedText(LocalAppLanguage.current, "Kind: $selectedName")) }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            DropdownMenuItem(text = { Text("Alle Kinder / nicht zugeordnet") }, onClick = { onSelect(null); expanded = false })
+            DropdownMenuItem(text = { Text(localizedText(LocalAppLanguage.current, "Alle Kinder / nicht zugeordnet")) }, onClick = { onSelect(null); expanded = false })
             children.filterNot { it.archived }.forEach { child ->
                 DropdownMenuItem(text = { Text(child.firstName) }, onClick = { onSelect(child.id); expanded = false })
             }
@@ -2340,16 +2367,16 @@ private fun CalendarAddDialog(children: List<ChildProfile>, initialEvent: Calend
         title = { Text(if (initialEvent == null) "Neuer Termin" else "Termin bearbeiten", color = Navy, fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(title, { title = it.take(200) }, label = { Text("Titel des Termins") }, supportingText = { Text("${title.length}/200") }, singleLine = true)
-                OutlinedTextField(date, { date = it.take(40) }, label = { Text("Datum (z. B. 18.01.2027)") }, singleLine = true)
-                if (!recurrenceDateValid) Text("Für eine Wiederholung bitte ein gültiges Datum eingeben.", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
-                OutlinedTextField(note, { note = it.take(10000) }, label = { Text("Zusätzliche Info (optional)") }, supportingText = { Text("${note.length}/10000") })
+                OutlinedTextField(title, { title = it.take(200) }, label = { Text(localizedText(LocalAppLanguage.current, "Titel des Termins")) }, supportingText = { Text("${title.length}/200") }, singleLine = true)
+                OutlinedTextField(date, { date = it.take(40) }, label = { Text(localizedText(LocalAppLanguage.current, "Datum (z. B. 18.01.2027)")) }, singleLine = true)
+                if (!recurrenceDateValid) Text(localizedText(LocalAppLanguage.current, "Für eine Wiederholung bitte ein gültiges Datum eingeben."), color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                OutlinedTextField(note, { note = it.take(10000) }, label = { Text(localizedText(LocalAppLanguage.current, "Zusätzliche Info (optional)")) }, supportingText = { Text("${note.length}/10000") })
                 ChildPicker(children, childId) { childId = it }
                 Box { OutlinedButton(onClick = { repeatExpanded = true }, modifier = Modifier.fillMaxWidth()) { Text("Wiederholung: ${recurrenceLabel(recurrence)}") }; DropdownMenu(expanded = repeatExpanded, onDismissRequest = { repeatExpanded = false }) { listOf("none", "weekly", "monthly", "yearly").forEach { value -> DropdownMenuItem(text = { Text(recurrenceLabel(value)) }, onClick = { recurrence = value; repeatExpanded = false }) } } }
             }
         },
-        confirmButton = { TextButton(onClick = { if (title.isNotBlank() && recurrenceDateValid) onSave(title.trim(), date.trim(), note.trim(), childId, recurrence) }, enabled = title.isNotBlank() && recurrenceDateValid) { Text("Speichern", color = Turquoise) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } }
+        confirmButton = { TextButton(onClick = { if (title.isNotBlank() && recurrenceDateValid) onSave(title.trim(), date.trim(), note.trim(), childId, recurrence) }, enabled = title.isNotBlank() && recurrenceDateValid) { Text(localizedText(LocalAppLanguage.current, "Speichern"), color = Turquoise) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(localizedText(LocalAppLanguage.current, "Abbrechen")) } }
     )
 }
 
@@ -2392,8 +2419,8 @@ private fun TasksScreen(tasks: List<TaskItem>, members: List<ParentMember>, chil
                         Text("Zuständig: ${when (selectedAssignee) { null -> "Alle"; "__unassigned__" -> "Niemand"; else -> members.firstOrNull { it.id == selectedAssignee }?.label ?: "Elternteil" }}")
                     }
                     DropdownMenu(expanded = assigneeMenuExpanded, onDismissRequest = { assigneeMenuExpanded = false }) {
-                        DropdownMenuItem(text = { Text("Alle Eltern") }, onClick = { selectedAssignee = null; assigneeMenuExpanded = false })
-                        DropdownMenuItem(text = { Text("Nicht zugeteilt") }, onClick = { selectedAssignee = "__unassigned__"; assigneeMenuExpanded = false })
+                        DropdownMenuItem(text = { Text(localizedText(LocalAppLanguage.current, "Alle Eltern")) }, onClick = { selectedAssignee = null; assigneeMenuExpanded = false })
+                        DropdownMenuItem(text = { Text(localizedText(LocalAppLanguage.current, "Nicht zugeteilt")) }, onClick = { selectedAssignee = "__unassigned__"; assigneeMenuExpanded = false })
                         members.forEach { member ->
                             DropdownMenuItem(text = { Text(member.label) }, onClick = { selectedAssignee = member.id; assigneeMenuExpanded = false })
                         }
@@ -2401,17 +2428,17 @@ private fun TasksScreen(tasks: List<TaskItem>, members: List<ParentMember>, chil
                 }
             }
             Button(onClick = { showDialog = true }, colors = ButtonDefaults.buttonColors(containerColor = Turquoise)) {
-                Icon(Icons.Default.Add, null); Spacer(Modifier.width(6.dp)); Text("Hinzufügen")
+                Icon(Icons.Default.Add, null); Spacer(Modifier.width(6.dp)); Text(localizedText(LocalAppLanguage.current, "Hinzufügen"))
             }
         }
         Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                FilterChip(selected = selectedStatus == "all", onClick = { selectedStatus = "all" }, label = { Text("Alle") })
-                FilterChip(selected = selectedStatus == "open", onClick = { selectedStatus = "open" }, label = { Text("Offen") })
+                FilterChip(selected = selectedStatus == "all", onClick = { selectedStatus = "all" }, label = { Text(localizedText(LocalAppLanguage.current, "Alle")) })
+                FilterChip(selected = selectedStatus == "open", onClick = { selectedStatus = "open" }, label = { Text(localizedText(LocalAppLanguage.current, "Offen")) })
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                FilterChip(selected = selectedStatus == "overdue", onClick = { selectedStatus = "overdue" }, label = { Text("Überfällig") })
-                FilterChip(selected = selectedStatus == "done", onClick = { selectedStatus = "done" }, label = { Text("Erledigt") })
+                FilterChip(selected = selectedStatus == "overdue", onClick = { selectedStatus = "overdue" }, label = { Text(localizedText(LocalAppLanguage.current, "Überfällig")) })
+                FilterChip(selected = selectedStatus == "done", onClick = { selectedStatus = "done" }, label = { Text(localizedText(LocalAppLanguage.current, "Erledigt")) })
             }
         }
         if (tasks.isEmpty()) {
@@ -2450,26 +2477,26 @@ private fun TaskAddDialog(members: List<ParentMember>, children: List<ChildProfi
     val recurrenceDateValid = recurrence == "none" || DateNormalizer.parse(due) != null
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Neue Aufgabe", color = Navy, fontWeight = FontWeight.Bold) },
+        title = { Text(localizedText(LocalAppLanguage.current, "Neue Aufgabe"), color = Navy, fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(title, { title = it.take(200) }, label = { Text("Was ist zu erledigen?") }, supportingText = { Text("${title.length}/200") }, singleLine = true)
-                OutlinedTextField(due, { due = it.take(40) }, label = { Text("Bis wann? (z. B. 12.01.)") }, singleLine = true)
-                if (!recurrenceDateValid) Text("Für eine Wiederholung bitte ein gültiges Datum eingeben.", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                OutlinedTextField(title, { title = it.take(200) }, label = { Text(localizedText(LocalAppLanguage.current, "Was ist zu erledigen?")) }, supportingText = { Text("${title.length}/200") }, singleLine = true)
+                OutlinedTextField(due, { due = it.take(40) }, label = { Text(localizedText(LocalAppLanguage.current, "Bis wann? (z. B. 12.01.)")) }, singleLine = true)
+                if (!recurrenceDateValid) Text(localizedText(LocalAppLanguage.current, "Für eine Wiederholung bitte ein gültiges Datum eingeben."), color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
                 ChildPicker(children, selectedChildId) { selectedChildId = it }
                 Box {
                     OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) { Text(selected?.label ?: "Nicht zugeteilt") }
                     DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                        DropdownMenuItem(text = { Text("Nicht zugeteilt") }, onClick = { selected = null; expanded = false })
+                        DropdownMenuItem(text = { Text(localizedText(LocalAppLanguage.current, "Nicht zugeteilt")) }, onClick = { selected = null; expanded = false })
                         members.forEach { member -> DropdownMenuItem(text = { Text(member.label) }, onClick = { selected = member; expanded = false }) }
                     }
                 }
-                if (members.isEmpty()) Text("Verbinde zuerst beide Elternkonten, um Aufgaben zuzuweisen.", color = Muted, fontSize = 12.sp)
+                if (members.isEmpty()) Text(localizedText(LocalAppLanguage.current, "Verbinde zuerst beide Elternkonten, um Aufgaben zuzuweisen."), color = Muted, fontSize = 12.sp)
                 Box { OutlinedButton(onClick = { repeatExpanded = true }, modifier = Modifier.fillMaxWidth()) { Text("Wiederholung: ${recurrenceLabel(recurrence)}") }; DropdownMenu(expanded = repeatExpanded, onDismissRequest = { repeatExpanded = false }) { listOf("none", "weekly", "monthly", "yearly").forEach { value -> DropdownMenuItem(text = { Text(recurrenceLabel(value)) }, onClick = { recurrence = value; repeatExpanded = false }) } } }
             }
         },
-        confirmButton = { TextButton(onClick = { if (title.isNotBlank() && recurrenceDateValid) onSave(title.trim(), due.trim(), selected, selectedChildId, recurrence) }, enabled = title.isNotBlank() && recurrenceDateValid) { Text("Speichern", color = Turquoise) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } }
+        confirmButton = { TextButton(onClick = { if (title.isNotBlank() && recurrenceDateValid) onSave(title.trim(), due.trim(), selected, selectedChildId, recurrence) }, enabled = title.isNotBlank() && recurrenceDateValid) { Text(localizedText(LocalAppLanguage.current, "Speichern"), color = Turquoise) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(localizedText(LocalAppLanguage.current, "Abbrechen")) } }
     )
 }
 @Composable
@@ -2491,18 +2518,18 @@ private fun TaskEditDialog(
     val selectedMember = members.firstOrNull { it.id == selectedMemberId }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Aufgabe bearbeiten", color = Navy, fontWeight = FontWeight.Bold) },
+        title = { Text(localizedText(LocalAppLanguage.current, "Aufgabe bearbeiten"), color = Navy, fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(title, { title = it.take(200) }, label = { Text("Aufgabe") }, singleLine = true)
-                OutlinedTextField(due, { due = it.take(40) }, label = { Text("Fällig am") }, singleLine = true)
-                if (!recurrenceDateValid) Text("Für eine Wiederholung bitte ein gültiges Datum eingeben.", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                OutlinedTextField(title, { title = it.take(200) }, label = { Text(localizedText(LocalAppLanguage.current, "Aufgabe")) }, singleLine = true)
+                OutlinedTextField(due, { due = it.take(40) }, label = { Text(localizedText(LocalAppLanguage.current, "Fällig am")) }, singleLine = true)
+                if (!recurrenceDateValid) Text(localizedText(LocalAppLanguage.current, "Für eine Wiederholung bitte ein gültiges Datum eingeben."), color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
                 Box {
                     OutlinedButton(onClick = { memberExpanded = true }, modifier = Modifier.fillMaxWidth()) {
                         Text(selectedMember?.label ?: "Nicht zugeteilt")
                     }
                     DropdownMenu(expanded = memberExpanded, onDismissRequest = { memberExpanded = false }) {
-                        DropdownMenuItem(text = { Text("Nicht zugeteilt") }, onClick = { selectedMemberId = null; memberExpanded = false })
+                        DropdownMenuItem(text = { Text(localizedText(LocalAppLanguage.current, "Nicht zugeteilt")) }, onClick = { selectedMemberId = null; memberExpanded = false })
                         members.forEach { member -> DropdownMenuItem(text = { Text(member.label) }, onClick = { selectedMemberId = member.id; memberExpanded = false }) }
                     }
                 }
@@ -2525,9 +2552,9 @@ private fun TaskEditDialog(
                     assignedToId = selectedMember?.id,
                     childId = selectedChildId, recurrence = recurrence
                 ))
-            }, enabled = title.isNotBlank() && recurrenceDateValid) { Text("Speichern", color = Turquoise) }
+            }, enabled = title.isNotBlank() && recurrenceDateValid) { Text(localizedText(LocalAppLanguage.current, "Speichern"), color = Turquoise) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(localizedText(LocalAppLanguage.current, "Abbrechen")) } }
     )
 }
 
@@ -2554,7 +2581,7 @@ private fun CalendarScreen(events: List<CalendarEntry>, children: List<ChildProf
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.End) {
             Button(onClick = { showDialog = true }, colors = ButtonDefaults.buttonColors(containerColor = Turquoise)) {
-                Icon(Icons.Default.Add, null); Spacer(Modifier.width(6.dp)); Text("Termin hinzufügen")
+                Icon(Icons.Default.Add, null); Spacer(Modifier.width(6.dp)); Text(localizedText(LocalAppLanguage.current, "Termin hinzufügen"))
             }
         }
         if (events.isEmpty()) EmptyState("Dein Kalender ist noch leer", "Trage Elternabende, Ausflüge, Feste und Fristen ein.", Icons.Default.CalendarMonth)
@@ -2582,7 +2609,7 @@ private fun EventCard(event: CalendarEntry, onEdit: () -> Unit, onDelete: () -> 
             Column {
                 Text(event.title, color = Navy, fontWeight = FontWeight.Bold)
                 Text(event.date + if (event.recurrence != "none") " · ${recurrenceLabel(event.recurrence)}" else "", color = Turquoise, fontWeight = FontWeight.Medium, fontSize = 13.sp)
-                childLabel?.let { Text("Kind: $it", color = Turquoise, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
+                childLabel?.let { Text(localizedText(LocalAppLanguage.current, "Kind: $it"), color = Turquoise, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
                 if (event.note.isNotBlank()) Text(event.note, color = Muted, fontSize = 12.sp)
             }
             IconButton(onClick = onEdit) { Icon(Icons.Default.Edit, "Termin bearbeiten", tint = Turquoise) }
@@ -2707,10 +2734,10 @@ private fun DocumentsScreen(documents: List<DocumentItem>, children: List<ChildP
     Column(Modifier.fillMaxSize()) {
         Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
             Column(Modifier.padding(16.dp)) {
-                Text("Dokumente sammeln", color = Navy, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                Text(localizedText(LocalAppLanguage.current, "Dokumente sammeln"), color = Navy, fontWeight = FontWeight.Bold, fontSize = 17.sp)
                 ChildPicker(children, selectedChildId) { selectedChildId = it }
                 Spacer(Modifier.height(5.dp))
-                Text("Hier findest du deine gespeicherten Dokumente. Neue Fotos fügst du direkt auf der Startseite hinzu.", color = Muted, fontSize = 13.sp)
+                Text(localizedText(LocalAppLanguage.current, "Hier findest du deine gespeicherten Dokumente. Neue Fotos fügst du direkt auf der Startseite hinzu."), color = Muted, fontSize = 13.sp)
                 Spacer(Modifier.height(12.dp))
                 OutlinedButton(
                     onClick = { pdfPicker.launch(arrayOf("application/pdf")) },
@@ -2721,7 +2748,7 @@ private fun DocumentsScreen(documents: List<DocumentItem>, children: List<ChildP
                     Text(if (scanning) "PDF wird gelesen …" else "Mehrere PDFs auswählen")
                 }
                 OutlinedButton(onClick = { showDialog = true }, modifier = Modifier.fillMaxWidth()) {
-                    Icon(Icons.Default.Add, null); Spacer(Modifier.width(6.dp)); Text("Hinweis manuell speichern")
+                    Icon(Icons.Default.Add, null); Spacer(Modifier.width(6.dp)); Text(localizedText(LocalAppLanguage.current, "Hinweis manuell speichern"))
                 }
                 if (scanMessage != null) Text(scanMessage!!, color = Muted, fontSize = 12.sp)
             }
@@ -2738,7 +2765,7 @@ private fun DocumentsScreen(documents: List<DocumentItem>, children: List<ChildP
                         onValueChange = { searchQuery = it.take(120) },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
-                        label = { Text("Dokumente durchsuchen") },
+                        label = { Text(localizedText(LocalAppLanguage.current, "Dokumente durchsuchen")) },
                         leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                         trailingIcon = {
                             if (searchQuery.isNotBlank()) IconButton(onClick = { searchQuery = "" }) {
@@ -2758,20 +2785,20 @@ private fun DocumentsScreen(documents: List<DocumentItem>, children: List<ChildP
                         Text(doc.title, color = Navy, fontWeight = FontWeight.Bold)
                         children.firstOrNull { it.id == doc.childId }?.let { Text("Kind: ${it.firstName}", color = Turquoise, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
                         if (doc.changeSummary.isNotBlank()) {
-                            Text("ÄNDERUNG ERKANNT", color = Color(0xFFB26A00), fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                            Text(localizedText(LocalAppLanguage.current, "ÄNDERUNG ERKANNT"), color = Color(0xFFB26A00), fontWeight = FontWeight.Bold, fontSize = 11.sp)
                             Text(doc.changeSummary, color = Navy, fontSize = 12.sp)
-                            Text("Vorherige Fassung bleibt gespeichert.", color = Muted, fontSize = 11.sp)
+                            Text(localizedText(LocalAppLanguage.current, "Vorherige Fassung bleibt gespeichert."), color = Muted, fontSize = 11.sp)
                         }
                         Text(doc.note.ifBlank { "Kein Text erkannt. Das Originaldokument ist gespeichert." }, color = Muted, fontSize = 13.sp, maxLines = 8)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                             if (doc.storagePath != null) TextButton(onClick = { coroutineScope.launch { try { onOpenOriginal(doc) } catch (e: Exception) { scanMessage = e.message ?: "Original konnte nicht geöffnet werden." } } }) {
-                                Icon(Icons.Default.OpenInNew, null); Spacer(Modifier.width(4.dp)); Text("Original öffnen")
+                                Icon(Icons.Default.OpenInNew, null); Spacer(Modifier.width(4.dp)); Text(localizedText(LocalAppLanguage.current, "Original öffnen"))
                             }
                             TextButton(onClick = { editingDocument = doc }) {
-                                Icon(Icons.Default.Edit, null); Spacer(Modifier.width(4.dp)); Text("Bearbeiten")
+                                Icon(Icons.Default.Edit, null); Spacer(Modifier.width(4.dp)); Text(localizedText(LocalAppLanguage.current, "Bearbeiten"))
                             }
                             TextButton(onClick = { deletingDocument = doc }) {
-                                Icon(Icons.Default.Delete, null); Spacer(Modifier.width(4.dp)); Text("Löschen")
+                                Icon(Icons.Default.Delete, null); Spacer(Modifier.width(4.dp)); Text(localizedText(LocalAppLanguage.current, "Löschen"))
                             }
                         }
                     }
@@ -2783,31 +2810,31 @@ private fun DocumentsScreen(documents: List<DocumentItem>, children: List<ChildP
     reviewHints?.let { hints ->
         AlertDialog(
             onDismissRequest = { reviewHints = null },
-            title = { Text("Erkannte Hinweise prüfen", color = Navy, fontWeight = FontWeight.Bold) },
+            title = { Text(localizedText(LocalAppLanguage.current, "Erkannte Hinweise prüfen"), color = Navy, fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Datumsangaben", color = Navy, fontWeight = FontWeight.Bold)
+                    Text(localizedText(LocalAppLanguage.current, "Datumsangaben"), color = Navy, fontWeight = FontWeight.Bold)
                     Text(if (hints.dates.isEmpty()) "Keine eindeutigen Datumsangaben gefunden." else hints.dates.joinToString("\n"), color = Muted)
-                    Text("Geldbeträge", color = Navy, fontWeight = FontWeight.Bold)
+                    Text(localizedText(LocalAppLanguage.current, "Geldbeträge"), color = Navy, fontWeight = FontWeight.Bold)
                     Text(if (hints.amounts.isEmpty()) "Keine Geldbeträge gefunden." else hints.amounts.joinToString(", "), color = Muted)
                     if (hints.urgentLines.isNotEmpty()) {
-                        Text("🔴 Hohe Priorität / Fristen", color = Color(0xFFB3261E), fontWeight = FontWeight.Bold)
+                        Text(localizedText(LocalAppLanguage.current, "🔴 Hohe Priorität / Fristen"), color = Color(0xFFB3261E), fontWeight = FontWeight.Bold)
                         Text(hints.urgentLines.joinToString("\n"), color = Muted)
                     }
                     if (hints.paymentLines.isNotEmpty() || hints.amounts.isNotEmpty()) {
-                        Text("💶 Zahlungen", color = Navy, fontWeight = FontWeight.Bold)
+                        Text(localizedText(LocalAppLanguage.current, "💶 Zahlungen"), color = Navy, fontWeight = FontWeight.Bold)
                         Text((hints.paymentLines + hints.amounts).distinct().joinToString("\n"), color = Muted)
                     }
-                    Text("Weitere mögliche Aufgaben", color = Navy, fontWeight = FontWeight.Bold)
+                    Text(localizedText(LocalAppLanguage.current, "Weitere mögliche Aufgaben"), color = Navy, fontWeight = FontWeight.Bold)
                     val otherActions = hints.actionLines.filterNot { it in hints.urgentLines || it in hints.paymentLines }
                     Text(if (otherActions.isEmpty()) "Keine weiteren Aufgaben erkannt." else otherActions.joinToString("\n"), color = Muted)
-                    Text("Bitte prüfe alle Angaben im Originaldokument. Die Erkennung kann Fehler enthalten.", color = Muted, fontSize = 12.sp)
+                    Text(localizedText(LocalAppLanguage.current, "Bitte prüfe alle Angaben im Originaldokument. Die Erkennung kann Fehler enthalten."), color = Muted, fontSize = 12.sp)
                 }
             },
             confirmButton = {
-                TextButton(onClick = { onApplyHints(hints, selectedChildId); reviewHints = null }) { Text("Vorschläge übernehmen", color = Turquoise) }
+                TextButton(onClick = { onApplyHints(hints, selectedChildId); reviewHints = null }) { Text(localizedText(LocalAppLanguage.current, "Vorschläge übernehmen"), color = Turquoise) }
             },
-            dismissButton = { TextButton(onClick = { reviewHints = null }) { Text("Nur Dokument speichern") } }
+            dismissButton = { TextButton(onClick = { reviewHints = null }) { Text(localizedText(LocalAppLanguage.current, "Nur Dokument speichern")) } }
         )
     }
     if (showDialog) AddItemDialog(title = "Hinweis speichern", firstLabel = "Titel", secondLabel = "Inhalt / wichtige Information", onDismiss = { showDialog = false }) { title, note, _ ->
@@ -2816,16 +2843,16 @@ private fun DocumentsScreen(documents: List<DocumentItem>, children: List<ChildP
     deletingDocument?.let { document ->
         AlertDialog(
             onDismissRequest = { deletingDocument = null },
-            title = { Text("Dokument löschen?", color = Navy, fontWeight = FontWeight.Bold) },
+            title = { Text(localizedText(LocalAppLanguage.current, "Dokument löschen?"), color = Navy, fontWeight = FontWeight.Bold) },
             text = { Text("Möchtest du \"${document.title}\" wirklich löschen? Bei einem verbundenen Familienkonto wird die Löschung auch mit dem anderen Elternteil synchronisiert.", color = Muted) },
             confirmButton = {
                 TextButton(onClick = {
                     onDelete(document.id)
                     deletingDocument = null
-                }) { Text("Endgültig löschen", color = Color(0xFFB3261E)) }
+                }) { Text(localizedText(LocalAppLanguage.current, "Endgültig löschen"), color = Color(0xFFB3261E)) }
             },
             dismissButton = {
-                TextButton(onClick = { deletingDocument = null }) { Text("Abbrechen", color = Turquoise) }
+                TextButton(onClick = { deletingDocument = null }) { Text(localizedText(LocalAppLanguage.current, "Abbrechen"), color = Turquoise) }
             }
         )
     }
@@ -2853,26 +2880,26 @@ private fun DocumentEditDialog(
     val hasChanges = title.trim() != document.title || note.trim() != document.note || childId != document.childId
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Dokument bearbeiten", color = Navy, fontWeight = FontWeight.Bold) },
+        title = { Text(localizedText(LocalAppLanguage.current, "Dokument bearbeiten"), color = Navy, fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it.take(200) },
-                    label = { Text("Dokumenttitel") },
+                    label = { Text(localizedText(LocalAppLanguage.current, "Dokumenttitel")) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = note,
                     onValueChange = { note = it.take(240000) },
-                    label = { Text("Erkannter Text / Inhalt") },
+                    label = { Text(localizedText(LocalAppLanguage.current, "Erkannter Text / Inhalt")) },
                     minLines = 5,
                     maxLines = 10,
                     modifier = Modifier.fillMaxWidth()
                 )
                 ChildPicker(children, childId) { childId = it }
-                Text("Die vorherige Fassung bleibt als Änderungsverlauf erhalten.", color = Muted, fontSize = 12.sp)
+                Text(localizedText(LocalAppLanguage.current, "Die vorherige Fassung bleibt als Änderungsverlauf erhalten."), color = Muted, fontSize = 12.sp)
             }
         },
         confirmButton = {
@@ -2887,9 +2914,9 @@ private fun DocumentEditDialog(
                     ))
                 },
                 enabled = title.isNotBlank() && hasChanges
-            ) { Text("Änderungen speichern", color = Turquoise) }
+            ) { Text(localizedText(LocalAppLanguage.current, "Änderungen speichern"), color = Turquoise) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(localizedText(LocalAppLanguage.current, "Abbrechen")) } }
     )
 }
 
@@ -2912,8 +2939,8 @@ private fun AppLockSettingsScreen(context: Context) {
                     Icon(Icons.Default.Security, contentDescription = null, tint = Turquoise, modifier = Modifier.size(30.dp))
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("App-Sperre", color = Navy, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                        Text("Schützt private Familieninformationen.", color = Muted, fontSize = 13.sp)
+                        Text(localizedText(LocalAppLanguage.current, "App-Sperre"), color = Navy, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                        Text(localizedText(LocalAppLanguage.current, "Schützt private Familieninformationen."), color = Muted, fontSize = 13.sp)
                     }
                     Switch(
                         checked = enabled,
@@ -2926,11 +2953,11 @@ private fun AppLockSettingsScreen(context: Context) {
                         }
                     )
                 }
-                Text("Wenn aktiviert, verlangt KinderKomPass beim Öffnen und bei der Rückkehr zur App eine Bestätigung per Fingerabdruck oder Geräte-PIN.", color = Muted, fontSize = 14.sp)
+                Text(localizedText(LocalAppLanguage.current, "Wenn aktiviert, verlangt KinderKomPass beim Öffnen und bei der Rückkehr zur App eine Bestätigung per Fingerabdruck oder Geräte-PIN."), color = Muted, fontSize = 14.sp)
                 if (lockAvailable) {
-                    Text("Gerätesperre verfügbar. Die App-Sperre kann ein- und ausgeschaltet werden.", color = Turquoise, fontSize = 12.sp)
+                    Text(localizedText(LocalAppLanguage.current, "Gerätesperre verfügbar. Die App-Sperre kann ein- und ausgeschaltet werden."), color = Turquoise, fontSize = 12.sp)
                 } else {
-                    Text("Keine geeignete Displaysperre gefunden. Richte zuerst eine PIN, ein Muster oder einen Fingerabdruck in den Android-Einstellungen ein. Danach kannst du die App-Sperre aktivieren.", color = Muted, fontSize = 12.sp)
+                    Text(localizedText(LocalAppLanguage.current, "Keine geeignete Displaysperre gefunden. Richte zuerst eine PIN, ein Muster oder einen Fingerabdruck in den Android-Einstellungen ein. Danach kannst du die App-Sperre aktivieren."), color = Muted, fontSize = 12.sp)
                 }
             }
         }
@@ -3004,7 +3031,7 @@ private fun AddItemDialog(
                 if (showThird) OutlinedTextField(third, { third = it }, label = { Text(thirdLabel) })
             }
         },
-        confirmButton = { TextButton(onClick = { if (first.isNotBlank()) onSave(first.trim(), second.trim(), third.trim()) }, enabled = first.isNotBlank()) { Text("Speichern", color = Turquoise) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } }
+        confirmButton = { TextButton(onClick = { if (first.isNotBlank()) onSave(first.trim(), second.trim(), third.trim()) }, enabled = first.isNotBlank()) { Text(localizedText(LocalAppLanguage.current, "Speichern"), color = Turquoise) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(localizedText(LocalAppLanguage.current, "Abbrechen")) } }
     )
 }
