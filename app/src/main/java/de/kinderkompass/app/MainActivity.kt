@@ -82,12 +82,12 @@ private fun trackFeatureUsage(scope: CoroutineScope, context: Context, token: St
     }
 }
 
-private val Navy = Color(0xFF304B68)
-private val Turquoise = Color(0xFF6B9BC8)
-private val SoftBackground = Color(0xFFEFF6FC)
-private val Muted = Color(0xFF71869A)
-private val PaleGreen = Color(0xFFDCEBFA)
-private val Sand = Color(0xFFE8F1FA)
+private val Navy = Color(0xFF343447)
+private val Turquoise = Color(0xFF8988C5)
+private val SoftBackground = Color(0xFFF7F6FA)
+private val Muted = Color(0xFF858397)
+private val PaleGreen = Color(0xFFECEAF7)
+private val Sand = Color(0xFFF3EEF7)
 
 private fun hasValidatedInternet(context: Context): Boolean {
     val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
@@ -1029,16 +1029,16 @@ private fun KinderkompassApp() {
             onPrimaryContainer = Navy,
             secondary = Navy,
             onSecondary = Color.White,
-            secondaryContainer = Color(0xFFE8F1FA),
+            secondaryContainer = Color(0xFFF1EDF7),
             onSecondaryContainer = Navy,
-            tertiary = Color(0xFF8CB5D9),
+            tertiary = Color(0xFFD9B7D5),
             background = SoftBackground,
             onBackground = Navy,
             surface = Color.White,
             onSurface = Navy,
             surfaceVariant = PaleGreen,
             onSurfaceVariant = Muted,
-            outline = Color(0xFFCADCEC)
+            outline = Color(0xFFDAD6E6)
         ),
         shapes = MaterialTheme.shapes.copy(
             small = RoundedCornerShape(14.dp),
@@ -1657,8 +1657,8 @@ private fun PagePlayIllustration(page: String, modifier: Modifier = Modifier) {
         val alpha = 0.13f
         val blue = Turquoise.copy(alpha = alpha)
         val navy = Navy.copy(alpha = alpha)
-        val pale = Color(0xFF9CC7E8).copy(alpha = alpha)
-        val peach = Color(0xFFF0B99D).copy(alpha = alpha)
+        val pale = Color(0xFFD9B7D5).copy(alpha = alpha)
+        val peach = Color(0xFFE8C5D8).copy(alpha = alpha)
         val yellow = Color(0xFFE9C66D).copy(alpha = alpha)
         val x = size.width - 112f * unit
         val y = size.height - 18f * unit
