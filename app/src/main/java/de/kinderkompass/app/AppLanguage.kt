@@ -38,7 +38,6 @@ private val englishTranslations = mapOf(
     "Zurück zu Mehr" to "Back to More",
     "Änderungskonflikt" to "Sync conflict",
     "Eintrag für Eintrag vergleichen. Gezeigt werden nur Inhalte, die voneinander abweichen." to "Compare entries one by one. Only differing content is shown.",
-    "INHALTSVERGLEICH · ${details.size} Unterschiede" to "CONTENT COMPARISON · ${details.size} differences",
     "Keine Feldunterschiede gefunden. Es gibt möglicherweise nur abweichende Versionsstände." to "No field differences found. Only the version numbers may differ.",
     "Wähle danach, welche vollständige Fassung für die Familie gelten soll." to "Then choose which complete version should be used by the family.",
     "Cloud-Fassung übernehmen" to "Use cloud version",
