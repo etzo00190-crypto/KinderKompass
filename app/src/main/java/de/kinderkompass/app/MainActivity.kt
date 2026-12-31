@@ -2537,7 +2537,7 @@ private fun TaskEditDialog(
                     OutlinedButton(onClick = { recurrenceExpanded = true }, modifier = Modifier.fillMaxWidth()) { Text(appText(LocalAppLanguage.current, "Wiederholung: ${recurrenceLabel(recurrence, LocalAppLanguage.current)}", "Repeat: ${recurrenceLabel(recurrence, LocalAppLanguage.current)}")) }
                     DropdownMenu(expanded = recurrenceExpanded, onDismissRequest = { recurrenceExpanded = false }) {
                         listOf("none", "weekly", "monthly", "yearly").forEach { value ->
-                            DropdownMenuItem(text = { Text(recurrenceLabel(value)) }, onClick = { recurrence = value; recurrenceExpanded = false })
+                            DropdownMenuItem(text = { Text(recurrenceLabel(value, LocalAppLanguage.current)) }, onClick = { recurrence = value; recurrenceExpanded = false })
                         }
                     }
                 }
