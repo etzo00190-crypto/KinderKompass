@@ -76,7 +76,7 @@ internal object ReminderScheduler {
         if (Build.VERSION.SDK_INT >= 26) {
             val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             manager.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, "KinderKomPass-Erinnerungen", NotificationManager.IMPORTANCE_DEFAULT)
+                NotificationChannel(CHANNEL_ID, if (AppLanguage.load(context) == AppLanguage.ENGLISH) "KinderKomPass reminders" else "KinderKomPass-Erinnerungen", NotificationManager.IMPORTANCE_DEFAULT)
             )
         }
     }
@@ -86,7 +86,9 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
     override suspend fun doWork(): Result {
         // Keine Aufgaben-, Zahlungs- oder Termindetails in Benachrichtigungen speichern.
         val title = "KinderKomPass"
-        val body = "Eine Erinnerung steht an. Öffne die App für weitere Informationen."
+        val english = AppLanguage.load(applicationContext) == AppLanguage.ENGLISH
+        val body = if (english) "You have a reminder. Open the app for more information." else "Eine Erinnerung steht an. Öffne die App für weitere Informationen."
+        val publicBody = if (english) "You have a reminder." else "Eine Erinnerung steht an."
         val id = inputData.getInt("id", title.hashCode())
         val manager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val openAppIntent = PendingIntent.getActivity(
@@ -110,7 +112,7 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
                 NotificationCompat.Builder(applicationContext, "kinderkompass_reminders")
                     .setSmallIcon(android.R.drawable.ic_dialog_info)
                     .setContentTitle("KinderKomPass")
-                    .setContentText("Eine Erinnerung steht an.")
+                    .setContentText(publicBody)
                     .build()
             )
             .build()
