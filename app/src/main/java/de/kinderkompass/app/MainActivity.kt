@@ -1137,7 +1137,7 @@ private fun KinderkompassApp() {
                                 val markDone = !current.done
                                 tasks[i] = current.copy(done = markDone)
                                 if (markDone && current.recurrence != "none") {
-                                    nextRecurringDate(current.due, current.recurrence)?.let { next ->
+                                    nextRecurringDate(current.due, current.recurrence, appLanguage)?.let { next ->
                                         tasks.add(current.copy(id = java.util.UUID.randomUUID().toString(), due = next, done = false))
                                     }
                                 }
@@ -2974,8 +2974,8 @@ private fun recurrenceLabel(value: String, language: AppLanguage = AppLanguage.G
     else -> appText(language, "Keine", "None")
 }
 
-private fun nextRecurringDate(rawDate: String, recurrence: String): String? =
-    DateNormalizer.nextRecurringDate(rawDate, recurrence)
+private fun nextRecurringDate(rawDate: String, recurrence: String, language: AppLanguage = AppLanguage.GERMAN): String? =
+    DateNormalizer.nextRecurringDate(rawDate, recurrence, language)
 
 private fun normalizeDocumentText(value: String): String =
     value.lowercase()
