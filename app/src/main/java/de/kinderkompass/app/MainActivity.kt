@@ -1636,7 +1636,7 @@ private fun ChildOverviewScreen(children: List<ChildProfile>, tasks: List<TaskIt
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(child.firstName, color = Navy, fontWeight = FontWeight.SemiBold)
-                                Text(localizedText(LocalAppLanguage.current, "$linkedCount verknüpfte Einträge · Archiviert"), color = Muted, fontSize = 12.sp)
+                                Text(appText(LocalAppLanguage.current, "$linkedCount verknüpfte Einträge · Archiviert", "$linkedCount linked entries · Archived"), color = Muted, fontSize = 12.sp)
                             }
                             TextButton(onClick = { onRestoreChild(child.id) }) {
                                 Text(localizedText(LocalAppLanguage.current, "Wiederherstellen"), color = Turquoise)
@@ -2036,7 +2036,7 @@ private fun DataExportScreen(
                     }
                     events.forEach { event ->
                         val child = children.firstOrNull { it.id == event.childId }?.firstName
-                        val description = listOf(event.note, child?.let { "Kind: $it" }).filterNotNull().filter { it.isNotBlank() }.joinToString("\n")
+                        val description = listOf(event.note, child?.let { appText(AppLanguage.load(context), "Kind: $it", "Child: $it") }).filterNotNull().filter { it.isNotBlank() }.joinToString("\n")
                         addEntry("event-${event.id}", event.title, event.date, description, event.recurrence)
                     }
                     tasks.filter { !it.done && it.due.isNotBlank() }.forEach { task ->
@@ -2341,7 +2341,7 @@ private fun ChildPicker(children: List<ChildProfile>, selectedId: String?, onSel
     var expanded by remember { mutableStateOf(false) }
     val selectedName = children.firstOrNull { it.id == selectedId }?.firstName ?: "Alle Kinder / nicht zugeordnet"
     Box {
-        OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) { Text(localizedText(LocalAppLanguage.current, "Kind: $selectedName")) }
+        OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) { Text(appText(LocalAppLanguage.current, "Kind: $selectedName", "Child: $selectedName")) }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             DropdownMenuItem(text = { Text(localizedText(LocalAppLanguage.current, "Alle Kinder / nicht zugeordnet")) }, onClick = { onSelect(null); expanded = false })
             children.filterNot { it.archived }.forEach { child ->
@@ -2607,7 +2607,7 @@ private fun EventCard(event: CalendarEntry, onEdit: () -> Unit, onDelete: () -> 
             Column {
                 Text(event.title, color = Navy, fontWeight = FontWeight.Bold)
                 Text(event.date + if (event.recurrence != "none") " · ${recurrenceLabel(event.recurrence, LocalAppLanguage.current)}" else "", color = Turquoise, fontWeight = FontWeight.Medium, fontSize = 13.sp)
-                childLabel?.let { Text(localizedText(LocalAppLanguage.current, "Kind: $it"), color = Turquoise, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
+                childLabel?.let { Text(appText(LocalAppLanguage.current, "Kind: $it", "Child: $it"), color = Turquoise, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
                 if (event.note.isNotBlank()) Text(event.note, color = Muted, fontSize = 12.sp)
             }
             IconButton(onClick = onEdit) { Icon(Icons.Default.Edit, localizedText(LocalAppLanguage.current, "Termin bearbeiten"), tint = Turquoise) }
