@@ -184,7 +184,7 @@ private val englishTranslations = mapOf(
     "im Familienkalender" to "in the family calendar",
     "gespeicherte Schreiben" to "saved letters",
     "Kinderprofile" to "Child profiles",
-    "aktive Profile" to "active profiles"
+    "aktive Profile" to "active profiles",
     "Wähle deine Fotos direkt hier aus. KinderKomPass erkennt wichtige Informationen und schlägt Dokumente, Aufgaben und Termine vor." to "Choose your photos right here. KinderKomPass detects important information and suggests documents, tasks and appointments.",
     "Speichere Aufgaben, Termine, Kinderprofile und Dokumentnotizen als JSON-Datei. Du kannst sie anschließend selbst sichern oder weiterverarbeiten." to "Save tasks, appointments, child profiles and document notes as a JSON file. You can then back it up or process it yourself.",
     "Erkannte Dokumenttexte und Notizen sind enthalten. Original-PDFs und -Bilder werden nicht in diese Datei kopiert." to "Recognized document text and notes are included. Original PDFs and images are not copied into this file.",
