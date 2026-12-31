@@ -2340,7 +2340,7 @@ private fun StatisticsScreen(
 @Composable
 private fun ChildPicker(children: List<ChildProfile>, selectedId: String?, onSelect: (String?) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
-    val selectedName = children.firstOrNull { it.id == selectedId }?.firstName ?: "Alle Kinder / nicht zugeordnet"
+    val selectedName = children.firstOrNull { it.id == selectedId }?.firstName ?: localizedText(LocalAppLanguage.current, "Alle Kinder / nicht zugeordnet")
     Box {
         OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) { Text(appText(LocalAppLanguage.current, "Kind: $selectedName", "Child: $selectedName")) }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
@@ -2491,7 +2491,7 @@ private fun TaskAddDialog(members: List<ParentMember>, children: List<ChildProfi
                     }
                 }
                 if (members.isEmpty()) Text(localizedText(LocalAppLanguage.current, "Verbinde zuerst beide Elternkonten, um Aufgaben zuzuweisen."), color = Muted, fontSize = 12.sp)
-                Box { OutlinedButton(onClick = { repeatExpanded = true }, modifier = Modifier.fillMaxWidth()) { Text(appText(LocalAppLanguage.current, "Wiederholung: ${recurrenceLabel(recurrence, LocalAppLanguage.current)}", "Repeat: ${recurrenceLabel(recurrence, LocalAppLanguage.current)}")) }; DropdownMenu(expanded = repeatExpanded, onDismissRequest = { repeatExpanded = false }) { listOf("none", "weekly", "monthly", "yearly").forEach { value -> DropdownMenuItem(text = { Text(recurrenceLabel(value)) }, onClick = { recurrence = value; repeatExpanded = false }) } } }
+                Box { OutlinedButton(onClick = { repeatExpanded = true }, modifier = Modifier.fillMaxWidth()) { Text(appText(LocalAppLanguage.current, "Wiederholung: ${recurrenceLabel(recurrence, LocalAppLanguage.current)}", "Repeat: ${recurrenceLabel(recurrence, LocalAppLanguage.current)}")) }; DropdownMenu(expanded = repeatExpanded, onDismissRequest = { repeatExpanded = false }) { listOf("none", "weekly", "monthly", "yearly").forEach { value -> DropdownMenuItem(text = { Text(recurrenceLabel(value, LocalAppLanguage.current)) }, onClick = { recurrence = value; repeatExpanded = false }) } } }
             }
         },
         confirmButton = { TextButton(onClick = { if (title.isNotBlank() && recurrenceDateValid) onSave(title.trim(), due.trim(), selected, selectedChildId, recurrence) }, enabled = title.isNotBlank() && recurrenceDateValid) { Text(localizedText(LocalAppLanguage.current, "Speichern"), color = Turquoise) } },
@@ -2564,7 +2564,7 @@ private fun TaskCard(task: TaskItem, onToggle: () -> Unit, onEdit: () -> Unit, o
             Checkbox(checked = task.done, onCheckedChange = { onToggle() }, colors = CheckboxDefaults.colors(checkedColor = Turquoise))
             Column(Modifier.weight(1f)) {
                 Text(task.title, color = Navy, fontWeight = FontWeight.SemiBold)
-                Text((listOf(task.due.takeIf { it.isNotBlank() }, task.assignedTo, childLabel?.let { appText(LocalAppLanguage.current, "Kind: $it", "Child: $it") }, task.recurrence.takeIf { it != "none" }?.let { appText(LocalAppLanguage.current, "Wiederholt: ${recurrenceLabel(it, LocalAppLanguage.current)}", "Repeats: ${recurrenceLabel(it, LocalAppLanguage.current)}") })).filterNotNull().joinToString(" · "), color = Muted, fontSize = 12.sp)
+                Text((listOf(task.due.takeIf { it.isNotBlank() }, task.assignedTo.takeUnless { it == "Noch nicht zugeteilt" } ?: localizedText(LocalAppLanguage.current, "Noch nicht zugeteilt"), childLabel?.let { appText(LocalAppLanguage.current, "Kind: $it", "Child: $it") }, task.recurrence.takeIf { it != "none" }?.let { appText(LocalAppLanguage.current, "Wiederholt: ${recurrenceLabel(it, LocalAppLanguage.current)}", "Repeats: ${recurrenceLabel(it, LocalAppLanguage.current)}") })).filterNotNull().joinToString(" · "), color = Muted, fontSize = 12.sp)
             }
             if (task.done) Icon(Icons.Default.CheckCircle, null, tint = Turquoise)
             IconButton(onClick = onEdit) { Icon(Icons.Default.Edit, localizedText(LocalAppLanguage.current, "Aufgabe bearbeiten"), tint = Turquoise) }
@@ -2789,7 +2789,7 @@ private fun DocumentsScreen(documents: List<DocumentItem>, children: List<ChildP
                         children.firstOrNull { it.id == doc.childId }?.let { Text(appText(LocalAppLanguage.current, "Kind: ${it.firstName}", "Child: ${it.firstName}"), color = Turquoise, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
                         if (doc.changeSummary.isNotBlank()) {
                             Text(localizedText(LocalAppLanguage.current, "ÄNDERUNG ERKANNT"), color = Color(0xFFB26A00), fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                            Text(doc.changeSummary, color = Navy, fontSize = 12.sp)
+                            Text(localizedText(LocalAppLanguage.current, doc.changeSummary), color = Navy, fontSize = 12.sp)
                             Text(localizedText(LocalAppLanguage.current, "Vorherige Fassung bleibt gespeichert."), color = Muted, fontSize = 11.sp)
                         }
                         Text(if (doc.note.isBlank()) localizedText(LocalAppLanguage.current, "Kein Text erkannt. Das Originaldokument ist gespeichert.") else doc.note, color = Muted, fontSize = 13.sp, maxLines = 8)
