@@ -519,9 +519,10 @@ class MainActivity : FragmentActivity() {
                     // Fehlversuch: Die Systemabfrage bleibt für einen weiteren Versuch geöffnet.
                 }
             })
+        val english = AppLanguage.load(this) == AppLanguage.ENGLISH
         val info = BiometricPrompt.PromptInfo.Builder()
-            .setTitle("KinderKomPass entsperren")
-            .setSubtitle("Bestätige deine Identität mit Fingerabdruck oder Geräte-PIN.")
+            .setTitle(if (english) "Unlock KinderKomPass" else "KinderKomPass entsperren")
+            .setSubtitle(if (english) "Confirm your identity with fingerprint or device PIN." else "Bestätige deine Identität mit Fingerabdruck oder Geräte-PIN.")
             .setAllowedAuthenticators(authenticators)
             .build()
         prompt.authenticate(info)
