@@ -559,12 +559,15 @@ class MainActivity : FragmentActivity() {
 
 @Composable
 private fun KinderkompassApp() {
+    val context = LocalContext.current
+    var appLanguage by remember { mutableStateOf(AppLanguage.load(context)) }
+    CompositionLocalProvider(LocalAppLanguage provides appLanguage) {
     val tabs = listOf(
-        TabItem("Start", Icons.Default.Home),
-        TabItem("Aufgaben", Icons.Default.CheckCircle),
-        TabItem("Kalender", Icons.Default.CalendarMonth),
-        TabItem("Familie", Icons.Default.People),
-        TabItem("Mehr", Icons.Default.Menu)
+        TabItem(appText(appLanguage, "Start", "Home"), Icons.Default.Home),
+        TabItem(appText(appLanguage, "Aufgaben", "Tasks"), Icons.Default.CheckCircle),
+        TabItem(appText(appLanguage, "Kalender", "Calendar"), Icons.Default.CalendarMonth),
+        TabItem(appText(appLanguage, "Familie", "Family"), Icons.Default.People),
+        TabItem(appText(appLanguage, "Mehr", "More"), Icons.Default.Menu)
     )
     var selected by remember { mutableIntStateOf(0) }
     var moreSection by remember { mutableStateOf("Übersicht") }
@@ -593,7 +596,6 @@ private fun KinderkompassApp() {
     var conflictCloudMembers by remember { mutableStateOf<List<ParentMember>>(emptyList()) }
     var syncRetry by remember { mutableIntStateOf(0) }
     var activeLocalScope by remember { mutableStateOf("guest") }
-    val context = LocalContext.current
     var developerStatsAvailable by remember { mutableStateOf(false) }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     fun requestNotificationPermissionForFirstReminder() {
@@ -1231,6 +1233,7 @@ private fun KinderkompassApp() {
                                 onDeveloperStatistics = { moreSection = "Entwicklerstatistik" },
                                 showDeveloperStatistics = developerStatsAvailable,
                                 onSecurity = { moreSection = "Sicherheit" },
+                                onLanguage = { moreSection = "Sprache" },
                                 onDataExport = { moreSection = "Datenexport" },
                                 onImpressum = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://etzo00190-crypto.github.io/KinderKomPass/impressum.html"))) },
                                 onDatenschutz = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://etzo00190-crypto.github.io/KinderKomPass/datenschutz.html"))) },
@@ -1244,6 +1247,10 @@ private fun KinderkompassApp() {
                                     Text("Zurück zu Mehr")
                                 }
                                 when (moreSection) {
+                                    "Sprache" -> LanguageSettingsScreen(language = appLanguage, onLanguageChange = { selectedLanguage ->
+                                        AppLanguage.save(context, selectedLanguage)
+                                        appLanguage = selectedLanguage
+                                    })
                                     "Dokumente" -> DocumentsScreen(
                                         documents = documents,
                                         pendingPhotoImport = pendingHomePhotoImport,
@@ -1527,6 +1534,9 @@ private fun KinderkompassApp() {
                 }
             )
         }
+    }
+}
+
     }
 }
 
@@ -2051,9 +2061,41 @@ private fun DataExportScreen(
     }
 }
 
+
+@Composable
+private fun LanguageSettingsScreen(language: AppLanguage, onLanguageChange: (AppLanguage) -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxSize().padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Text(appText(language, "App-Sprache", "App language"), color = Navy, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+        Text(
+            appText(language, "Wähle die Sprache für die KinderKomPass-Oberfläche. Deine Familieninhalte bleiben unverändert.", "Choose the language for the KinderKomPass interface. Your family data stays unchanged."),
+            color = Muted, fontSize = 14.sp
+        )
+        AppLanguage.entries.forEach { option ->
+            Card(
+                modifier = Modifier.fillMaxWidth().clickable { onLanguageChange(option) },
+                colors = CardDefaults.cardColors(containerColor = if (language == option) PaleGreen else Color.White)
+            ) {
+                Row(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = language == option, onClick = { onLanguageChange(option) })
+                    Spacer(Modifier.width(10.dp))
+                    Text(option.displayName, color = Navy, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+        Text(
+            appText(language, "Die Sprachauswahl wird auf diesem Gerät gespeichert. Weitere App-Bereiche werden im nächsten Schritt übersetzt.", "Your language choice is saved on this device. More app sections will be translated in the next step."),
+            color = Muted, fontSize = 12.sp
+        )
+    }
+}
+
 @Composable
 private fun MoreHubScreen(
     onDocuments: () -> Unit,
+    onLanguage: () -> Unit,
     onChildren: () -> Unit,
     onStatistics: () -> Unit,
     onDeveloperStatistics: () -> Unit,
@@ -2080,6 +2122,7 @@ private fun MoreHubScreen(
         if (showDeveloperStatistics) {
             item { MoreMenuCard("Entwicklerstatistik", "Installationen und aggregierte Nutzungszahlen", Icons.Default.QueryStats, onDeveloperStatistics) }
         }
+        item { MoreMenuCard("Sprache / Language", "Deutsch oder English auswählen", Icons.Default.Language, onLanguage) }
         item { MoreMenuCard("Sicherheit", "App-Sperre und Privatsphäre", Icons.Default.Lock, onSecurity) }
         item { MoreMenuCard("Datenexport", "Eure Familieninformationen als Datei sichern", Icons.Default.FileDownload, onDataExport) }
         item { MoreMenuCard("Impressum", "Anbieterkennzeichnung und Kontakt", Icons.Default.Info, onImpressum) }
