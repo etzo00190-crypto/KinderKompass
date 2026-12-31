@@ -1824,7 +1824,7 @@ private fun HomePreviewCard(
                     fontSize = 12.sp
                 )
             }
-            Icon(Icons.Default.ChevronRight, contentDescription = "Bereich öffnen", tint = Turquoise)
+            Icon(Icons.Default.ChevronRight, contentDescription = localizedText(LocalAppLanguage.current, "Bereich öffnen"), tint = Turquoise)
         }
     }
 }
@@ -1836,7 +1836,7 @@ private fun SummaryCard(title: String, count: String, subtitle: String, icon: an
             Icon(icon, null, tint = Turquoise, modifier = Modifier.size(30.dp))
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text(title, color = Navy, fontWeight = FontWeight.Bold)
+                Text(localizedText(LocalAppLanguage.current, title), color = Navy, fontWeight = FontWeight.Bold)
                 Text(localizedText(LocalAppLanguage.current, subtitle), color = Muted, fontSize = 12.sp)
             }
             Text(count, color = Navy, fontSize = 24.sp, fontWeight = FontWeight.Bold)
