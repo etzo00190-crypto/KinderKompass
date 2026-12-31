@@ -82,10 +82,10 @@ private fun trackFeatureUsage(scope: CoroutineScope, context: Context, token: St
     }
 }
 
-private val Navy = Color(0xFF343447)
-private val Turquoise = Color(0xFF8988C5)
+private val Navy = Color(0xFF53658F)
+private val Turquoise = Color(0xFFD58ABC)
 private val SoftBackground = Color(0xFFF7F6FA)
-private val Muted = Color(0xFF858397)
+private val Muted = Color(0xFF817B91)
 private val PaleGreen = Color(0xFFECEAF7)
 private val Sand = Color(0xFFF3EEF7)
 
@@ -1031,14 +1031,14 @@ private fun KinderkompassApp() {
             onSecondary = Color.White,
             secondaryContainer = Color(0xFFF1EDF7),
             onSecondaryContainer = Navy,
-            tertiary = Color(0xFFD9B7D5),
+            tertiary = Color(0xFFE3A5D1),
             background = SoftBackground,
             onBackground = Navy,
             surface = Color.White,
             onSurface = Navy,
             surfaceVariant = PaleGreen,
             onSurfaceVariant = Muted,
-            outline = Color(0xFFDAD6E6)
+            outline = Color(0xFFDCC9DD)
         ),
         shapes = MaterialTheme.shapes.copy(
             small = RoundedCornerShape(14.dp),
