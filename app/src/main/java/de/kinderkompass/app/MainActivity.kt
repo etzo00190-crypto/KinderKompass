@@ -1444,10 +1444,10 @@ private fun KinderkompassApp() {
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(localizedText(LocalAppLanguage.current, "Eintrag für Eintrag vergleichen. Gezeigt werden nur Inhalte, die voneinander abweichen."), color = Muted)
-                        Text("Lokale Fassung: ${tasks.size} Aufgaben · ${events.size} Termine · ${documents.size} Dokumente", color = Navy, fontWeight = FontWeight.SemiBold)
-                        Text("Cloud-Fassung: ${conflictCloudTasks.size} Aufgaben · ${conflictCloudEvents.size} Termine · ${conflictCloudDocuments.size} Dokumente · ${conflictCloudChildren.size} Kinder", color = Navy, fontWeight = FontWeight.SemiBold)
+                        Text(appText(LocalAppLanguage.current, "Lokale Fassung: ${tasks.size} Aufgaben · ${events.size} Termine · ${documents.size} Dokumente", "Local version: ${tasks.size} tasks · ${events.size} appointments · ${documents.size} documents"), color = Navy, fontWeight = FontWeight.SemiBold)
+                        Text(appText(LocalAppLanguage.current, "Cloud-Fassung: ${conflictCloudTasks.size} Aufgaben · ${conflictCloudEvents.size} Termine · ${conflictCloudDocuments.size} Dokumente · ${conflictCloudChildren.size} Kinder", "Cloud version: ${conflictCloudTasks.size} tasks · ${conflictCloudEvents.size} appointments · ${conflictCloudDocuments.size} documents · ${conflictCloudChildren.size} children"), color = Navy, fontWeight = FontWeight.SemiBold)
                         Divider(color = SoftBackground)
-                        Text("INHALTSVERGLEICH · ${details.size} Unterschiede", color = Navy, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text(appText(LocalAppLanguage.current, "INHALTSVERGLEICH · ${details.size} Unterschiede", "CONTENT COMPARISON · ${details.size} differences"), color = Navy, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         if (details.isEmpty()) {
                             Text(localizedText(LocalAppLanguage.current, "Keine Feldunterschiede gefunden. Es gibt möglicherweise nur abweichende Versionsstände."), color = Muted, fontSize = 13.sp)
                         } else {
@@ -1579,9 +1579,9 @@ private fun ChildOverviewScreen(children: List<ChildProfile>, tasks: List<TaskIt
                         }
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("${childTasks.count { !it.done }} offene Aufgaben", color = Navy, fontSize = 12.sp)
-                        Text("${childEvents.size} Termine", color = Navy, fontSize = 12.sp)
-                        Text("${childDocuments.size} Dokumente", color = Navy, fontSize = 12.sp)
+                        Text(appText(LocalAppLanguage.current, "${childTasks.count { !it.done }} offene Aufgaben", "${childTasks.count { !it.done }} open tasks"), color = Navy, fontSize = 12.sp)
+                        Text(appText(LocalAppLanguage.current, "${childEvents.size} Termine", "${childEvents.size} appointments"), color = Navy, fontSize = 12.sp)
+                        Text(appText(LocalAppLanguage.current, "${childDocuments.size} Dokumente", "${childDocuments.size} documents"), color = Navy, fontSize = 12.sp)
                     }
                     Divider(color = SoftBackground)
                     Text(localizedText(LocalAppLanguage.current, "AUFGABEN"), color = Turquoise, fontSize = 11.sp, fontWeight = FontWeight.Bold)
@@ -1592,7 +1592,7 @@ private fun ChildOverviewScreen(children: List<ChildProfile>, tasks: List<TaskIt
                             Spacer(Modifier.width(8.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(task.title, color = Navy, fontSize = 13.sp)
-                                if (task.due.isNotBlank()) Text("Bis: ${task.due}", color = Muted, fontSize = 11.sp)
+                                if (task.due.isNotBlank()) Text(appText(LocalAppLanguage.current, "Bis: ${task.due}", "Due: ${task.due}"), color = Muted, fontSize = 11.sp)
                             }
                         }
                     }
@@ -1620,7 +1620,7 @@ private fun ChildOverviewScreen(children: List<ChildProfile>, tasks: List<TaskIt
                 Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                         Text(localizedText(LocalAppLanguage.current, "Noch keinem Kind zugeordnet"), color = Navy, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                        Text("${unassignedTasks.size} Aufgaben · ${unassignedEvents.size} Termine · ${unassignedDocuments.size} Dokumente", color = Muted, fontSize = 12.sp)
+                        Text(appText(LocalAppLanguage.current, "${unassignedTasks.size} Aufgaben · ${unassignedEvents.size} Termine · ${unassignedDocuments.size} Dokumente", "${unassignedTasks.size} tasks · ${unassignedEvents.size} appointments · ${unassignedDocuments.size} documents"), color = Muted, fontSize = 12.sp)
                         Text(localizedText(LocalAppLanguage.current, "Diese Einträge bleiben erhalten und können später einem Kind zugeordnet werden."), color = Muted, fontSize = 12.sp)
                     }
                 }
@@ -2369,7 +2369,7 @@ private fun CalendarAddDialog(children: List<ChildProfile>, initialEvent: Calend
                 if (!recurrenceDateValid) Text(localizedText(LocalAppLanguage.current, "Für eine Wiederholung bitte ein gültiges Datum eingeben."), color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
                 OutlinedTextField(note, { note = it.take(10000) }, label = { Text(localizedText(LocalAppLanguage.current, "Zusätzliche Info (optional)")) }, supportingText = { Text("${note.length}/10000") })
                 ChildPicker(children, childId) { childId = it }
-                Box { OutlinedButton(onClick = { repeatExpanded = true }, modifier = Modifier.fillMaxWidth()) { Text("Wiederholung: ${recurrenceLabel(recurrence)}") }; DropdownMenu(expanded = repeatExpanded, onDismissRequest = { repeatExpanded = false }) { listOf("none", "weekly", "monthly", "yearly").forEach { value -> DropdownMenuItem(text = { Text(recurrenceLabel(value)) }, onClick = { recurrence = value; repeatExpanded = false }) } } }
+                Box { OutlinedButton(onClick = { repeatExpanded = true }, modifier = Modifier.fillMaxWidth()) { Text(appText(LocalAppLanguage.current, "Wiederholung: ${recurrenceLabel(recurrence, LocalAppLanguage.current)}", "Repeat: ${recurrenceLabel(recurrence, LocalAppLanguage.current)}")) }; DropdownMenu(expanded = repeatExpanded, onDismissRequest = { repeatExpanded = false }) { listOf("none", "weekly", "monthly", "yearly").forEach { value -> DropdownMenuItem(text = { Text(recurrenceLabel(value)) }, onClick = { recurrence = value; repeatExpanded = false }) } } }
             }
         },
         confirmButton = { TextButton(onClick = { if (title.isNotBlank() && recurrenceDateValid) onSave(title.trim(), date.trim(), note.trim(), childId, recurrence) }, enabled = title.isNotBlank() && recurrenceDateValid) { Text(localizedText(LocalAppLanguage.current, "Speichern"), color = Turquoise) } },
@@ -2410,10 +2410,10 @@ private fun TasksScreen(tasks: List<TaskItem>, members: List<ParentMember>, chil
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Column {
-                Text("${tasks.count { !it.done }} offen · ${tasks.count { isOverdue(it) }} überfällig · ${tasks.count { it.done }} erledigt", color = Muted, fontSize = 11.sp)
+                Text(appText(LocalAppLanguage.current, "${tasks.count { !it.done }} offen · ${tasks.count { isOverdue(it) }} überfällig · ${tasks.count { it.done }} erledigt", "${tasks.count { !it.done }} open · ${tasks.count { isOverdue(it) }} overdue · ${tasks.count { it.done }} completed"), color = Muted, fontSize = 11.sp)
                 Box {
                     OutlinedButton(onClick = { assigneeMenuExpanded = true }) {
-                        Text("Zuständig: ${when (selectedAssignee) { null -> "Alle"; "__unassigned__" -> "Niemand"; else -> members.firstOrNull { it.id == selectedAssignee }?.label ?: "Elternteil" }}")
+                        Text(appText(LocalAppLanguage.current, "Zuständig: ${when (selectedAssignee) { null -> "Alle"; "__unassigned__" -> "Niemand"; else -> members.firstOrNull { it.id == selectedAssignee }?.label ?: "Elternteil" }}", "Assigned to: ${when (selectedAssignee) { null -> "All"; "__unassigned__" -> "Nobody"; else -> members.firstOrNull { it.id == selectedAssignee }?.label ?: "Parent" }}"))
                     }
                     DropdownMenu(expanded = assigneeMenuExpanded, onDismissRequest = { assigneeMenuExpanded = false }) {
                         DropdownMenuItem(text = { Text(localizedText(LocalAppLanguage.current, "Alle Eltern")) }, onClick = { selectedAssignee = null; assigneeMenuExpanded = false })
@@ -2489,7 +2489,7 @@ private fun TaskAddDialog(members: List<ParentMember>, children: List<ChildProfi
                     }
                 }
                 if (members.isEmpty()) Text(localizedText(LocalAppLanguage.current, "Verbinde zuerst beide Elternkonten, um Aufgaben zuzuweisen."), color = Muted, fontSize = 12.sp)
-                Box { OutlinedButton(onClick = { repeatExpanded = true }, modifier = Modifier.fillMaxWidth()) { Text("Wiederholung: ${recurrenceLabel(recurrence)}") }; DropdownMenu(expanded = repeatExpanded, onDismissRequest = { repeatExpanded = false }) { listOf("none", "weekly", "monthly", "yearly").forEach { value -> DropdownMenuItem(text = { Text(recurrenceLabel(value)) }, onClick = { recurrence = value; repeatExpanded = false }) } } }
+                Box { OutlinedButton(onClick = { repeatExpanded = true }, modifier = Modifier.fillMaxWidth()) { Text("Wiederholung: ${recurrenceLabel(recurrence, LocalAppLanguage.current)}") }; DropdownMenu(expanded = repeatExpanded, onDismissRequest = { repeatExpanded = false }) { listOf("none", "weekly", "monthly", "yearly").forEach { value -> DropdownMenuItem(text = { Text(recurrenceLabel(value)) }, onClick = { recurrence = value; repeatExpanded = false }) } } }
             }
         },
         confirmButton = { TextButton(onClick = { if (title.isNotBlank() && recurrenceDateValid) onSave(title.trim(), due.trim(), selected, selectedChildId, recurrence) }, enabled = title.isNotBlank() && recurrenceDateValid) { Text(localizedText(LocalAppLanguage.current, "Speichern"), color = Turquoise) } },
@@ -2771,7 +2771,7 @@ private fun DocumentsScreen(documents: List<DocumentItem>, children: List<ChildP
                         }
                     )
                     ChildPicker(children, filterChildId) { filterChildId = it }
-                    Text("${filteredDocuments.size} von ${documents.size} Dokumenten", color = Muted, fontSize = 12.sp)
+                    Text(appText(LocalAppLanguage.current, "${filteredDocuments.size} von ${documents.size} Dokumenten", "${filteredDocuments.size} of ${documents.size} documents"), color = Muted, fontSize = 12.sp)
                 }
                 if (filteredDocuments.isEmpty()) {
                     EmptyState("Keine passenden Dokumente", "Ändere den Suchbegriff oder die Kind-Auswahl.", Icons.Default.Search)
@@ -2780,7 +2780,7 @@ private fun DocumentsScreen(documents: List<DocumentItem>, children: List<ChildP
                 Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp)) {
                         Text(doc.title, color = Navy, fontWeight = FontWeight.Bold)
-                        children.firstOrNull { it.id == doc.childId }?.let { Text("Kind: ${it.firstName}", color = Turquoise, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
+                        children.firstOrNull { it.id == doc.childId }?.let { Text(appText(LocalAppLanguage.current, "Kind: ${it.firstName}", "Child: ${it.firstName}"), color = Turquoise, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
                         if (doc.changeSummary.isNotBlank()) {
                             Text(localizedText(LocalAppLanguage.current, "ÄNDERUNG ERKANNT"), color = Color(0xFFB26A00), fontWeight = FontWeight.Bold, fontSize = 11.sp)
                             Text(doc.changeSummary, color = Navy, fontSize = 12.sp)
@@ -2841,7 +2841,7 @@ private fun DocumentsScreen(documents: List<DocumentItem>, children: List<ChildP
         AlertDialog(
             onDismissRequest = { deletingDocument = null },
             title = { Text(localizedText(LocalAppLanguage.current, "Dokument löschen?"), color = Navy, fontWeight = FontWeight.Bold) },
-            text = { Text("Möchtest du \"${document.title}\" wirklich löschen? Bei einem verbundenen Familienkonto wird die Löschung auch mit dem anderen Elternteil synchronisiert.", color = Muted) },
+            text = { Text(appText(LocalAppLanguage.current, "Möchtest du \"${document.title}\" wirklich löschen? Bei einem verbundenen Familienkonto wird die Löschung auch mit dem anderen Elternteil synchronisiert.", "Do you really want to delete \"${document.title}\"? If your family account is connected, this deletion will also sync with the other parent."), color = Muted) },
             confirmButton = {
                 TextButton(onClick = {
                     onDelete(document.id)
@@ -2961,7 +2961,12 @@ private fun AppLockSettingsScreen(context: Context) {
     }
 }
 
-private fun recurrenceLabel(value: String): String = when (value) { "weekly" -> "Wöchentlich"; "monthly" -> "Monatlich"; "yearly" -> "Jährlich"; else -> "Keine" }
+private fun recurrenceLabel(value: String, language: AppLanguage = AppLanguage.GERMAN): String = when (value) {
+    "weekly" -> appText(language, "Wöchentlich", "Weekly")
+    "monthly" -> appText(language, "Monatlich", "Monthly")
+    "yearly" -> appText(language, "Jährlich", "Yearly")
+    else -> appText(language, "Keine", "None")
+}
 
 private fun nextRecurringDate(rawDate: String, recurrence: String): String? =
     DateNormalizer.nextRecurringDate(rawDate, recurrence)
