@@ -291,7 +291,7 @@ internal fun FamilyScreen(
     var isRegistration by remember { mutableStateOf(false) }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
-    var familyName by remember { mutableStateOf("Meine Familie") }
+    var familyName by remember { mutableStateOf(appText(LocalAppLanguage.current, "Meine Familie", "My family")) }
     var childName by remember { mutableStateOf("") }
     var childSchool by remember { mutableStateOf("") }
     var inviteCode by remember { mutableStateOf("") }
