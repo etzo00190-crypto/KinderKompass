@@ -139,7 +139,17 @@ private val englishTranslations = mapOf(
     "Wiederholt" to "Repeats",
     "Aufgabe löschen" to "Delete task",
     "Termin bearbeiten" to "Edit appointment",
-    "Termin löschen" to "Delete appointment"
+    "Termin löschen" to "Delete appointment",
+    "Wähle deine Fotos direkt hier aus. KinderKomPass erkennt wichtige Informationen und schlägt Dokumente, Aufgaben und Termine vor." to "Choose your photos right here. KinderKomPass detects important information and suggests documents, tasks and appointments.",
+    "Speichere Aufgaben, Termine, Kinderprofile und Dokumentnotizen als JSON-Datei. Du kannst sie anschließend selbst sichern oder weiterverarbeiten." to "Save tasks, appointments, child profiles and document notes as a JSON file. You can then back it up or process it yourself.",
+    "Erkannte Dokumenttexte und Notizen sind enthalten. Original-PDFs und -Bilder werden nicht in diese Datei kopiert." to "Recognized document text and notes are included. Original PDFs and images are not copied into this file.",
+    "Es gibt noch nicht vollständig abgeglichene Änderungen. Der Export enthält den aktuell auf diesem Gerät gespeicherten Stand." to "Some changes have not fully synchronized yet. The export contains the version currently saved on this device.",
+    "Wähle eine zuvor erstellte KinderKomPass-JSON-Datei. Der Import ergänzt nur Einträge mit bisher unbekannten IDs; vorhandene Einträge bleiben unverändert." to "Choose a previously created KinderKomPass JSON file. The import adds only entries with previously unknown IDs; existing entries remain unchanged.",
+    "Achtung: Original-PDFs und -Bilder sowie Cloud-Speicherdateien sind nicht Bestandteil dieser Sicherung." to "Note: Original PDFs and images, as well as cloud storage files, are not included in this backup.",
+    "Exportiere eure Termine und offenen Aufgaben mit Datum als Kalenderdatei (.ics), zum Beispiel für Google Kalender oder den Android-Kalender." to "Export your dated appointments and open tasks as a calendar file (.ics), for example for Google Calendar or the Android calendar.",
+    "Hinweis: Installationen werden erst nach der ersten Anmeldung erfasst. Downloads aus dem Play Store sind hier nicht enthalten." to "Note: Installs are recorded only after the first sign-in. Play Store downloads are not included here.",
+    "Wenn aktiviert, verlangt KinderKomPass beim Öffnen und bei der Rückkehr zur App eine Bestätigung per Fingerabdruck oder Geräte-PIN." to "When enabled, KinderKomPass requires fingerprint or device PIN confirmation when opening the app and returning to it.",
+    "Keine geeignete Displaysperre gefunden. Richte zuerst eine PIN, ein Muster oder einen Fingerabdruck in den Android-Einstellungen ein. Danach kannst du die App-Sperre aktivieren." to "No supported screen lock found. First set up a PIN, pattern or fingerprint in Android settings. You can then enable the app lock."
 )
 
 fun localizedText(language: AppLanguage, german: String): String =
