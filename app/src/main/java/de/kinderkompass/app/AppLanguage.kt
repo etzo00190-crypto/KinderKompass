@@ -140,6 +140,7 @@ private val englishTranslations = mapOf(
     "Aufgabe löschen" to "Delete task",
     "Termin bearbeiten" to "Edit appointment",
     "Termin löschen" to "Delete appointment",
+    "Bereich öffnen" to "Open section",
     "Hinweis speichern" to "Save note",
     "Titel" to "Title",
     "Inhalt / wichtige Information" to "Content / important information",
