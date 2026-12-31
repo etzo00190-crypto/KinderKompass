@@ -2421,7 +2421,7 @@ private fun TasksScreen(tasks: List<TaskItem>, members: List<ParentMember>, chil
                         DropdownMenuItem(text = { Text(localizedText(LocalAppLanguage.current, "Alle Eltern")) }, onClick = { selectedAssignee = null; assigneeMenuExpanded = false })
                         DropdownMenuItem(text = { Text(localizedText(LocalAppLanguage.current, "Nicht zugeteilt")) }, onClick = { selectedAssignee = "__unassigned__"; assigneeMenuExpanded = false })
                         members.forEach { member ->
-                            DropdownMenuItem(text = { Text(member.label) }, onClick = { selectedAssignee = member.id; assigneeMenuExpanded = false })
+                            DropdownMenuItem(text = { Text(localizedText(LocalAppLanguage.current, member.label)) }, onClick = { selectedAssignee = member.id; assigneeMenuExpanded = false })
                         }
                     }
                 }
@@ -2487,7 +2487,7 @@ private fun TaskAddDialog(members: List<ParentMember>, children: List<ChildProfi
                     OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) { Text(selected?.label ?: localizedText(LocalAppLanguage.current, "Nicht zugeteilt")) }
                     DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                         DropdownMenuItem(text = { Text(localizedText(LocalAppLanguage.current, "Nicht zugeteilt")) }, onClick = { selected = null; expanded = false })
-                        members.forEach { member -> DropdownMenuItem(text = { Text(member.label) }, onClick = { selected = member; expanded = false }) }
+                        members.forEach { member -> DropdownMenuItem(text = { Text(localizedText(LocalAppLanguage.current, member.label)) }, onClick = { selected = member; expanded = false }) }
                     }
                 }
                 if (members.isEmpty()) Text(localizedText(LocalAppLanguage.current, "Verbinde zuerst beide Elternkonten, um Aufgaben zuzuweisen."), color = Muted, fontSize = 12.sp)
@@ -2529,7 +2529,7 @@ private fun TaskEditDialog(
                     }
                     DropdownMenu(expanded = memberExpanded, onDismissRequest = { memberExpanded = false }) {
                         DropdownMenuItem(text = { Text(localizedText(LocalAppLanguage.current, "Nicht zugeteilt")) }, onClick = { selectedMemberId = null; memberExpanded = false })
-                        members.forEach { member -> DropdownMenuItem(text = { Text(member.label) }, onClick = { selectedMemberId = member.id; memberExpanded = false }) }
+                        members.forEach { member -> DropdownMenuItem(text = { Text(localizedText(LocalAppLanguage.current, member.label)) }, onClick = { selectedMemberId = member.id; memberExpanded = false }) }
                     }
                 }
                 ChildPicker(children, selectedChildId) { selectedChildId = it }
