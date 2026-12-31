@@ -141,6 +141,8 @@ private val englishTranslations = mapOf(
     "Termin bearbeiten" to "Edit appointment",
     "Termin löschen" to "Delete appointment",
     "Bereich öffnen" to "Open section",
+    "Noch nicht zugeteilt" to "Not assigned yet",
+    "Manuell bearbeitet · vorherige Fassung gespeichert." to "Manually edited · previous version saved.",
     "Hinweis speichern" to "Save note",
     "Titel" to "Title",
     "Inhalt / wichtige Information" to "Content / important information",
